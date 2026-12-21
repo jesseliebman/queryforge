@@ -39,5 +39,8 @@
 ## ADR-010: Small-sample threshold of 30
 - A conventional rule of thumb, not a statistical guarantee. Rows under it are flagged, not hidden.
 
+## ADR: End-to-end tests drive the installed Chrome against the production build
+- Rejected: downloading Playwright's bundled browsers (large; Chrome is already on developers' machines and CI runners) and testing the dev server (visitors get the built artifact). Real Chrome gives colour contrast and layout, which jsdom cannot. Cost: Chrome only.
+
 ## Later list
-LLM planner; real SQL engine (e.g. DuckDB-WASM); saved views; export; multi-table joins; automated browser E2E; user-defined metrics.
+LLM planner; real SQL engine (e.g. DuckDB-WASM); saved views; export; multi-table joins; Firefox and Safari E2E; user-defined metrics.
