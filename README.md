@@ -12,7 +12,7 @@
 - **LLM-ready seam**: the `Planner` interface lets an LLM replace the rules; its output still hits the same validator.
 
 ## Try it
-Hosted demo: _add URL after first deploy_ (see Deployment).
+Hosted demo: https://jesseliebman.github.io/queryforge/
 
 Locally (Node 22+):
 
