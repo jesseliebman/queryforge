@@ -1,0 +1,389 @@
+{
+  "dimensions": {
+    "region": {
+      "label": "Region",
+      "column": "region",
+      "values": [
+        "Northeast",
+        "Midwest",
+        "South",
+        "West"
+      ],
+      "synonyms": [
+        "region",
+        "regions"
+      ]
+    },
+    "channel": {
+      "label": "Channel",
+      "column": "channel",
+      "values": [
+        "Web",
+        "Mobile App",
+        "Marketplace"
+      ],
+      "synonyms": [
+        "channel",
+        "channels"
+      ]
+    },
+    "category": {
+      "label": "Category",
+      "column": "category",
+      "values": [
+        "Outerwear",
+        "Footwear",
+        "Camping",
+        "Apparel",
+        "Accessories"
+      ],
+      "synonyms": [
+        "category",
+        "categories",
+        "product category"
+      ]
+    },
+    "month": {
+      "label": "Month",
+      "column": "month",
+      "values": [
+        "2025-01",
+        "2025-02",
+        "2025-03",
+        "2025-04",
+        "2025-05",
+        "2025-06",
+        "2025-07",
+        "2025-08",
+        "2025-09",
+        "2025-10",
+        "2025-11",
+        "2025-12"
+      ],
+      "synonyms": [
+        "month",
+        "monthly",
+        "months",
+        "over time",
+        "trend"
+      ]
+    },
+    "quarter": {
+      "label": "Quarter",
+      "column": "quarter",
+      "values": [
+        "2025-Q1",
+        "2025-Q2",
+        "2025-Q3",
+        "2025-Q4"
+      ],
+      "synonyms": [
+        "quarter",
+        "quarterly",
+        "quarters"
+      ]
+    },
+    "customer_type": {
+      "label": "Customer type",
+      "column": "customer_type",
+      "values": [
+        "New",
+        "Returning"
+      ],
+      "synonyms": [
+        "customer type",
+        "new vs returning",
+        "new versus returning",
+        "new and returning"
+      ]
+    }
+  },
+  "metrics": [
+    {
+      "id": "gross_revenue",
+      "label": "Gross revenue",
+      "description": "Sum of list-price order value before discounts and refunds.",
+      "owner": "Finance Analytics (fictional)",
+      "status": "certified",
+      "additive": true,
+      "definition": {
+        "kind": "sum",
+        "terms": [
+          {
+            "column": "gross_amount",
+            "sign": 1
+          }
+        ]
+      },
+      "dimensions": [
+        "region",
+        "channel",
+        "category",
+        "month",
+        "quarter",
+        "customer_type"
+      ],
+      "synonyms": [
+        "gross revenue",
+        "gross sales",
+        "gross"
+      ],
+      "caveats": [
+        "Includes orders later refunded."
+      ],
+      "format": "currency"
+    },
+    {
+      "id": "net_revenue",
+      "label": "Net revenue",
+      "description": "Gross order value minus discounts and refunds.",
+      "owner": "Finance Analytics (fictional)",
+      "status": "certified",
+      "additive": true,
+      "definition": {
+        "kind": "sum",
+        "terms": [
+          {
+            "column": "gross_amount",
+            "sign": 1
+          },
+          {
+            "column": "discount_amount",
+            "sign": -1
+          },
+          {
+            "column": "refund_amount",
+            "sign": -1
+          }
+        ]
+      },
+      "dimensions": [
+        "region",
+        "channel",
+        "category",
+        "month",
+        "quarter",
+        "customer_type"
+      ],
+      "synonyms": [
+        "net revenue",
+        "revenue",
+        "sales",
+        "net sales"
+      ],
+      "caveats": [
+        "Refunds are attributed to the original order month, not the refund month."
+      ],
+      "format": "currency"
+    },
+    {
+      "id": "orders",
+      "label": "Orders",
+      "description": "Count of distinct orders placed.",
+      "owner": "Commerce Analytics (fictional)",
+      "status": "certified",
+      "additive": true,
+      "definition": {
+        "kind": "count"
+      },
+      "dimensions": [
+        "region",
+        "channel",
+        "category",
+        "month",
+        "quarter",
+        "customer_type"
+      ],
+      "synonyms": [
+        "orders",
+        "order count",
+        "number of orders",
+        "transactions"
+      ],
+      "caveats": [],
+      "format": "integer"
+    },
+    {
+      "id": "units",
+      "label": "Units sold",
+      "description": "Total item quantity across orders.",
+      "owner": "Commerce Analytics (fictional)",
+      "status": "certified",
+      "additive": true,
+      "definition": {
+        "kind": "sum",
+        "terms": [
+          {
+            "column": "units",
+            "sign": 1
+          }
+        ]
+      },
+      "dimensions": [
+        "region",
+        "channel",
+        "category",
+        "month",
+        "quarter",
+        "customer_type"
+      ],
+      "synonyms": [
+        "units",
+        "units sold",
+        "items sold",
+        "volume"
+      ],
+      "caveats": [],
+      "format": "integer"
+    },
+    {
+      "id": "aov",
+      "label": "Average order value",
+      "description": "Net revenue divided by orders. Computed from group totals, never an average of averages.",
+      "owner": "Commerce Analytics (fictional)",
+      "status": "certified",
+      "additive": false,
+      "definition": {
+        "kind": "ratio",
+        "numerator": "net_revenue",
+        "denominator": "orders"
+      },
+      "dimensions": [
+        "region",
+        "channel",
+        "category",
+        "month",
+        "quarter",
+        "customer_type"
+      ],
+      "synonyms": [
+        "average order value",
+        "aov",
+        "basket size",
+        "average basket"
+      ],
+      "caveats": [],
+      "format": "currency"
+    },
+    {
+      "id": "refund_rate",
+      "label": "Refund rate",
+      "description": "Refunded amount divided by gross revenue.",
+      "owner": "Customer Care Analytics (fictional)",
+      "status": "certified",
+      "additive": false,
+      "definition": {
+        "kind": "ratio",
+        "numerator": "refunded_amount",
+        "denominator": "gross_revenue"
+      },
+      "dimensions": [
+        "region",
+        "channel",
+        "category",
+        "month",
+        "quarter"
+      ],
+      "synonyms": [
+        "refund rate",
+        "returns rate",
+        "return rate",
+        "refunds"
+      ],
+      "caveats": [
+        "Not available by customer type: refund attribution is not modeled at that grain."
+      ],
+      "format": "percent"
+    },
+    {
+      "id": "refunded_amount",
+      "label": "Refunded amount",
+      "description": "Sum of refund value on orders.",
+      "owner": "Customer Care Analytics (fictional)",
+      "status": "certified",
+      "additive": true,
+      "definition": {
+        "kind": "sum",
+        "terms": [
+          {
+            "column": "refund_amount",
+            "sign": 1
+          }
+        ]
+      },
+      "dimensions": [
+        "region",
+        "channel",
+        "category",
+        "month",
+        "quarter"
+      ],
+      "synonyms": [
+        "refunded amount",
+        "refund amount",
+        "refund value"
+      ],
+      "caveats": [],
+      "format": "currency"
+    },
+    {
+      "id": "new_customer_share",
+      "label": "New customer share",
+      "description": "Share of orders placed by first-time customers. Definition of 'new' is under review.",
+      "owner": "Growth Analytics (fictional)",
+      "status": "draft",
+      "additive": false,
+      "definition": {
+        "kind": "ratio",
+        "numerator": "new_customer_orders",
+        "denominator": "orders"
+      },
+      "dimensions": [
+        "region",
+        "channel",
+        "category",
+        "month",
+        "quarter"
+      ],
+      "synonyms": [
+        "new customer share",
+        "new customers",
+        "new customer rate",
+        "first time buyers"
+      ],
+      "caveats": [
+        "DRAFT: window used to classify a customer as new has not been signed off."
+      ],
+      "format": "percent"
+    },
+    {
+      "id": "new_customer_orders",
+      "label": "New customer orders",
+      "description": "Orders placed by first-time customers.",
+      "owner": "Growth Analytics (fictional)",
+      "status": "draft",
+      "additive": true,
+      "definition": {
+        "kind": "count",
+        "where": {
+          "column": "customer_type",
+          "equals": "New"
+        }
+      },
+      "dimensions": [
+        "region",
+        "channel",
+        "category",
+        "month",
+        "quarter"
+      ],
+      "synonyms": [
+        "new customer orders"
+      ],
+      "caveats": [
+        "DRAFT: see new_customer_share."
+      ],
+      "format": "integer"
+    }
+  ]
+}
