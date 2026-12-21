@@ -59,9 +59,20 @@ describe("axe audit of every UI state", () => {
     click(document.querySelector('input[name="definition"][value="retention_d90"]'));
     click(document.getElementById("use-definition"));
     await wait();
-    expect(document.getElementById("brief")).not.toBeNull();
+    expect(document.getElementById("answer")).not.toBeNull();
+    expect(document.getElementById("context")).not.toBeNull();
+    expect(document.getElementById("evidence")).not.toBeNull();
     expect(document.getElementById("dl-json")).not.toBeNull();
-    await audit("chosen result");
+    await audit("chosen result, executive view");
+    (document.getElementById("evidence") as HTMLDetailsElement).open = true;
+    document.querySelectorAll<HTMLDetailsElement>("#context details").forEach((d) => (d.open = true));
+    await audit("executive view with evidence and every explanation open");
+    click(document.getElementById("view-classic"));
+    await wait();
+    expect(document.getElementById("brief")).not.toBeNull();
+    await audit("chosen result, full-detail view");
+    click(document.getElementById("view-exec"));
+    await wait();
   });
 
   it("draft override result", async () => {
@@ -124,6 +135,24 @@ describe("screen-reader announcements and focus", () => {
     expect(status().textContent).toMatch(/^Blocked:/);
     click(exampleButtons()[4]);
     expect(status().textContent).toMatch(/^Causal question/);
+  });
+  it("exposes the reading-view toggle as a pressed-state button group and keeps focus on it", () => {
+    click(exampleButtons()[1]);
+    const exec = document.getElementById("view-exec")!;
+    const classic = document.getElementById("view-classic")!;
+    expect(exec.getAttribute("aria-pressed")).toBe("true");
+    expect(classic.getAttribute("aria-pressed")).toBe("false");
+    click(classic);
+    expect(document.activeElement).toBe(document.getElementById("view-classic"));
+    expect(document.getElementById("view-classic")!.getAttribute("aria-pressed")).toBe("true");
+    click(document.getElementById("view-exec"));
+    expect(document.activeElement).toBe(document.getElementById("view-exec"));
+  });
+  it("shows the answer first, with the visible caution before any expander", () => {
+    click(exampleButtons()[1]);
+    const first = document.querySelector('section[aria-label="Results"] .answer');
+    expect(first).not.toBeNull();
+    expect(document.querySelector("#evidence")!.hasAttribute("open")).toBe(false);
   });
   it("moves focus to the results region after the draft override re-renders the card", () => {
     click(exampleButtons()[6]);

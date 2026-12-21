@@ -66,5 +66,12 @@
 ## ADR-018: No LLM and no backend in this phase
 - Rule-based planner, labeled as such everywhere. An LLM would not make arbitrary questions answerable without supported metrics and safe query construction, and a static public demo cannot hold an API key. The `Planner` seam is preserved.
 
+## ADR-019: Executive-first results with progressive disclosure
+- A technically complete result read like a diagnostic. Detail now follows the reader's intent: Level 1 answer (finding, two numbers, a visible caution status, the single most consequential limitation, the next decision), Level 2 context (each caution as a visible line, the reason behind an expander), Level 3 evidence (table, definitions, method, cohort composition, checks, SQL, audit).
+- **No single confidence score.** Measurement (how precisely the rate is estimated), comparability (are the groups like for like) and decision readiness (is the evidence enough to act) are shown separately, because confidence in a rate is not confidence in a business decision. "High confidence" is never used.
+- **Critical limits are never hidden behind an interaction.** Only the explanations are collapsible.
+- The earlier layout is kept as a "Full detail (previous layout)" view, selectable in the UI or with `?view=classic`, so the two can be compared.
+- **Cost:** two layouts to maintain. Intended to be temporary.
+
 ## Later list
 LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; Firefox and Safari E2E; user-defined metrics.

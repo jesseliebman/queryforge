@@ -3,6 +3,7 @@ import { AuditRecord, auditToMarkdown, buildCausalAudit, buildResultAudit } from
 import type { DecisionBrief } from "../core/brief";
 import { buildBrief } from "../core/brief";
 import { analyzeCausal, type CausalResponse } from "../core/causal";
+import { buildExecutive, cohortComposition, type ContextItem, type ExecutiveSummary } from "../core/executive";
 import { generateMembers } from "../core/data";
 import { runQuery } from "../core/execute";
 import { fmt, fmtRange } from "../core/format";
@@ -40,9 +41,11 @@ const state: {
   outcome?: ExecutionOutcome;
   brief?: DecisionBrief;
   causal?: CausalResponse;
+  /** "exec" is the executive-first layout; "classic" keeps the earlier all-in-one layout for comparison. */
+  view: "exec" | "classic";
   /** Set while the visitor is choosing a definition. */
   pending?: { draft: Draft; clarification: Clarification };
-} = { question: "" };
+} = { question: "", view: new URLSearchParams(location.search).get("view") === "classic" ? "classic" : "exec" };
 
 const resultsHost = el("section", { "aria-label": "Results", tabindex: "-1" });
 const statusEl = el("div", { class: "sr", role: "status", "aria-live": "polite" });
@@ -236,6 +239,143 @@ function renderCausal(c: CausalResponse): HTMLElement {
   );
 }
 
+
+/* ---------- executive-first layout ---------- */
+const LEVEL_WORD: Record<string, string> = { good: "OK", caution: "Caution", open: "Open" };
+
+function setView(v: "exec" | "classic") {
+  state.view = v;
+  renderResults();
+  (document.getElementById(v === "exec" ? "view-exec" : "view-classic") as HTMLElement | null)?.focus();
+}
+
+function viewBar(): HTMLElement {
+  const btn = (id: string, v: "exec" | "classic", text: string) => el("button", { type: "button", id, class: "seg", "aria-pressed": String(state.view === v), onclick: () => setView(v) }, text);
+  return el("div", { class: "viewbar", role: "group", "aria-label": "Choose how to read this result" }, el("span", { class: "viewlabel" }, "Reading view"), btn("view-exec", "exec", "Executive"), btn("view-classic", "classic", "Full detail (previous layout)"));
+}
+
+function rankChart(x: ExecutiveSummary): HTMLElement | null {
+  if (!x.ranking.length) return null;
+  const pct = (v: number) => `${Math.max(0, Math.min(100, (v / x.scaleMax) * 100)).toFixed(2)}%`;
+  const items = x.ranking.map((r, i) => {
+    const track = el("div", { class: "rk-track", "aria-hidden": "true" });
+    if (r.value !== null) track.append(el("div", { class: `rk-bar${r.thin ? " thin" : i === 0 ? " lead" : ""}`, style: `width:${pct(r.value)}` }));
+    if (r.range && !r.thin) track.append(el("div", { class: "rk-range", style: `left:${pct(r.range[0])};width:${(((r.range[1] - r.range[0]) / x.scaleMax) * 100).toFixed(2)}%` }));
+    const text = r.value === null ? "n/a" : r.text;
+    return el("li", { class: `rk-row${r.thin ? " thin" : ""}` }, el("span", { class: "rk-label" }, r.label), track, el("span", { class: "rk-val" }, text, r.thin && el("span", { class: "rk-note" }, `n=${r.n}, not ranked`)));
+  });
+  const axis = x.isPercent ? `0% to ${Math.round(x.scaleMax * 100)}%` : `0 to ${Math.round(x.scaleMax).toLocaleString("en-US")}`;
+  return el("div", { class: "rank" }, el("ol", { class: "rk" }, ...items), el("p", { class: "rk-axis" }, `Scale ${axis}. Lines show the 95% range where one applies.`));
+}
+
+function renderAnswer(x: ExecutiveSummary): HTMLElement {
+  const chart = rankChart(x);
+  return el(
+    "article",
+    { class: "answer", id: "answer", "aria-labelledby": "answer-h" },
+    el("p", { class: "eyebrow" }, x.definition),
+    el("h2", { class: "finding", id: "answer-h" }, x.headline),
+    el("div", { class: "facts" }, ...x.facts.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.value), el("span", { class: "fact-l" }, f.label), el("span", { class: "fact-n" }, f.note)))),
+    chart,
+    el("p", { class: "caveat" }, el("span", { class: `pill-status ${x.statusLevel}` }, el("span", { "aria-hidden": "true" }, x.statusLevel === "warn" ? "!" : "✓"), x.statusLabel), " ", x.keyCaveat),
+    el("p", { class: "next" }, el("strong", {}, "Next decision. "), x.nextDecision),
+    el(
+      "ul",
+      { class: "indicators", "aria-label": "How much weight this can bear" },
+      ...x.indicators.map((i) => el("li", { class: `ind ${i.level}` }, el("span", { class: "ind-t" }, i.title), el("span", { class: "ind-v" }, i.value), el("span", { class: "ind-d" }, i.detail), el("span", { class: "sr" }, ` (${LEVEL_WORD[i.level]})`))),
+    ),
+  );
+}
+
+function renderContext(x: ExecutiveSummary, strengthen: string[]): HTMLElement {
+  const item = (c: ContextItem) =>
+    el("li", { class: `ctx ${c.level}` }, el("strong", {}, c.title), el("span", { class: "ctx-s" }, c.statement), el("details", { class: "mini" }, el("summary", {}, "Why this matters"), el("p", {}, c.why)));
+  return el(
+    "section",
+    { class: "card context", id: "context", "aria-labelledby": "context-h" },
+    el("h2", { id: "context-h" }, "What to know before acting"),
+    el("ul", { class: "ctx-list" }, ...x.context.map(item)),
+    strengthen.length ? el("div", { class: "strengthen" }, el("h3", {}, "To act on this, you would also want"), list(strengthen)) : null,
+  );
+}
+
+const METHOD_NOTE =
+  "Rates are ratios of counts: members active (or paying) at the day, divided by members at least that old on the data date, within the group and filters shown. Ranges are 95% Wilson score intervals from each row's own counts, treating members as independent. They are not a test of the difference between groups, are not corrected for comparing several groups at once, and do not adjust for who joined. They show sampling noise, not cause.";
+
+function renderEvidence(plan: Extract<PlanResult, { status: "ok" }>, spec: QuerySpec, r: QueryResult, outcome: ExecutionOutcome): HTMLElement {
+  const comp = cohortComposition(spec, rows, registry);
+  const compTables = comp.map((t) =>
+    el(
+      "div",
+      { class: "table-wrap comp" },
+      el(
+        "table",
+        {},
+        el("caption", {}, t.title),
+        el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "Group"), ...t.values.map((v) => el("th", { scope: "col", class: "num" }, v)), el("th", { scope: "col", class: "num" }, "Measured"))),
+        el("tbody", {}, ...t.groups.map((g) => el("tr", {}, el("td", {}, g.group), ...t.values.map((v) => el("td", { class: "num" }, `${Math.round((g.shares[v] ?? 0) * 100)}%`)), el("td", { class: "num" }, g.n.toLocaleString("en-US"))))),
+      ),
+    ),
+  );
+  return el(
+    "details",
+    { class: "card evidence", id: "evidence" },
+    el("summary", {}, "Show the evidence", el("span", { class: "sum-sub" }, " table, definitions, method, checks, SQL, audit record")),
+    el("div", { class: "evidence-body" },
+      el("h3", {}, "How I read your question"),
+      list(plan.interpretation),
+      el("p", { class: "assume" }, plan.assumptions.join(" ")),
+      el("h3", {}, "Result table"),
+      renderTable(r),
+      el("h3", {}, "Governed definitions"),
+      renderLineage(r),
+      el("h3", {}, `Method · scanned ${r.rowsScanned.toLocaleString("en-US")} ${registry.dataset.rowLabel}, ${r.rowsMatched.toLocaleString("en-US")} matched`),
+      el("p", {}, METHOD_NOTE),
+      ...(compTables.length ? [el("h3", {}, "Cohort composition"), ...compTables] : []),
+      el("h3", {}, "Validation checks"),
+      renderChecks(outcome.checks),
+      el("h3", {}, "Equivalent SQL (generated from registry definitions)"),
+      el("pre", { class: "sql", tabindex: "0" }, r.sql),
+      auditCard(),
+    ),
+  );
+}
+
+function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: QuerySpec, outcome: ExecutionOutcome, brief: DecisionBrief): HTMLElement[] {
+  const r = outcome.result!;
+  const x = buildExecutive(spec, r, brief, registry);
+  return [viewBar(), renderAnswer(x), renderContext(x, x.strengthen), renderEvidence(plan, spec, r, outcome)];
+}
+
+function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
+  const s = c.summary;
+  const facts = [
+    { v: s.event.value, l: s.event.label, n: `${s.metricLabel}, ${s.scope}` },
+    ...(s.previous ? [{ v: s.previous.value, l: s.previous.label, n: "for comparison" }] : []),
+    ...(s.change ? [{ v: s.change, l: "Change", n: `${s.previous?.label ?? "earlier"} to ${s.event.label}` }] : []),
+  ];
+  const answer = el(
+    "article",
+    { class: "answer", id: "answer", "aria-labelledby": "answer-h" },
+    el("p", { class: "eyebrow" }, `Causal question · ${s.metricLabel} · ${s.scope}`),
+    el("h2", { class: "finding", id: "answer-h" }, "The data shows what changed, not why."),
+    el("div", { class: "facts" }, ...facts.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.v), el("span", { class: "fact-l" }, f.l), el("span", { class: "fact-n" }, f.n)))),
+    el("p", { class: "caveat" }, el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "?"), "Cause not established"), " Nothing in this data shows what produced the change, or what would have happened without it."),
+    el("p", { class: "next" }, el("strong", {}, "Next decision. "), "Decide whether to run a randomized holdout or staged rollout before the next offer, so the effect can be measured."),
+  );
+  const section = (id: string, title: string, body: HTMLElement) => el("section", { class: "card context", id }, el("h2", {}, title), body);
+  return [
+    viewBar(),
+    answer,
+    el("div", { class: "card context", id: "causal" },
+      el("h2", {}, "What we know"), list(c.know),
+      el("h2", {}, "What we don't know"), list(c.dontKnow),
+      el("h2", {}, "What would establish causality"), list(c.wouldEstablish)),
+    section("examine", "What we can examine now", el("ul", { class: "plain" }, ...c.canExamine.map((e) => el("li", {}, el("strong", {}, e.title + ". "), e.detail, el("details", { class: "mini" }, el("summary", {}, "Query behind this"), el("pre", { class: "sql", tabindex: "0" }, e.sql)))))),
+    auditCard(),
+  ];
+}
+
 function renderClarification(p: { draft: Draft; clarification: Clarification }): HTMLElement {
   const c = p.clarification;
   const go = el("button", { class: "btn", type: "button", id: "use-definition", disabled: true }, "Use this definition");
@@ -275,7 +415,8 @@ function renderResults() {
   if (plan.status === "causal") {
     if (state.causal) {
       statusEl.textContent = "Causal question. This is what we know, what we don't, what would establish causality, and what we can examine now.";
-      resultsHost.append(renderCausal(state.causal));
+      if (state.view === "exec") resultsHost.append(...renderCausalExecutive(state.causal));
+      else resultsHost.append(viewBar(), renderCausal(state.causal));
     } else {
       statusEl.textContent = "Not answered: " + plan.reason;
       resultsHost.append(el("div", { class: "card" }, el("div", { class: "banner fail" }, el("span", { "aria-hidden": "true" }, "✕"), el("span", { class: "grow" }, "Not answered: " + (plan.reason ?? "")))));
@@ -298,8 +439,9 @@ function renderResults() {
   }
 
   if (plan.status !== "ok") return;
-  resultsHost.append(el("div", { class: "card" }, el("div", { class: "interp" }, el("strong", {}, "How I read your question"), list(plan.interpretation), el("div", { class: "assume" }, plan.assumptions.join(" ")))));
   if (!outcome || !spec) return;
+  const exec = state.view === "exec" && !!outcome.result && !!state.brief;
+  if (!exec) resultsHost.append(el("div", { class: "card" }, el("div", { class: "interp" }, el("strong", {}, "How I read your question"), list(plan.interpretation), el("div", { class: "assume" }, plan.assumptions.join(" ")))));
 
   const warns = outcome.checks.filter((c) => c.status === "warn").length;
   const fails = outcome.checks.filter((c) => c.status === "fail").length;
@@ -312,6 +454,10 @@ function renderResults() {
       : `Trusted result: all ${passes} checks passed`;
 
   statusEl.textContent = outcome.result ? `${summary}. ${outcome.result.rows.length} row${outcome.result.rows.length === 1 ? "" : "s"} returned.` : summary;
+  if (exec) {
+    resultsHost.append(...renderExecutive(plan, spec, outcome, state.brief!));
+    return;
+  }
   const banner = el("div", { class: `banner ${level}` }, el("span", { "aria-hidden": "true" }, ICON[level]), el("span", { class: "grow" }, summary));
   const blockedOnlyByDraft = fails === 1 && outcome.checks.some((c) => c.code === "V007" && c.status === "fail");
   if (blockedOnlyByDraft) {
@@ -347,6 +493,7 @@ function renderResults() {
       ),
       auditCard(),
     );
+    resultsHost.prepend(viewBar());
   }
 }
 

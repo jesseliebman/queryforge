@@ -9,6 +9,7 @@
 - **Metric registry.** One governed definition per metric (owner, status, allowed dimensions, caveats, and the decision each metric informs and its limits).
 - **Validation engine.** Coded checks before and after execution. Errors block; warnings annotate. Includes reconciliation to an independently computed total.
 - **Cohort comparability.** Retention only counts members old enough to measure (and says how many were excluded); a group whose plan or sign-up-quarter mix differs from the overall mix is flagged; ratios carry a 95% Wilson range.
+- **Executive-first results.** A finding, the two numbers that matter, a visible caution status, the single most consequential limitation and the next decision come first. Context (maturity, comparability, sample size, causality) is next, each caution visible with its reason one click away. The evidence (table, definitions, method, SQL, checks, audit) is underneath. The earlier layout is still available as "Full detail (previous layout)" or `?view=classic` for comparison.
 - **Decision-oriented answers.** Every result has four parts: what the data establishes, what it does not, which decision it can inform, and what additional evidence would improve that decision. Retention results state that retention alone does not justify moving acquisition budget.
 - **Causal questions.** "Did the November promotion cause the jump in Paid Social sign-ups?" gets what we know, what we don't, what would establish causality, and what we can examine now, with the examinations computed through the same governed engine. It never claims a cause.
 - **Audit record.** Download JSON or readable Markdown: question, definition chosen, query, SQL, lineage, per-row calculations, checks, brief, limitations and data provenance. Replaying it on the regenerated data reproduces the numbers, and tampering is detected.
@@ -33,7 +34,7 @@ Locally (Node 22+):
 ```powershell
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 68 tests: core engine, audit, and axe accessibility audits of every UI state
+npm test         # 79 tests: core engine, audit, executive summary, and axe accessibility audits of every UI state
 npm run e2e      # 25 real-browser tests of the production build (uses your installed Chrome; E2E_CHANNEL=msedge for Edge)
 npm run typecheck
 npm run build    # static site in dist/

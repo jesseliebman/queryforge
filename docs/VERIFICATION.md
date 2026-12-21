@@ -1,11 +1,13 @@
 # Verification Log
 
+Executive-first redesign added 2026-12-21 (AC-53..62); the journey steps below describe the executive view, and the previous layout remains selectable.
+
 Date: 2026-12-21 · Build: v0.2.0 (subscription rebuild, branch `feat/subscription-rebuild`, not yet deployed) · Acceptance criteria were written before implementation: [ACCEPTANCE_CRITERIA.md](ACCEPTANCE_CRITERIA.md)
 
 ## Automated
 | Gate | Result |
 |---|---|
-| `npm test` | 68 tests passing: 47 core and audit (`tests/core.test.ts`) and 21 accessibility (`tests/a11y.test.ts`, axe over every UI state) |
+| `npm test` | 79 tests passing: 58 core, audit and executive summary (`tests/core.test.ts`) and 21 accessibility (`tests/a11y.test.ts`, axe over every UI state in both views) |
 | `npm run e2e` | 25 real-browser tests (Playwright driving Chrome against the production build) passing locally |
 | `npm run typecheck` | clean (`strict`, `noUncheckedIndexedAccess`) |
 | `npm run build` | succeeds |
@@ -32,8 +34,12 @@ A second test completes the same journey with the keyboard alone (Tab, Arrow, En
 | AC-48 | Met | axe in jsdom (21 states) and in real Chrome with contrast enabled, across every example, the clarification (radio checked), the chosen result and the draft override |
 | AC-49 | Met | E2E: no horizontal page scroll at 320 and 375 px across every example, including the chosen result |
 | AC-50 | Met | E2E: no external requests, nothing stored; `<img onerror>` typed into the box renders as text |
+| AC-53..62 | Met | executive summary unit tests; E2E journey asserts the headline, numbers, caution sentence, indicators, visible Level 2 lines, closed evidence, the previous layout's four-part brief, and the audit matching the screen; axe with contrast in both views with everything open; reflow at 320 px with evidence open |
 | AC-51 | Met locally | typecheck, unit, build, E2E pass; CI to confirm on the pull request |
 | AC-52 | Met | README, ARCHITECTURE, DECISIONS (ADR-012..018) and this log updated |
+
+## Still to do before merge
+Product acceptance by the owner, and an unprompted run-through by Jean (can they say the finding, the caveat and the next decision after ten seconds?). Neither can be automated.
 
 ## What is real and what is not
 Real and tested: the registry, validation, reconciliation, maturity and mix checks, Wilson ranges, decision brief, causal examinations, audit export and replay. Not real: the language understanding is a rule-based planner with a fixed vocabulary (no LLM); the SQL is generated for display and the engine runs in memory; the data is synthetic; causal questions are examined descriptively, not estimated.

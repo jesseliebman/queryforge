@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AUDIT_VERSION, auditToMarkdown, buildCausalAudit, buildResultAudit, replayAudit } from "../src/core/audit";
 import { buildBrief } from "../src/core/brief";
+import { buildExecutive, cohortComposition } from "../src/core/executive";
 import { analyzeCausal } from "../src/core/causal";
 import { AS_OF, DEFAULT_SEED, daysUntilAsOf, generateMembers } from "../src/core/data";
 import { runQuery, wilson } from "../src/core/execute";
@@ -465,3 +466,108 @@ describe("AC-40..45 planner and examples", () => {
     }
   });
 });
+
+describe("AC-53..60 executive-first presentation", () => {
+  const exec = (s: QuerySpec) => {
+    const out = runQuery(s, rows, registry);
+    const brief = buildBrief(s, out.result!, registry);
+    return { x: buildExecutive(s, out.result!, brief, registry), out, brief };
+  };
+  const hero = spec({ metrics: ["retention_d90"], dimensions: ["channel"] });
+
+  it("leads with one finding, the two numbers that matter, and a caution status (AC-53)", () => {
+    const { x, out } = exec(hero);
+    const sorted = out.result!.rows.filter((r) => r.n >= 30).sort((a, b) => (b.values.retention_d90 as number) - (a.values.retention_d90 as number));
+    expect(x.headline).toBe(`${sorted[0]!.dims.channel} leads on day-90 retention.`);
+    expect(x.facts).toHaveLength(2);
+    expect(x.facts[0]!.value).toBe(((sorted[0]!.values.retention_d90 as number) * 100).toFixed(1) + "%");
+    expect(x.facts[1]!.label).toBe(sorted[sorted.length - 1]!.dims.channel);
+    expect(x.statusLabel).toBe("Result with caution");
+  });
+  it("states the single most consequential limitation in one sentence, naming plan mix and missing costs (AC-54)", () => {
+    const { x } = exec(hero);
+    expect(x.keyCaveat).toMatch(/^Referral's observed day-90 retention is higher, but differences in plan mix and missing acquisition costs mean this is not yet a budget recommendation\.$/);
+    expect(x.nextDecision).toMatch(/Investigate whether the leading group's advantage holds after accounting for acquisition economics/);
+  });
+  it("separates measurement, comparability and decision readiness and never says high confidence (AC-55)", () => {
+    const { x } = exec(hero);
+    expect(x.indicators.map((i) => i.id)).toEqual(["measurement", "comparability", "readiness"]);
+    expect(x.indicators.find((i) => i.id === "comparability")!.value).toBe("Not like for like");
+    expect(x.indicators.find((i) => i.id === "readiness")!.value).toBe("Not yet");
+    expect(x.indicators.find((i) => i.id === "measurement")!.detail).toMatch(/±\d+\.\d points/);
+    expect(JSON.stringify(x)).not.toMatch(/high confidence/i);
+  });
+  it("makes every caution visible with a plain-language reason held separately (AC-56)", () => {
+    const { x } = exec(hero);
+    expect(x.context.map((c) => c.id)).toEqual(["maturity", "comparability", "sample", "causality", "readiness"]);
+    expect(x.context[0]!.statement).toMatch(/^27% of members \(2,609 of 9,557\) are too new to evaluate\.$/);
+    expect(x.context[1]!.statement).toBe("Paid Social has a different plan mix: 55% on Monthly against 76% overall.");
+    expect(x.context[2]!.statement).toMatch(/^Podcast has only \d+ members measured, so it is shown but not ranked\.$/);
+    expect(x.context[3]!.statement).toMatch(/do not establish/);
+    for (const c of x.context) {
+      expect(c.statement.length).toBeGreaterThan(20);
+      expect(c.why.length).toBeGreaterThan(60);
+    }
+  });
+  it("never ranks a thin group: it is listed after the ranked groups and marked thin (AC-57)", () => {
+    const { x } = exec(hero);
+    const thin = x.ranking.filter((r) => r.thin);
+    expect(thin.map((r) => r.label)).toEqual(["Podcast"]);
+    expect(x.ranking[x.ranking.length - 1]!.label).toBe("Podcast");
+    expect(x.facts.map((f) => f.label)).not.toContain("Podcast");
+    expect(x.headline).not.toMatch(/Podcast/);
+  });
+  it("keeps the four-part brief intact underneath (AC-58)", () => {
+    const { x, brief } = exec(hero);
+    expect(brief.establishes.length).toBeGreaterThan(0);
+    expect(brief.doesNotEstablish.length).toBeGreaterThan(0);
+    expect(brief.evidenceNeeded).toEqual(x.strengthen);
+    expect(x.strengthen.join(" ")).toMatch(/cost per acquired member/i);
+  });
+  it("handles n/a, single totals, counts and time cuts honestly", () => {
+    const na = exec(spec({ metrics: ["retention_d90"], filters: [{ dimension: "signup_month", values: ["2025-12"] }] })).x;
+    expect(na.headline).toBe("Too early to measure.");
+    expect(na.facts[0]!.value).toBe("n/a");
+    expect(na.keyCaveat).toMatch(/no value yet/);
+    expect(na.indicators.find((i) => i.id === "comparability")!.value).toBe("One group");
+    const total = exec(spec({ metrics: ["retention_d90"] })).x;
+    expect(total.headline).toMatch(/^Day-90 retention is \d+\.\d%\.$/);
+    const counts = exec(spec({ dimensions: ["platform"] })).x;
+    expect(counts.headline).toMatch(/brings the most sign-ups\.$/);
+    expect(counts.indicators.find((i) => i.id === "measurement")!.value).toBe("Exact counts");
+    expect(counts.indicators.find((i) => i.id === "readiness")!.value).toBe("Reporting");
+    const time = exec(spec({ metrics: ["retention_d90"], dimensions: ["signup_month"] })).x;
+    expect(time.ranking.map((r) => r.label)).toEqual(registry.dimensions.signup_month!.values);
+    expect(time.ranking.filter((r) => r.thin).map((r) => r.label)).toEqual(["2025-11", "2025-12"]);
+  });
+  it("describes cohort composition from the members actually measured (AC-59)", () => {
+    const tables = cohortComposition(hero, rows, registry);
+    expect(tables.map((t) => t.covariate)).toEqual(["signup_quarter", "plan"]);
+    const plan = tables.find((t) => t.covariate === "plan")!;
+    const ps = plan.groups.find((g) => g.group === "Paid Social")!;
+    const measured = rows.filter((r) => r.channel === "Paid Social" && r.mature_d90 === 1);
+    expect(ps.n).toBe(measured.length);
+    expect(ps.shares.Monthly).toBeCloseTo(measured.filter((r) => r.plan === "Monthly").length / measured.length, 6);
+    for (const g of plan.groups) expect(Object.values(g.shares).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 6);
+    expect(cohortComposition(spec({ metrics: ["retention_d90"], dimensions: ["plan"] }), rows, registry).map((t) => t.covariate)).toEqual(["signup_quarter"]);
+    expect(cohortComposition(spec({ metrics: ["retention_d90"] }), rows, registry)).toEqual([]);
+  });
+  it("gives causal questions a headline summary from the data and leaves the audit replayable (AC-60)", () => {
+    const r = analyzeCausal({ metricId: "members_signed_up", event: "2025-11", filters: [{ dimension: "channel", values: ["Paid Social"] }] }, rows, registry);
+    const nov = rows.filter((x) => x.channel === "Paid Social" && x.signup_month === "2025-11").length;
+    const oct = rows.filter((x) => x.channel === "Paid Social" && x.signup_month === "2025-10").length;
+    expect(r.summary.event.value).toBe(nov.toLocaleString("en-US"));
+    expect(r.summary.previous!.value).toBe(oct.toLocaleString("en-US"));
+    expect(r.summary.change).toMatch(/^\+\d+%$/);
+    const rec = buildResultAuditForHero();
+    expect(replayAudit(JSON.parse(JSON.stringify(rec))).ok).toBe(true);
+  });
+});
+
+function buildResultAuditForHero() {
+  const p = RuleBasedPlanner.plan("Which acquisition channels are bringing in customers who actually stick around?", registry);
+  if (p.status !== "clarify") throw new Error("expected clarify");
+  const r = RuleBasedPlanner.resolve(p.draft, p.clarification, "retention_d90", registry);
+  if (r.status !== "ok") throw new Error("expected ok");
+  return buildResultAudit({ question: "q", plan: r, spec: r.spec, rows: generateMembers().length })!;
+}

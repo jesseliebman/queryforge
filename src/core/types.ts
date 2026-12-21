@@ -31,6 +31,10 @@ export interface RawMetric {
   sampleBase?: string;
   /** Members must be at least `days` old at the as-of date; `column` is the 0/1 maturity flag. */
   maturity?: { column: string; days: number };
+  /** Short lower-case name used in headlines, for example "day-90 retention". */
+  shortLabel?: string;
+  /** The next question a reader should ask once they have this result. */
+  nextDecision?: string;
   /** The decision this metric can inform. */
   informs?: string;
   /** What this metric can never establish by itself. */

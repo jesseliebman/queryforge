@@ -47,21 +47,54 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await expect(status(page)).toHaveText(/^Result with caution:/);
     await expect(results(page)).toContainText(/you chose this definition/i);
 
-    // 4. The result, with its checks.
-    const table = results(page).locator("table").first();
-    await expect(table).toBeVisible();
-    await expect(results(page)).toContainText(/Recent members not counted/);
-    await expect(results(page)).toContainText(/Groups are not like for like/);
-    await expect(results(page)).toContainText(/Small samples/);
+    // 4. Level 1: the answer. Finding, numbers, caution and next decision are visible without opening anything.
+    const answer = page.locator("#answer");
+    await expect(answer.getByRole("heading", { level: 2 })).toHaveText("Referral leads on day-90 retention.");
+    await expect(answer).toContainText("60.3%");
+    await expect(answer).toContainText("34.3%");
+    await expect(answer).toContainText("Result with caution");
+    await expect(answer).toContainText(/higher, but differences in plan mix and missing acquisition costs mean this is not yet a budget recommendation/);
+    await expect(answer).toContainText(/Next decision\. Investigate whether the leading group's advantage holds/);
+    await expect(answer).not.toContainText(/high confidence/i);
+    for (const t of ["Measurement", "Comparability", "Decision readiness"]) await expect(answer.locator(".ind-t", { hasText: t })).toBeVisible();
+    await expect(answer.locator(".ind-v", { hasText: "Not yet" })).toBeVisible();
+    // The thin channel is on the chart but marked, never ranked.
+    await expect(answer.locator(".rk-row.thin")).toContainText(/Podcast/);
+    await expect(answer.locator(".rk-row.thin")).toContainText(/not ranked/);
 
-    // 5. The decision brief has its four parts, and refuses to turn retention into a budget instruction.
+    // 5. Level 2: every caution is visible as a line; the reason is behind an expander.
+    const context = page.locator("#context");
+    await expect(context).toContainText(/27% of members \(2,609 of 9,557\) are too new to evaluate/);
+    await expect(context).toContainText(/Paid Social has a different plan mix/);
+    await expect(context).toContainText(/Podcast has only \d+ members measured/);
+    await expect(context).toContainText(/Observed differences do not establish/);
+    await expect(context).toContainText(/cost per acquired member/);
+    const why = context.getByText("Why this matters").first();
+    await expect(why).toBeVisible();
+    await why.click();
+    await expect(context).toContainText(/has not had time to stay or leave/);
+
+    // 6a. Level 3: closed until asked for.
+    await expect(page.locator("#evidence")).not.toHaveAttribute("open", "");
+    await page.locator("#evidence > summary").click();
+    await expect(page.locator("#evidence")).toHaveAttribute("open", "");
+    const table = page.locator("#evidence table").first();
+    await expect(table).toBeVisible();
+    await expect(page.locator("#evidence")).toContainText(/Recent members not counted/);
+    await expect(page.locator("#evidence")).toContainText(/Wilson score/);
+    await expect(page.locator("#evidence")).toContainText(/Cohort composition/);
+
+    // 6b. The previous layout is still there for comparison, with the four-part brief and the same numbers.
+    await page.getByRole("button", { name: /Full detail/ }).click();
     const brief = page.locator("#brief");
     for (const h of ["What the data establishes", "What it does not establish", "Decision it can inform", "Evidence that would improve the decision"]) await expect(brief.getByRole("heading", { name: h })).toBeVisible();
     await expect(brief).toContainText(/does not justify reallocating acquisition budget/);
-    await expect(brief).toContainText(/cost per acquired member/);
     await expect(brief).toContainText(/Podcast \(n=\d+\)/);
+    await page.getByRole("button", { name: "Executive" }).click();
+    await page.locator("#evidence > summary").click();
 
     // 6. Export the audit record and check it against what is on screen.
+    await expect(page.locator("#evidence")).toHaveAttribute("open", "");
     const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Download audit record \(JSON\)/ }).click()]);
     expect(dl.suggestedFilename()).toBe("queryforge-audit.json");
     const rec = JSON.parse(readFileSync(await dl.path(), "utf8"));
@@ -73,6 +106,8 @@ test.describe("the complete visitor journey (AC-46)", () => {
     expect(rec.brief.establishes.length).toBeGreaterThan(0);
     const top = rec.calculations[0];
     const rowText = await table.locator("tbody tr").first().innerText();
+    await expect(answer).toContainText((top.values.retention_d90 * 100).toFixed(1) + "%");
+    await expect(answer).toContainText(top.dims.channel);
     expect(rowText).toContain(top.dims.channel);
     expect(rowText).toContain((top.values.retention_d90 * 100).toFixed(1) + "%");
     expect(rowText).toContain(top.n.toLocaleString("en-US"));
@@ -102,9 +137,18 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await expect(page.getByRole("button", { name: "Use this definition" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(results(page)).toBeFocused();
-    await expect(page.locator("#brief")).toBeVisible();
+    await expect(page.locator("#answer")).toBeVisible();
 
-    // Reach and use the audit download by Tab alone.
+    // Level 3 opens with the keyboard, then the audit download is reachable by Tab alone.
+    const summary = page.locator("#evidence > summary");
+    let onSummary = false;
+    for (let i = 0; i < 60 && !onSummary; i++) {
+      await page.keyboard.press("Tab");
+      onSummary = await summary.evaluate((el) => el === document.activeElement);
+    }
+    expect(onSummary, "the evidence disclosure should be reachable by Tab").toBe(true);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#evidence")).toHaveAttribute("open", "");
     const target = page.getByRole("button", { name: /Download audit record \(JSON\)/ });
     let reached = false;
     for (let i = 0; i < 80 && !reached; i++) {
@@ -131,14 +175,14 @@ test.describe("keyboard use", () => {
     await page.keyboard.type("How many members signed up by platform?");
     await page.keyboard.press("Enter");
     await expect(status(page)).toHaveText(/^Trusted result: all \d+ checks passed\. 3 rows returned\./);
-    await expect(results(page).locator("table").first()).toBeVisible();
+    await expect(page.locator("#answer")).toBeVisible();
   });
 
   test("an example button works with Enter and with Space", async ({ page }) => {
     const b = example(page, EXAMPLES[1]!.question);
     await b.focus();
     await page.keyboard.press("Enter");
-    await expect(results(page).locator("table").first()).toBeVisible();
+    await expect(page.locator("#answer")).toBeVisible();
     const b2 = example(page, EXAMPLES[2]!.question);
     await b2.focus();
     await page.keyboard.press("Space");
@@ -182,13 +226,18 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
       } else if (ex.expect === "causal") {
         await expect(s).toHaveText(/^Causal question/);
         for (const h of ["What we know", "What we don't know", "What would establish causality", "What we can examine now"]) await expect(results(page).getByRole("heading", { name: h })).toBeVisible();
-        await expect(results(page)).toContainText(/cannot, by itself, say why/);
+        await expect(results(page).locator("#answer .finding")).toHaveText("The data shows what changed, not why.");
+        await expect(results(page)).toContainText(/Cause not established/);
         await expect(results(page).locator("li", { hasText: "Timing and baseline" })).toBeVisible();
         await expect(page.getByRole("button", { name: /Download audit record \(JSON\)/ })).toBeVisible();
       } else {
         await expect(s).toHaveText(ex.expect === "warning" ? /^Result with caution:/ : /^Trusted result:/);
-        await expect(results(page).locator("table").first()).toBeVisible();
-        await expect(page.locator("#brief")).toBeVisible();
+        await expect(page.locator("#answer")).toBeVisible();
+        await expect(page.locator("#answer .finding")).not.toBeEmpty();
+        await expect(page.locator("#context")).toBeVisible();
+        await expect(page.locator("#evidence")).toHaveCount(1);
+        await page.locator("#evidence > summary").click();
+        await expect(page.locator("#evidence table").first()).toBeVisible();
         await expect(page.getByRole("button", { name: /Download readable version/ })).toBeVisible();
       }
     });
@@ -197,7 +246,8 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
   test("a month with no one old enough shows n/a, not 0%", async ({ page }) => {
     await example(page, EXAMPLES[3]!.question).click();
     await expect(results(page)).toContainText("n/a");
-    await expect(results(page)).toContainText(/No one old enough to measure/);
+    await expect(results(page).locator("#answer .finding")).toHaveText("Too early to measure.");
+    await expect(results(page)).toContainText(/no value yet/);
     await expect(results(page)).not.toContainText("0.0%");
   });
 
@@ -239,6 +289,12 @@ test.describe("accessibility in a real browser, including colour contrast (AC-48
         await audit(page); // radio checked, button enabled
         await page.getByRole("button", { name: "Use this definition" }).click();
         await audit(page);
+        await page.locator("#evidence > summary").click();
+        await page.locator("#context summary").evaluateAll((l) => l.forEach((x) => x.parentElement?.setAttribute("open", "")));
+        await audit(page); // evidence and every explanation open
+        await page.getByRole("button", { name: /Full detail/ }).click();
+        await audit(page); // previous layout
+        await page.getByRole("button", { name: "Executive" }).click();
       }
     }
     await example(page, EXAMPLES[6]!.question).click();
@@ -265,6 +321,10 @@ test.describe("reflow (AC-49)", () => {
           await page.getByRole("radio", { name: /Day-90 retention \(active\)/ }).check();
           await page.getByRole("button", { name: "Use this definition" }).click();
           await check("chosen result");
+          await page.locator("#evidence > summary").click();
+          await check("chosen result with the evidence open");
+          await page.getByRole("button", { name: /Full detail/ }).click();
+          await check("previous layout");
         }
       }
     });

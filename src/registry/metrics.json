@@ -7,49 +7,138 @@
     "asOf": "2025-12-31",
     "period": "Members who signed up in calendar 2025"
   },
-  "comparability": { "covariates": ["signup_quarter", "plan"], "maxShareGap": 0.15 },
+  "comparability": {
+    "covariates": [
+      "signup_quarter",
+      "plan"
+    ],
+    "maxShareGap": 0.15
+  },
   "dimensions": {
     "channel": {
       "label": "Channel",
       "column": "channel",
-      "values": ["Referral", "Organic Search", "Paid Search", "Paid Social", "Partner", "Podcast"],
-      "synonyms": ["channel", "channels", "acquisition channel", "acquisition channels", "source", "sources"]
+      "values": [
+        "Referral",
+        "Organic Search",
+        "Paid Search",
+        "Paid Social",
+        "Partner",
+        "Podcast"
+      ],
+      "synonyms": [
+        "channel",
+        "channels",
+        "acquisition channel",
+        "acquisition channels",
+        "source",
+        "sources"
+      ]
     },
     "plan": {
       "label": "Plan",
       "column": "plan",
-      "values": ["Monthly", "Annual"],
-      "synonyms": ["plan", "plans", "plan type"]
+      "values": [
+        "Monthly",
+        "Annual"
+      ],
+      "synonyms": [
+        "plan",
+        "plans",
+        "plan type"
+      ]
     },
     "platform": {
       "label": "Platform",
       "column": "platform",
-      "values": ["iOS", "Android", "Web"],
-      "synonyms": ["platform", "platforms", "device", "devices"]
+      "values": [
+        "iOS",
+        "Android",
+        "Web"
+      ],
+      "synonyms": [
+        "platform",
+        "platforms",
+        "device",
+        "devices"
+      ]
     },
     "signup_month": {
       "label": "Sign-up month",
       "column": "signup_month",
-      "values": ["2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12"],
-      "synonyms": ["month", "monthly", "months", "each month", "over time", "trend", "by sign up month", "sign up month"]
+      "values": [
+        "2025-01",
+        "2025-02",
+        "2025-03",
+        "2025-04",
+        "2025-05",
+        "2025-06",
+        "2025-07",
+        "2025-08",
+        "2025-09",
+        "2025-10",
+        "2025-11",
+        "2025-12"
+      ],
+      "synonyms": [
+        "month",
+        "monthly",
+        "months",
+        "each month",
+        "over time",
+        "trend",
+        "by sign up month",
+        "sign up month"
+      ]
     },
     "signup_quarter": {
       "label": "Sign-up quarter",
       "column": "signup_quarter",
-      "values": ["2025-Q1", "2025-Q2", "2025-Q3", "2025-Q4"],
-      "synonyms": ["quarter", "quarterly", "quarters", "sign up quarter"]
+      "values": [
+        "2025-Q1",
+        "2025-Q2",
+        "2025-Q3",
+        "2025-Q4"
+      ],
+      "synonyms": [
+        "quarter",
+        "quarterly",
+        "quarters",
+        "sign up quarter"
+      ]
     }
   },
   "concepts": [
     {
       "id": "stick_around",
       "label": "Sticking around",
-      "triggers": ["stick around", "sticks around", "stuck around", "sticking around", "stay", "stays", "stayed", "staying", "retained", "retention", "retain"],
+      "triggers": [
+        "stick around",
+        "sticks around",
+        "stuck around",
+        "sticking around",
+        "stay",
+        "stays",
+        "stayed",
+        "staying",
+        "retained",
+        "retention",
+        "retain"
+      ],
       "prompt": "\"Sticking around\" can mean three different things. Which definition should I use?",
       "options": [
-        { "metricId": "retention_d30", "plain": "Still using the product 30 days after signing up. A quick read on early engagement." },
-        { "metricId": "retention_d90", "plain": "Still using the product 90 days after signing up. A steadier read on habit." },
-        { "metricId": "paid_retention_d90", "plain": "Still paying 90 days after signing up. Counts revenue, not usage, and flatters annual plans." }
+        {
+          "metricId": "retention_d30",
+          "plain": "Still using the product 30 days after signing up. A quick read on early engagement."
+        },
+        {
+          "metricId": "retention_d90",
+          "plain": "Still using the product 90 days after signing up. A steadier read on habit."
+        },
+        {
+          "metricId": "paid_retention_d90",
+          "plain": "Still paying 90 days after signing up. Counts revenue, not usage, and flatters annual plans."
+        }
       ]
     }
   ],
@@ -61,14 +150,40 @@
       "owner": "Growth Analytics (fictional)",
       "status": "certified",
       "additive": true,
-      "definition": { "kind": "count" },
-      "dimensions": ["channel", "plan", "platform", "signup_month", "signup_quarter"],
-      "synonyms": ["members", "sign ups", "signups", "new members", "customers", "subscribers", "signed up", "joins"],
-      "caveats": ["Counts sign-ups, not people who stayed."],
+      "definition": {
+        "kind": "count"
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "members",
+        "sign ups",
+        "signups",
+        "new members",
+        "customers",
+        "subscribers",
+        "signed up",
+        "joins"
+      ],
+      "caveats": [
+        "Counts sign-ups, not people who stayed."
+      ],
       "format": "integer",
       "informs": "How much each channel and month contributed to sign-up volume.",
-      "limits": ["Volume says nothing about whether those members stayed or paid."],
-      "evidenceNeeded": ["Retention for the same members once they are old enough to measure.", "Cost per acquired member by channel."]
+      "limits": [
+        "Volume says nothing about whether those members stayed or paid."
+      ],
+      "evidenceNeeded": [
+        "Retention for the same members once they are old enough to measure.",
+        "Cost per acquired member by channel."
+      ],
+      "shortLabel": "sign-ups",
+      "nextDecision": "Check whether the groups that bring the most sign-ups also keep them: ask for day-90 retention by the same cut."
     },
     {
       "id": "eligible_d30",
@@ -77,10 +192,29 @@
       "owner": "Growth Analytics (fictional)",
       "status": "certified",
       "additive": true,
-      "definition": { "kind": "count", "where": [{ "column": "mature_d30", "equals": 1 }] },
-      "dimensions": ["channel", "plan", "platform", "signup_month", "signup_quarter"],
-      "synonyms": ["members old enough for day 30", "eligible members day 30"],
-      "caveats": ["Denominator for day-30 retention."],
+      "definition": {
+        "kind": "count",
+        "where": [
+          {
+            "column": "mature_d30",
+            "equals": 1
+          }
+        ]
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "members old enough for day 30",
+        "eligible members day 30"
+      ],
+      "caveats": [
+        "Denominator for day-30 retention."
+      ],
       "format": "integer"
     },
     {
@@ -90,10 +224,29 @@
       "owner": "Growth Analytics (fictional)",
       "status": "certified",
       "additive": true,
-      "definition": { "kind": "count", "where": [{ "column": "mature_d90", "equals": 1 }] },
-      "dimensions": ["channel", "plan", "platform", "signup_month", "signup_quarter"],
-      "synonyms": ["members old enough for day 90", "eligible members day 90"],
-      "caveats": ["Denominator for day-90 retention. Recent sign-ups are excluded until they are old enough."],
+      "definition": {
+        "kind": "count",
+        "where": [
+          {
+            "column": "mature_d90",
+            "equals": 1
+          }
+        ]
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "members old enough for day 90",
+        "eligible members day 90"
+      ],
+      "caveats": [
+        "Denominator for day-90 retention. Recent sign-ups are excluded until they are old enough."
+      ],
       "format": "integer"
     },
     {
@@ -103,10 +256,32 @@
       "owner": "Growth Analytics (fictional)",
       "status": "certified",
       "additive": true,
-      "definition": { "kind": "count", "where": [{ "column": "mature_d30", "equals": 1 }, { "column": "active_d30", "equals": 1 }] },
-      "dimensions": ["channel", "plan", "platform", "signup_month", "signup_quarter"],
-      "synonyms": ["active members at day 30"],
-      "caveats": ["Numerator for day-30 retention."],
+      "definition": {
+        "kind": "count",
+        "where": [
+          {
+            "column": "mature_d30",
+            "equals": 1
+          },
+          {
+            "column": "active_d30",
+            "equals": 1
+          }
+        ]
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "active members at day 30"
+      ],
+      "caveats": [
+        "Numerator for day-30 retention."
+      ],
       "format": "integer"
     },
     {
@@ -116,10 +291,32 @@
       "owner": "Growth Analytics (fictional)",
       "status": "certified",
       "additive": true,
-      "definition": { "kind": "count", "where": [{ "column": "mature_d90", "equals": 1 }, { "column": "active_d90", "equals": 1 }] },
-      "dimensions": ["channel", "plan", "platform", "signup_month", "signup_quarter"],
-      "synonyms": ["active members at day 90"],
-      "caveats": ["Numerator for day-90 retention."],
+      "definition": {
+        "kind": "count",
+        "where": [
+          {
+            "column": "mature_d90",
+            "equals": 1
+          },
+          {
+            "column": "active_d90",
+            "equals": 1
+          }
+        ]
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "active members at day 90"
+      ],
+      "caveats": [
+        "Numerator for day-90 retention."
+      ],
       "format": "integer"
     },
     {
@@ -129,11 +326,34 @@
       "owner": "Finance Analytics (fictional)",
       "status": "certified",
       "additive": true,
-      "definition": { "kind": "count", "where": [{ "column": "mature_d90", "equals": 1 }, { "column": "paid_d90", "equals": 1 }] },
-      "dimensions": ["channel", "platform", "signup_month", "signup_quarter"],
-      "blockedDimensions": { "plan": "Annual members prepay, so \"paid at day 90\" is nearly automatic for them. Comparing plans on payment status would mislead; compare plans on activity instead." },
-      "synonyms": ["paid members at day 90"],
-      "caveats": ["Numerator for paid retention."],
+      "definition": {
+        "kind": "count",
+        "where": [
+          {
+            "column": "mature_d90",
+            "equals": 1
+          },
+          {
+            "column": "paid_d90",
+            "equals": 1
+          }
+        ]
+      },
+      "dimensions": [
+        "channel",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "blockedDimensions": {
+        "plan": "Annual members prepay, so \"paid at day 90\" is nearly automatic for them. Comparing plans on payment status would mislead; compare plans on activity instead."
+      },
+      "synonyms": [
+        "paid members at day 90"
+      ],
+      "caveats": [
+        "Numerator for paid retention."
+      ],
       "format": "integer"
     },
     {
@@ -143,17 +363,47 @@
       "owner": "Growth Analytics (fictional)",
       "status": "certified",
       "additive": false,
-      "definition": { "kind": "ratio", "numerator": "active_d30_members", "denominator": "eligible_d30" },
-      "dimensions": ["channel", "plan", "platform", "signup_month", "signup_quarter"],
-      "synonyms": ["day 30 retention", "30 day retention", "d30 retention", "active at day 30", "active after 30 days"],
-      "caveats": ["Only members at least 30 days old are counted.", "An early read: some members who are inactive at day 30 return later."],
+      "definition": {
+        "kind": "ratio",
+        "numerator": "active_d30_members",
+        "denominator": "eligible_d30"
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "day 30 retention",
+        "30 day retention",
+        "d30 retention",
+        "active at day 30",
+        "active after 30 days"
+      ],
+      "caveats": [
+        "Only members at least 30 days old are counted.",
+        "An early read: some members who are inactive at day 30 return later."
+      ],
       "format": "percent",
       "sampleBase": "eligible_d30",
-      "maturity": { "column": "mature_d30", "days": 30 },
+      "maturity": {
+        "column": "mature_d30",
+        "days": 30
+      },
       "informs": "Whether early engagement differs across the groups compared, and where onboarding or first-month experience deserves a closer look.",
-      "limits": ["Day 30 is early: it does not show who is still around at day 90.", "Differences between groups are associations, not effects of the channel or plan."],
-      "evidenceNeeded": ["Day-90 retention once the same members are old enough.", "Cost per acquired member and payback by group."],
-      "decisionCaution": "Early retention alone does not justify moving acquisition budget. That also needs cost per acquired member and payback, which this dataset does not contain."
+      "limits": [
+        "Day 30 is early: it does not show who is still around at day 90.",
+        "Differences between groups are associations, not effects of the channel or plan."
+      ],
+      "evidenceNeeded": [
+        "Day-90 retention once the same members are old enough.",
+        "Cost per acquired member and payback by group."
+      ],
+      "decisionCaution": "Early retention alone does not justify moving acquisition budget. That also needs cost per acquired member and payback, which this dataset does not contain.",
+      "shortLabel": "day-30 retention",
+      "nextDecision": "Look at day-90 retention for the same groups before drawing conclusions about who stays."
     },
     {
       "id": "retention_d90",
@@ -162,17 +412,47 @@
       "owner": "Growth Analytics (fictional)",
       "status": "certified",
       "additive": false,
-      "definition": { "kind": "ratio", "numerator": "active_d90_members", "denominator": "eligible_d90" },
-      "dimensions": ["channel", "plan", "platform", "signup_month", "signup_quarter"],
-      "synonyms": ["day 90 retention", "90 day retention", "d90 retention", "active at day 90", "active after 90 days"],
-      "caveats": ["Only members at least 90 days old are counted, so the newest sign-ups are not in it yet.", "Counts usage, not payment."],
+      "definition": {
+        "kind": "ratio",
+        "numerator": "active_d90_members",
+        "denominator": "eligible_d90"
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "day 90 retention",
+        "90 day retention",
+        "d90 retention",
+        "active at day 90",
+        "active after 90 days"
+      ],
+      "caveats": [
+        "Only members at least 90 days old are counted, so the newest sign-ups are not in it yet.",
+        "Counts usage, not payment."
+      ],
       "format": "percent",
       "sampleBase": "eligible_d90",
-      "maturity": { "column": "mature_d90", "days": 90 },
+      "maturity": {
+        "column": "mature_d90",
+        "days": 90
+      },
       "informs": "Whether the habit forms at different rates across the groups compared, and which acquisition sources are worth a closer look.",
-      "limits": ["Day-90 activity shows whether a habit formed, not whether the member is worth what they cost to acquire."],
-      "evidenceNeeded": ["Cost per acquired member and payback by channel.", "A holdout or matched comparison before attributing the gap to the channel.", "Day-90 retention for the newest cohorts once they mature."],
-      "decisionCaution": "Retention alone does not justify reallocating acquisition budget. That also needs cost per acquired member and payback, which this dataset does not contain."
+      "limits": [
+        "Day-90 activity shows whether a habit formed, not whether the member is worth what they cost to acquire."
+      ],
+      "evidenceNeeded": [
+        "Cost per acquired member and payback by channel.",
+        "A holdout or matched comparison before attributing the gap to the channel.",
+        "Day-90 retention for the newest cohorts once they mature."
+      ],
+      "decisionCaution": "Retention alone does not justify reallocating acquisition budget. That also needs cost per acquired member and payback, which this dataset does not contain.",
+      "shortLabel": "day-90 retention",
+      "nextDecision": "Investigate whether the leading group's advantage holds after accounting for acquisition economics."
     },
     {
       "id": "paid_retention_d90",
@@ -181,18 +461,51 @@
       "owner": "Finance Analytics (fictional)",
       "status": "certified",
       "additive": false,
-      "definition": { "kind": "ratio", "numerator": "paid_d90_members", "denominator": "eligible_d90" },
-      "dimensions": ["channel", "platform", "signup_month", "signup_quarter"],
-      "blockedDimensions": { "plan": "Annual members prepay, so \"paid at day 90\" is nearly automatic for them. Comparing plans on payment status would mislead; compare plans on activity instead." },
-      "synonyms": ["paid at day 90", "paid retention", "still paying at day 90", "paying at day 90", "90 day paid retention", "paid after 90 days"],
-      "caveats": ["Counts payment, not usage.", "Annual-plan members have prepaid, which lifts the number for channels that sell more annual plans."],
+      "definition": {
+        "kind": "ratio",
+        "numerator": "paid_d90_members",
+        "denominator": "eligible_d90"
+      },
+      "dimensions": [
+        "channel",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "blockedDimensions": {
+        "plan": "Annual members prepay, so \"paid at day 90\" is nearly automatic for them. Comparing plans on payment status would mislead; compare plans on activity instead."
+      },
+      "synonyms": [
+        "paid at day 90",
+        "paid retention",
+        "still paying at day 90",
+        "paying at day 90",
+        "90 day paid retention",
+        "paid after 90 days"
+      ],
+      "caveats": [
+        "Counts payment, not usage.",
+        "Annual-plan members have prepaid, which lifts the number for channels that sell more annual plans."
+      ],
       "format": "percent",
       "sampleBase": "eligible_d90",
-      "maturity": { "column": "mature_d90", "days": 90 },
+      "maturity": {
+        "column": "mature_d90",
+        "days": 90
+      },
       "informs": "How much revenue from each group is still in place at day 90.",
-      "limits": ["Payment is not engagement: prepaid members can be paying and inactive.", "Channels that sell more annual plans look better here than their usage justifies."],
-      "evidenceNeeded": ["Day-90 activity alongside payment for the same members.", "Renewal behavior of annual members at month 12.", "Cost per acquired member and payback by channel."],
-      "decisionCaution": "Paid retention alone does not justify reallocating acquisition budget. Compare it with activity, and add cost per acquired member and payback."
+      "limits": [
+        "Payment is not engagement: prepaid members can be paying and inactive.",
+        "Channels that sell more annual plans look better here than their usage justifies."
+      ],
+      "evidenceNeeded": [
+        "Day-90 activity alongside payment for the same members.",
+        "Renewal behavior of annual members at month 12.",
+        "Cost per acquired member and payback by channel."
+      ],
+      "decisionCaution": "Paid retention alone does not justify reallocating acquisition budget. Compare it with activity, and add cost per acquired member and payback.",
+      "shortLabel": "day-90 paid retention",
+      "nextDecision": "Compare payment with day-90 activity for the same groups before treating paid status as engagement."
     },
     {
       "id": "active_d90_any_members",
@@ -201,10 +514,26 @@
       "owner": "Growth Analytics (fictional)",
       "status": "draft",
       "additive": true,
-      "definition": { "kind": "count", "where": [{ "column": "active_d90", "equals": 1 }] },
-      "dimensions": ["channel", "plan", "platform", "signup_month", "signup_quarter"],
+      "definition": {
+        "kind": "count",
+        "where": [
+          {
+            "column": "active_d90",
+            "equals": 1
+          }
+        ]
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
       "synonyms": [],
-      "caveats": ["Draft: counts recent members as inactive simply because they are too new."],
+      "caveats": [
+        "Draft: counts recent members as inactive simply because they are too new."
+      ],
       "format": "integer"
     },
     {
@@ -214,15 +543,36 @@
       "owner": "Growth Analytics (fictional)",
       "status": "draft",
       "additive": false,
-      "definition": { "kind": "ratio", "numerator": "active_d90_any_members", "denominator": "members_signed_up" },
-      "dimensions": ["channel", "plan", "platform", "signup_month", "signup_quarter"],
-      "synonyms": ["day 90 activity rate including recent sign ups", "activity rate including recent sign ups", "retention including recent sign ups"],
-      "caveats": ["Draft: understates every group that signed up recently, so it must not be used to compare groups."],
+      "definition": {
+        "kind": "ratio",
+        "numerator": "active_d90_any_members",
+        "denominator": "members_signed_up"
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "day 90 activity rate including recent sign ups",
+        "activity rate including recent sign ups",
+        "retention including recent sign ups"
+      ],
+      "caveats": [
+        "Draft: understates every group that signed up recently, so it must not be used to compare groups."
+      ],
       "format": "percent",
       "sampleBase": "members_signed_up",
       "informs": "Nothing yet. It exists to show why the governed definition excludes members who are too new.",
-      "limits": ["Counts members who have not had 90 days as inactive."],
-      "evidenceNeeded": ["Use the certified day-90 retention metric instead."]
+      "limits": [
+        "Counts members who have not had 90 days as inactive."
+      ],
+      "evidenceNeeded": [
+        "Use the certified day-90 retention metric instead."
+      ],
+      "shortLabel": "day-90 activity rate (draft)"
     }
   ]
 }

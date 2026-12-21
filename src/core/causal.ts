@@ -10,7 +10,16 @@ export interface Examination {
   sql: string;
 }
 
+export interface CausalSummary {
+  metricLabel: string;
+  scope: string;
+  event: { label: string; value: string };
+  previous?: { label: string; value: string };
+  change?: string;
+}
+
 export interface CausalResponse {
+  summary: CausalSummary;
   metricId: string;
   event: string;
   eventLabel: string;
@@ -124,7 +133,16 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
       });
   }
 
+  const summary: CausalSummary = {
+    metricLabel: m.label,
+    scope,
+    event: { label: eventLabel, value: ev && ev.v !== null ? fmt(ev.v, m.format) : "n/a" },
+    previous: prev && pv && pv.v !== null ? { label: monthName(prev), value: fmt(pv.v, m.format) } : undefined,
+    change: ev && pv && ev.v !== null && pv.v !== null && pctChange(pv.v, ev.v) !== null ? signed(pctChange(pv.v, ev.v) as number) : undefined,
+  };
+
   return {
+    summary,
     metricId,
     event,
     eventLabel,
