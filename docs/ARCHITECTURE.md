@@ -65,3 +65,14 @@ One table, `members`: `member_id, signup_date, signup_month, signup_quarter, cha
 
 ## Testing strategy
 `tests/core.test.ts` is grouped by acceptance-criteria ranges, with hand-computed counts and retention, a test that proves ratio-of-sums differs from average-of-ratios on this data, maturity and mix checks, brief content, causal numbers checked against the raw rows, and audit replay with tamper detection. `tests/a11y.test.ts` runs axe over every UI state in jsdom. `e2e/queryforge.spec.ts` runs the full journey, a keyboard-only journey, each outcome, axe with contrast, reflow and privacy in real Chrome.
+
+## Statistical method, and what it does not show
+**Intervals.** Ratio-of-counts metrics (the three retention metrics) show a 95% Wilson score interval (z = 1.96) in `execute.ts`, computed per result row from that row's own counts: successes = the numerator count (for day-90 retention, members who are active at day 90), n = the denominator count (members at least 90 days old at the as-of date, matching the query's filters and the row's group). The interval answers one narrow question: how much would this one rate move from sampling noise alone if the members in the row were a random draw. It treats members as independent.
+
+**Cohort exclusions are applied consistently.** The numerator and the denominator both require the maturity flag (`mature_d90 = 1`), so a member too new to have a day 90 is in neither. The sample size shown, the interval, the small-sample check (V102) and the "Recent members not counted" check (V201) all use that same measured denominator, not rows scanned.
+
+**What the intervals do not do.**
+- They are per-row, not a formal test of the difference between two groups. "The ranges do not overlap" is a rough, conventional reading: it is stronger evidence of a real gap than overlap, but it is not a hypothesis test and carries no correction for comparing six channels at once.
+- They do not adjust for who joined. Non-overlapping intervals say the gap is unlikely to be sampling noise. They say nothing about why it exists.
+- They do not make the comparison causal. Channels attract different people, and groups can differ in plan mix and sign-up timing. V202 flags a group whose plan or sign-up-quarter mix differs from the overall mix by more than 15 points, and the brief names it. In the synthetic data, Referral and Paid Social also differ within each plan, but that is a property of how the data was generated and is not shown to a visitor as proof of anything.
+- Retention is an association between channel and later behavior, not an estimate of what a channel causes. Nothing here estimates a causal effect. The causal response lists what would be needed (a randomized holdout or staged rollout) and examines the data descriptively.
