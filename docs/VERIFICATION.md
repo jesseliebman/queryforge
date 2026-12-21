@@ -1,11 +1,11 @@
 # Verification Log
 
-Date: 2026-12-21 · Build: v0.1.0 (uncommitted at time of writing)
+Date: 2026-12-21 · Build: v0.1.0 · Live: https://jesseliebman.github.io/queryforge/
 
 ## Automated
 | Gate | Result |
 |---|---|
-| `npm test` | 42 tests passing (`tests/core.test.ts`) |
+| `npm test` | 60 tests passing: 42 core (`tests/core.test.ts`) and 18 accessibility (`tests/a11y.test.ts`) |
 | `npm run typecheck` | clean (`strict`, `noUncheckedIndexedAccess`) |
 | `npm run build` | succeeds; about 27 kB JS (9.9 kB gzip), 5.8 kB CSS |
 | Bug found by tests during build | Ungrouped query over zero matching rows did not raise V103; fixed in `validate.ts` / `execute.ts` |
@@ -23,15 +23,26 @@ Date: 2026-12-21 · Build: v0.1.0 (uncommitted at time of writing)
 | AC-22 | Met (manual) | Browser: all 7 examples run; banner states checked |
 | AC-23 | Met (manual) | 7 examples incl. refused (profit margin), warning (Accessories x month), blocked x2 |
 | AC-24 | Met (manual) | Manual builder: AOV by channel for West returned correct table; zero metrics showed blocked state |
-| AC-25 | **Partial** | Native buttons/inputs/labels, skip link, visible focus style, status shown with icon + text. **Not yet done:** formal contrast measurement and a screen-reader pass |
+| AC-25 | Met for automated, keyboard, contrast and reflow checks; real screen-reader testing not done | See "Accessibility pass" below |
 | AC-26 | Met | Probe string with `<img onerror>` produced no element and no script execution; DOM builder uses `textContent` |
 | AC-27 | Met (manual) | 375px: no horizontal page overflow after fix (scrollWidth 375). 1280px viewed. Found and fixed an overflow bug at 375px |
-| AC-28 | Met locally | All three commands pass; CI will confirm on first push |
+| AC-28 | Met | All three commands pass locally and in GitHub Actions CI |
 | AC-29 | Met | README, ARCHITECTURE, DECISIONS present |
-| AC-30 | Present, unverified | Workflows written; not yet run on GitHub |
+| AC-30 | Met | CI and Pages deploy workflows have run successfully on GitHub; the site is live |
 
 ## Known gaps
 - No automated browser E2E (planned Phase 7).
-- Accessibility audit incomplete (AC-25).
-- Hosted URL not yet live.
+- No testing with a real screen reader (NVDA, JAWS, VoiceOver); announcements are verified only as DOM text in a live region.
 - Chart is a simple HTML bar list for the first metric only and is `aria-hidden`; the table is the accessible source of truth.
+
+## Accessibility pass (2026-12-21)
+| Check | Method | Result |
+|---|---|---|
+| Automated audit | axe-core (WCAG 2.0, 2.1 and 2.2 A and AA, plus best practices) run in `tests/a11y.test.ts` on the initial state, panels open, all 7 examples, the draft override, and a manual query. The audit was shown to fail on a deliberately bad fragment (missing alt, label, button name, title) | 0 violations in all states |
+| Colour contrast | Computed WCAG ratios for the key text and background pairs in `styles.css`: body and muted text, buttons, pills, badges, status banners, check rows, and the SQL panel (axe cannot compute contrast without a layout engine) | All pairs 5.76:1 or better (AA needs 4.5:1; large text 3:1) |
+| Keyboard | Real Tab, Enter, Space and Arrow keystrokes in a browser: skip link, example buttons, Run anyway (draft override), manual builder (open panel, check metric, choose from select, run) | Fully operable; visible 2.4 px focus ring; no keyboard traps encountered (Shift+Tab not exercised) |
+| Focus management | After the draft override re-renders the card, focus moves to the Results region. The skip link now lands focus on `main` | Fixed during this pass |
+| Announcements | Previously the whole result card was an `aria-live` region, which would re-read every row and check on each query. Replaced with a labelled Results region plus a short `role="status"` message (for example "Trusted result: all 6 checks passed. 4 rows returned.") | Fixed during this pass; covered by tests |
+| Reflow | 320 CSS px wide, with the result, panels and registry open: no horizontal page scroll (tables scroll within their own wrapper) | Pass |
+| Non-colour status | Every status uses an icon and text as well as colour | Pass |
+| Not done | Testing with a real screen reader and browser zoom/text-spacing overrides on real devices | Open |

@@ -42,7 +42,10 @@ const state: {
 } = { question: "" };
 
 const app = document.getElementById("app") as HTMLElement;
-const resultsHost = el("div", { "aria-live": "polite" });
+// Results are a labelled region. A short, separate status message is announced instead of making the whole
+// results card a live region (which would read every row and check aloud on each query).
+const resultsHost = el("section", { "aria-label": "Results", tabindex: "-1" });
+const statusEl = el("div", { class: "sr", role: "status", "aria-live": "polite" });
 let input: HTMLInputElement;
 
 function execute(spec: QuerySpec) {
@@ -93,7 +96,7 @@ function renderTable(r: QueryResult): HTMLElement {
       }),
     ),
   );
-  return el("div", { class: "table-wrap" }, el("table", {}, el("caption", { class: "sr", style: "position:absolute;left:-999px" }, "Query result"), el("thead", {}, head), el("tbody", {}, ...body)));
+  return el("div", { class: "table-wrap" }, el("table", {}, el("caption", { class: "sr" }, "Query result"), el("thead", {}, head), el("tbody", {}, ...body)));
 }
 
 function renderBars(r: QueryResult): HTMLElement | null {
@@ -138,6 +141,7 @@ function renderLineage(r: QueryResult): HTMLElement {
 
 function renderResults() {
   resultsHost.replaceChildren();
+  statusEl.textContent = "";
   const { plan, outcome, spec } = state;
 
   if (!plan) {
@@ -146,6 +150,7 @@ function renderResults() {
   }
 
   if (plan.status === "refused") {
+    statusEl.textContent = "Not answered: " + plan.reason;
     resultsHost.append(
       el(
         "div",
@@ -177,11 +182,12 @@ function renderResults() {
       ? `Result with caution: ${passes} passed, ${warns} warning${warns > 1 ? "s" : ""}`
       : `Trusted result: all ${passes} checks passed`;
 
+  statusEl.textContent = outcome.result ? `${summary}. ${outcome.result.rows.length} row${outcome.result.rows.length === 1 ? "" : "s"} returned.` : summary;
   const banner = el("div", { class: `banner ${level}` }, el("span", { "aria-hidden": "true" }, ICON[level === "fail" ? "fail" : level === "warn" ? "warn" : "pass"]), el("span", { class: "grow" }, summary));
   const blockedOnlyByDraft = fails === 1 && outcome.checks.some((c) => c.code === "V007" && c.status === "fail");
   if (blockedOnlyByDraft) {
     banner.append(
-      el("button", { class: "btn secondary small", onclick: () => execute({ ...spec, allowDraft: true }) }, "Run anyway with draft metric"),
+      el("button", { class: "btn secondary small", onclick: () => { execute({ ...spec, allowDraft: true }); resultsHost.focus(); } }, "Run anyway with draft metric"),
     );
   }
 
@@ -303,8 +309,8 @@ function mount() {
   );
 
   const side = el("div", {}, buildExamples(), buildManual(), buildRegistry());
-  const mainCol = el("div", {}, el("div", { class: "card" }, el("h2", {}, "Ask about Lumen Outfitters' 2025 orders"), form), el("div", { style: "height:16px" }), resultsHost);
-  const main = el("main", { id: "main" }, side, mainCol);
+  const mainCol = el("div", {}, el("div", { class: "card" }, el("h2", {}, "Ask about Lumen Outfitters' 2025 orders"), form), el("div", { style: "height:16px" }), statusEl, resultsHost);
+  const main = el("main", { id: "main", tabindex: "-1" }, side, mainCol);
   const footer = el("footer", {}, "All data is synthetic and generated in your browser from a fixed seed. Nothing is sent anywhere. Portfolio project; no employer data or code.");
 
   app.replaceChildren(header, main, footer);

@@ -19,7 +19,7 @@ Locally (Node 22+):
 ```powershell
 npm install
 npm run dev      # http://localhost:5173
-npm test         # unit + integration tests
+npm test         # core, validation and accessibility (axe) tests
 npm run typecheck
 npm run build    # static site in dist/
 ```
