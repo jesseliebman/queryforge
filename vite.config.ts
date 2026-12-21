@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 // base "./" keeps the build portable (GitHub Pages project site or any static host).
 export default defineConfig({
