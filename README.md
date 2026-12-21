@@ -1,49 +1,67 @@
 # QueryForge
 
-**Governed analytics and trustworthy AI-assisted reporting.** Ask a plain-English question about a fictional retailer's orders and get a result with the SQL, the metric lineage, and a visible list of validation checks. If the question can't be answered trustworthily, QueryForge says so instead of guessing.
+**From an ambiguous business question to a governed, decision-ready answer.** A growth manager asks, in plain words, which acquisition channels bring in customers who stick around. QueryForge notices that "stick around" is ambiguous and makes them choose a governed definition. It then validates the analysis, answers with what the data establishes, what it does not, which decision it informs and what evidence would improve that decision, and exports an audit record that reproduces the result.
 
-> Portfolio project. **Fictional company ("Lumen Outfitters"), synthetic data, independently built.** No employer code, data, schemas, or branding. The "assistant" is a deterministic rule-based planner, not an LLM, and is labeled that way in the UI.
+> Portfolio project. **Fictional company (Quillbright, a language-learning subscription), synthetic data, independently built.** No employer code, data, schemas, or branding. The "assistant" is a deterministic **rule-based planner, not an LLM**, and the UI, the audit record and this README say so.
 
 ## What it demonstrates
-- **Metric registry**: one governed source of truth (owner, status, definition, allowed dimensions, caveats).
-- **Validation engine**: coded checks (`V001`...) before and after execution. Errors block; warnings annotate.
-- **Trust UX**: every result shows interpretation, SQL, lineage, and pass/warn/fail checks.
-- **Refusal over guessing**: undefined metrics ("profit"), disallowed cuts, and draft metrics are handled explicitly.
-- **LLM-ready seam**: the `Planner` interface lets an LLM replace the rules; its output still hits the same validator.
+- **Question clarification.** Ambiguous words ("stick around", "retention") require an explicit governed definition (active at day 30, active at day 90, or paid at day 90) before anything is calculated. The options and the choice are recorded.
+- **Metric registry.** One governed definition per metric (owner, status, allowed dimensions, caveats, and the decision each metric informs and its limits).
+- **Validation engine.** Coded checks before and after execution. Errors block; warnings annotate. Includes reconciliation to an independently computed total.
+- **Cohort comparability.** Retention only counts members old enough to measure (and says how many were excluded); a group whose plan or sign-up-quarter mix differs from the overall mix is flagged; ratios carry a 95% Wilson range.
+- **Decision-oriented answers.** Every result has four parts: what the data establishes, what it does not, which decision it can inform, and what additional evidence would improve that decision. Retention results state that retention alone does not justify moving acquisition budget.
+- **Causal questions.** "Did the November promotion cause the jump in Paid Social sign-ups?" gets what we know, what we don't, what would establish causality, and what we can examine now, with the examinations computed through the same governed engine. It never claims a cause.
+- **Audit record.** Download JSON or readable Markdown: question, definition chosen, query, SQL, lineage, per-row calculations, checks, brief, limitations and data provenance. Replaying it on the regenerated data reproduces the numbers, and tampering is detected.
+- **Refusal over guessing.** Undefined terms (LTV, CAC, conversion, churn rate), misleading cuts (paid status by plan) and draft metrics are handled explicitly, with the reason.
+- **LLM-ready seam.** The `Planner` interface lets an LLM replace the rules; its output still hits the same validator. (Adding one would not make arbitrary questions answerable: supported metrics, data and safe query construction are still required.)
+
+## What is real and what is simulated
+| Part | Status |
+|---|---|
+| Registry, validation, reconciliation, maturity and mix checks, Wilson ranges, decision brief, causal examinations, audit export and replay | Real, unit-tested, run in your browser |
+| Question understanding | **Rule-based.** A fixed vocabulary of synonyms and triggers; no LLM, no backend |
+| SQL | Generated from the registry and shown; the engine executes in memory rather than in a database |
+| Data | **Synthetic**, 9,557 members, generated from a fixed seed, as of 2025-12-31 |
+| Causal inference | Descriptive examinations only. It tells you what would be needed to establish cause; it does not estimate causal effects |
+| Scope | One dataset. Cost, revenue and payback are not in it, which is why the brief says retention alone cannot justify moving budget |
 
 ## Try it
-Hosted demo: https://jesseliebman.github.io/queryforge/
+Hosted demo: https://jesseliebman.github.io/queryforge/ (this branch's rebuild is not live until merged and deployed)
 
 Locally (Node 22+):
 
 ```powershell
 npm install
 npm run dev      # http://localhost:5173
-npm test         # core, validation and accessibility (axe) tests
-npm run e2e      # 18 real-browser tests of the production build (uses your installed Chrome; E2E_CHANNEL=msedge for Edge)
+npm test         # 68 tests: core engine, audit, and axe accessibility audits of every UI state
+npm run e2e      # 25 real-browser tests of the production build (uses your installed Chrome; E2E_CHANNEL=msedge for Edge)
 npm run typecheck
 npm run build    # static site in dist/
 ```
 
-Suggested walkthrough (about 60 seconds): run each example in the sidebar. Note the green "all checks passed" result, the amber small-sample warning, the blocked disallowed cut, the draft metric with its explicit override, and the refused "profit margin" question.
+Suggested walkthrough (about 90 seconds): run the first example, choose "Day-90 retention (active)", read the amber checks and the decision brief, then download the audit record. Then try the causal example and the blocked "Paid at day 90 by plan".
 
 ## Project layout
 ```
 src/core/        pure TypeScript domain logic (no DOM)
-  data.ts        seeded synthetic order generator
-  registry.ts    registry loader + validation of the registry itself
-  validate.ts    pre/post-execution checks
-  execute.ts     query execution, reconciliation inputs, lineage
+  data.ts        seeded synthetic member generator (subscription business)
+  registry.ts    registry loader + validation of the registry itself + fingerprint
+  validate.ts    pre/post-execution checks (V001-V008, V101-V103, V201-V202)
+  execute.ts     query execution, reconciliation, maturity and mix checks, Wilson ranges, lineage
   sql.ts         SQL generation from registry definitions
-  planner.ts     Planner interface + rule-based implementation
-src/registry/metrics.json   the metric registry
+  planner.ts     Planner interface + rule-based implementation (ok / clarify / causal / refused)
+  brief.ts       decision brief (establishes / does not / informs / evidence needed)
+  causal.ts      four-part causal response, computed through the engine
+  audit.ts       audit record, Markdown export, replay and tamper detection
+src/registry/metrics.json   the metric registry (metrics, dimensions, concepts, comparability rules)
 src/ui/          vanilla TS + CSS interface
 tests/           Vitest suite, named by acceptance criterion
+e2e/             Playwright journey and outcome tests
 docs/            ACCEPTANCE_CRITERIA, ARCHITECTURE, DECISIONS, VERIFICATION
 ```
 
 ## Documentation
-- [Acceptance criteria](docs/ACCEPTANCE_CRITERIA.md)
+- [Acceptance criteria](docs/ACCEPTANCE_CRITERIA.md) (written before the rebuild)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Decisions and tradeoffs](docs/DECISIONS.md)
 - [Verification log](docs/VERIFICATION.md)
@@ -51,11 +69,11 @@ docs/            ACCEPTANCE_CRITERIA, ARCHITECTURE, DECISIONS, VERIFICATION
 ## Security and IP notes
 - All user text is rendered via `textContent`; no `innerHTML` with user data, no `eval`.
 - Queries compile from a structured spec; users cannot submit raw SQL.
-- No network calls at runtime, no analytics, no secrets.
+- No network calls at runtime, no analytics, no secrets, nothing stored.
 - Before you make this repo public: confirm no employer material was used, no real names or metrics appear, and your employment agreement allows personal projects.
 
 ## Deployment
 GitHub Pages via `.github/workflows/deploy.yml` (enable Pages with "GitHub Actions" as the source). `vite.config.ts` uses a relative `base`, so no per-repo path config is needed.
 
 ## Known limitations (by design)
-Single table; one year of data; rule-based language understanding (a fixed vocabulary); no saved views or exports. See "Later" in the acceptance criteria.
+One dataset; rule-based language understanding (a fixed set of phrasings, not an LLM); causal questions are examined descriptively, not estimated; no cost or payback data; no saved views. See "Out of scope" in the acceptance criteria.

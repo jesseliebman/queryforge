@@ -1,13 +1,19 @@
 import "./styles.css";
-import { generateOrders } from "../core/data";
+import { AuditRecord, auditToMarkdown, buildCausalAudit, buildResultAudit } from "../core/audit";
+import type { DecisionBrief } from "../core/brief";
+import { buildBrief } from "../core/brief";
+import { analyzeCausal, type CausalResponse } from "../core/causal";
+import { generateMembers } from "../core/data";
 import { runQuery } from "../core/execute";
-import { RuleBasedPlanner, type Planner, type PlanResult } from "../core/planner";
+import { fmt, fmtRange } from "../core/format";
+import { RuleBasedPlanner, type Clarification, type Draft, type Planner, type PlanResult } from "../core/planner";
 import { registry } from "../core/registry";
 import { metricSql } from "../core/sql";
-import type { Check, ExecutionOutcome, MetricFormat, QueryResult, QuerySpec } from "../core/types";
+import { MIN_SAMPLE } from "../core/validate";
+import type { Check, ExecutionOutcome, QueryResult, QuerySpec } from "../core/types";
 import { EXAMPLES } from "./examples";
 
-const rows = generateOrders();
+const rows = generateMembers();
 const planner: Planner = RuleBasedPlanner;
 
 /* ---------- tiny DOM helper: text is always set via textContent, never innerHTML ---------- */
@@ -23,13 +29,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
   return node;
 }
 
-function fmt(v: number | null, f: MetricFormat | undefined): string {
-  if (v === null) return "n/a";
-  if (f === "percent") return `${(v * 100).toFixed(1)}%`;
-  if (f === "currency") return v.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 });
-  return Math.round(v).toLocaleString("en-US");
-}
-
 const ICON: Record<Check["status"], string> = { pass: "✓", warn: "!", fail: "✕" };
 const STATUS_WORD: Record<Check["status"], string> = { pass: "Passed", warn: "Warning", fail: "Failed" };
 
@@ -39,11 +38,12 @@ const state: {
   plan?: PlanResult;
   spec?: QuerySpec;
   outcome?: ExecutionOutcome;
+  brief?: DecisionBrief;
+  causal?: CausalResponse;
+  /** Set while the visitor is choosing a definition. */
+  pending?: { draft: Draft; clarification: Clarification };
 } = { question: "" };
 
-const app = document.getElementById("app") as HTMLElement;
-// Results are a labelled region. A short, separate status message is announced instead of making the whole
-// results card a live region (which would read every row and check aloud on each query).
 const resultsHost = el("section", { "aria-label": "Results", tabindex: "-1" });
 const statusEl = el("div", { class: "sr", role: "status", "aria-live": "polite" });
 let input: HTMLInputElement;
@@ -51,23 +51,79 @@ let input: HTMLInputElement;
 function execute(spec: QuerySpec) {
   state.spec = spec;
   state.outcome = runQuery(spec, rows, registry);
+  state.brief = state.outcome.result ? buildBrief(spec, state.outcome.result, registry) : undefined;
   renderResults();
+}
+
+function reset() {
+  state.spec = undefined;
+  state.outcome = undefined;
+  state.brief = undefined;
+  state.causal = undefined;
+  state.pending = undefined;
 }
 
 function ask(question: string) {
   state.question = question;
   input.value = question;
+  reset();
   const plan = planner.plan(question, registry);
   state.plan = plan;
   if (plan.status === "ok") execute(plan.spec);
-  else {
-    state.spec = undefined;
-    state.outcome = undefined;
+  else if (plan.status === "clarify") {
+    state.pending = { draft: plan.draft, clarification: plan.clarification };
     renderResults();
-  }
+  } else if (plan.status === "causal" && plan.event) {
+    state.causal = analyzeCausal({ metricId: plan.metricId, event: plan.event, filters: plan.filters }, rows, registry);
+    renderResults();
+  } else renderResults();
 }
 
-/* ---------- results rendering ---------- */
+function choose(metricId: string) {
+  if (!state.pending) return;
+  const plan = planner.resolve(state.pending.draft, state.pending.clarification, metricId, registry);
+  state.pending = undefined;
+  state.plan = plan;
+  if (plan.status === "ok") execute(plan.spec);
+  else renderResults();
+  resultsHost.focus();
+}
+
+/* ---------- audit export ---------- */
+function download(name: string, mime: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  const a = el("a", { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function currentAudit(): AuditRecord | undefined {
+  const plan = state.plan;
+  if (plan?.status === "ok" && state.spec) return buildResultAudit({ question: state.question, plan, spec: state.spec, rows: rows.length });
+  if (plan?.status === "causal" && plan.event) return buildCausalAudit({ question: state.question, metricId: plan.metricId, event: plan.event, filters: plan.filters, assumptions: plan.assumptions, rows: rows.length });
+  return undefined;
+}
+
+function auditCard(): HTMLElement {
+  const save = (kind: "json" | "md") => () => {
+    const rec = currentAudit();
+    if (!rec) return;
+    if (kind === "json") download("queryforge-audit.json", "application/json", JSON.stringify(rec, null, 2));
+    else download("queryforge-audit.md", "text/markdown", auditToMarkdown(rec));
+    statusEl.textContent = `Audit record downloaded as ${kind === "json" ? "JSON" : "Markdown"}.`;
+  };
+  return el(
+    "div",
+    { class: "card", id: "audit" },
+    el("h2", {}, "Audit record"),
+    el("p", { class: "hint" }, "Everything needed to check this answer: the question, the definition you chose, the query and SQL, the calculations, the checks, the decision brief, the limits, and the data provenance. Replaying it on the same synthetic data reproduces the numbers."),
+    el("div", { class: "actions" }, el("button", { class: "btn secondary", type: "button", id: "dl-json", onclick: save("json") }, "Download audit record (JSON)"), el("button", { class: "btn secondary", type: "button", id: "dl-md", onclick: save("md") }, "Download readable version (Markdown)")),
+  );
+}
+
+/* ---------- rendering pieces ---------- */
 function renderChecks(checks: Check[]): HTMLElement {
   return el(
     "ul",
@@ -84,16 +140,17 @@ function renderChecks(checks: Check[]): HTMLElement {
 }
 
 function renderTable(r: QueryResult): HTMLElement {
-  const head = el("tr", {}, ...r.columns.map((c) => el("th", { scope: "col", class: c.kind === "metric" ? "num" : "" }, c.label)));
+  const head = el("tr", {}, ...r.columns.map((c) => el("th", { scope: "col", class: c.kind === "metric" ? "num" : "" }, c.label)), el("th", { scope: "col", class: "num" }, `${registry.dataset.rowLabel[0]!.toUpperCase()}${registry.dataset.rowLabel.slice(1)} measured`));
   const body = r.rows.map((row) =>
     el(
       "tr",
       {},
       ...r.columns.map((c) => {
         if (c.kind === "dimension") return el("td", {}, row.dims[c.id] ?? "");
-        const thin = row.n < 30 && c === r.columns.find((x) => x.kind === "metric");
-        return el("td", { class: "num" }, fmt(row.values[c.id] ?? null, c.format), thin && el("span", { class: "thin", title: `Only ${row.n} orders` }, `(n=${row.n})`));
+        const range = row.ranges[c.id];
+        return el("td", { class: "num" }, fmt(row.values[c.id] ?? null, c.format), range && el("span", { class: "range" }, `95%: ${fmtRange(range)}`));
       }),
+      el("td", { class: "num" }, row.n.toLocaleString("en-US"), row.n < MIN_SAMPLE && el("span", { class: "thin" }, "thin")),
     ),
   );
   return el("div", { class: "table-wrap" }, el("table", {}, el("caption", { class: "sr" }, "Query result"), el("thead", {}, head), el("tbody", {}, ...body)));
@@ -128,14 +185,75 @@ function renderLineage(r: QueryResult): HTMLElement {
       "table",
       { class: "lineage" },
       el("thead", {}, el("tr", {}, ...["Metric", "Role", "Status", "Owner", "Definition"].map((h) => el("th", { scope: "col" }, h)))),
+      el("tbody", {}, ...r.lineage.map((l) => el("tr", {}, el("td", {}, l.label), el("td", {}, l.role), el("td", {}, el("span", { class: `badge ${l.status}` }, l.status)), el("td", {}, l.owner), el("td", {}, el("code", {}, l.definition))))),
+    ),
+  );
+}
+
+const list = (items: string[]) => el("ul", { class: "plain" }, ...items.map((i) => el("li", {}, i)));
+
+function renderBrief(b: DecisionBrief): HTMLElement {
+  return el(
+    "div",
+    { class: "card brief", id: "brief" },
+    el("h2", {}, "Decision brief"),
+    el("h3", {}, "What the data establishes"),
+    list(b.establishes),
+    el("h3", {}, "What it does not establish"),
+    list(b.doesNotEstablish),
+    el("h3", {}, "Decision it can inform"),
+    el("p", {}, b.informs),
+    b.caution && el("div", { class: "banner warn caution" }, el("span", { "aria-hidden": "true" }, "!"), el("span", { class: "grow" }, b.caution)),
+    el("h3", {}, "Evidence that would improve the decision"),
+    list(b.evidenceNeeded),
+  );
+}
+
+function renderCausal(c: CausalResponse): HTMLElement {
+  return el(
+    "div",
+    {},
+    el(
+      "div",
+      { class: "card brief", id: "causal" },
+      el("div", { class: "banner info" }, el("span", { "aria-hidden": "true" }, "?"), el("span", { class: "grow" }, "This is a causal question. The data can describe what changed. It cannot, by itself, say why.")),
+      el("h2", {}, "What we know"),
+      list(c.know),
+      el("h2", {}, "What we don't know"),
+      list(c.dontKnow),
+      el("h2", {}, "What would establish causality"),
+      list(c.wouldEstablish),
+      el("h2", {}, "What we can examine now"),
       el(
-        "tbody",
-        {},
-        ...r.lineage.map((l) =>
-          el("tr", {}, el("td", {}, l.label), el("td", {}, l.role), el("td", {}, el("span", { class: `badge ${l.status}` }, l.status)), el("td", {}, l.owner), el("td", {}, el("code", {}, l.definition))),
+        "ul",
+        { class: "plain" },
+        ...c.canExamine.map((e) =>
+          el("li", {}, el("strong", {}, e.title + ". "), e.detail, el("details", { class: "mini" }, el("summary", {}, "Query behind this"), el("pre", { class: "sql", tabindex: "0" }, e.sql))),
         ),
       ),
     ),
+    auditCard(),
+  );
+}
+
+function renderClarification(p: { draft: Draft; clarification: Clarification }): HTMLElement {
+  const c = p.clarification;
+  const go = el("button", { class: "btn", type: "button", id: "use-definition", disabled: true }, "Use this definition");
+  let picked = "";
+  const options = c.options.map((o, i) => {
+    const m = registry.byId.get(o.metricId)!;
+    const radio = el("input", { type: "radio", name: "definition", value: o.metricId, id: `def-${i}`, onchange: () => { picked = o.metricId; go.disabled = false; } });
+    return el("label", { class: "option", for: `def-${i}` }, radio, el("span", {}, el("strong", {}, o.label), el("span", { class: "plain-def" }, o.plain), el("span", { class: "caveat" }, m.caveats[0] ?? "")));
+  });
+  go.addEventListener("click", () => picked && choose(picked));
+  statusEl.textContent = `This question needs a definition. ${c.prompt}`;
+  return el(
+    "div",
+    { class: "card", id: "clarify" },
+    el("div", { class: "banner info" }, el("span", { "aria-hidden": "true" }, "?"), el("span", { class: "grow" }, "I need you to choose a definition before I analyze anything.")),
+    el("fieldset", { class: "choices" }, el("legend", {}, c.prompt), ...options),
+    el("p", { class: "hint" }, "Each option is a governed metric: defined once in the registry, with an owner. Your choice is recorded in the audit record."),
+    go,
   );
 }
 
@@ -145,7 +263,23 @@ function renderResults() {
   const { plan, outcome, spec } = state;
 
   if (!plan) {
-    resultsHost.append(el("div", { class: "card empty" }, "Ask a question or pick an example to see a governed result."));
+    resultsHost.append(el("div", { class: "card empty" }, "Ask a question or pick an example. Start with the first one to see the whole journey."));
+    return;
+  }
+
+  if (state.pending) {
+    resultsHost.append(renderClarification(state.pending));
+    return;
+  }
+
+  if (plan.status === "causal") {
+    if (state.causal) {
+      statusEl.textContent = "Causal question. This is what we know, what we don't, what would establish causality, and what we can examine now.";
+      resultsHost.append(renderCausal(state.causal));
+    } else {
+      statusEl.textContent = "Not answered: " + plan.reason;
+      resultsHost.append(el("div", { class: "card" }, el("div", { class: "banner fail" }, el("span", { "aria-hidden": "true" }, "✕"), el("span", { class: "grow" }, "Not answered: " + (plan.reason ?? "")))));
+    }
     return;
   }
 
@@ -157,19 +291,14 @@ function renderResults() {
         { class: "card" },
         el("div", { class: "banner fail" }, el("span", { "aria-hidden": "true" }, "✕"), el("span", { class: "grow" }, "Not answered: " + plan.reason)),
         el("p", { class: "hint" }, "QueryForge only answers with metrics that have a registry definition. Try one of these instead:"),
-        el("ul", {}, ...plan.suggestions.map((s) => el("li", {}, s))),
+        list(plan.suggestions),
       ),
     );
     return;
   }
 
-  resultsHost.append(
-    el(
-      "div",
-      { class: "card" },
-      el("div", { class: "interp" }, el("strong", {}, "How I read your question"), el("ul", {}, ...plan.interpretation.map((i) => el("li", {}, i))), el("div", { class: "assume" }, plan.assumptions.join(" "))),
-    ),
-  );
+  if (plan.status !== "ok") return;
+  resultsHost.append(el("div", { class: "card" }, el("div", { class: "interp" }, el("strong", {}, "How I read your question"), list(plan.interpretation), el("div", { class: "assume" }, plan.assumptions.join(" ")))));
   if (!outcome || !spec) return;
 
   const warns = outcome.checks.filter((c) => c.status === "warn").length;
@@ -183,29 +312,42 @@ function renderResults() {
       : `Trusted result: all ${passes} checks passed`;
 
   statusEl.textContent = outcome.result ? `${summary}. ${outcome.result.rows.length} row${outcome.result.rows.length === 1 ? "" : "s"} returned.` : summary;
-  const banner = el("div", { class: `banner ${level}` }, el("span", { "aria-hidden": "true" }, ICON[level === "fail" ? "fail" : level === "warn" ? "warn" : "pass"]), el("span", { class: "grow" }, summary));
+  const banner = el("div", { class: `banner ${level}` }, el("span", { "aria-hidden": "true" }, ICON[level]), el("span", { class: "grow" }, summary));
   const blockedOnlyByDraft = fails === 1 && outcome.checks.some((c) => c.code === "V007" && c.status === "fail");
   if (blockedOnlyByDraft) {
-    banner.append(
-      el("button", { class: "btn secondary small", onclick: () => { execute({ ...spec, allowDraft: true }); resultsHost.focus(); } }, "Run anyway with draft metric"),
-    );
+    banner.append(el("button", { class: "btn secondary small", onclick: () => { execute({ ...spec, allowDraft: true }); resultsHost.focus(); } }, "Run anyway with draft metric"));
   }
 
   const card = el("div", { class: "card" }, banner);
   if (outcome.result) {
     const r = outcome.result;
+    card.append(el("h2", {}, "Result"), renderTable(r), ...[renderBars(r)].filter((n): n is HTMLElement => n !== null));
+  } else {
     card.append(
-      el("h2", {}, "Result"),
-      renderTable(r),
-      ...[renderBars(r)].filter((n): n is HTMLElement => n !== null),
-      el("h3", {}, "Equivalent SQL (generated from registry definitions)"),
-      el("pre", { class: "sql", tabindex: "0" }, r.sql),
-      el("h3", {}, `Lineage · scanned ${r.rowsScanned.toLocaleString("en-US")} orders, ${r.rowsMatched.toLocaleString("en-US")} matched`),
-      renderLineage(r),
+      el("p", { class: "hint" }, "Nothing was calculated. Fix what failed below, or try a question the registry can support."),
+      el("h3", {}, "Validation checks"),
+      renderChecks(outcome.checks),
     );
   }
-  card.append(el("h3", {}, "Validation checks"), renderChecks(outcome.checks));
   resultsHost.append(card);
+  if (outcome.result && state.brief) {
+    const r = outcome.result;
+    resultsHost.append(
+      renderBrief(state.brief),
+      el(
+        "div",
+        { class: "card" },
+        el("h2", {}, "How this was checked and built"),
+        el("h3", {}, "Validation checks"),
+        renderChecks(outcome.checks),
+        el("h3", {}, "Equivalent SQL (generated from registry definitions)"),
+        el("pre", { class: "sql", tabindex: "0" }, r.sql),
+        el("h3", {}, `Lineage · scanned ${r.rowsScanned.toLocaleString("en-US")} ${registry.dataset.rowLabel}, ${r.rowsMatched.toLocaleString("en-US")} matched`),
+        renderLineage(r),
+      ),
+      auditCard(),
+    );
+  }
 }
 
 /* ---------- sidebar: examples, manual builder, registry ---------- */
@@ -214,22 +356,22 @@ function buildExamples(): HTMLElement {
     "div",
     { class: "card" },
     el("h2", {}, "Try a question"),
-    el("p", { class: "hint" }, `Assistant: ${planner.name}. It maps words to registry metrics, then every query passes the same validation.`),
+    el("p", { class: "hint" }, `Assistant: ${planner.name}. It maps words to registry metrics, asks you to choose a definition when a word is ambiguous, then every query passes the same validation.`),
     el(
       "ul",
       { class: "examples" },
-      ...EXAMPLES.map((ex) =>
-        el("li", {}, el("button", { class: "example", type: "button", onclick: () => ask(ex.question) }, el("span", { class: "q" }, ex.question), el("span", { class: "n" }, ex.note))),
-      ),
+      ...EXAMPLES.map((ex) => el("li", {}, el("button", { class: "example", type: "button", onclick: () => ask(ex.question) }, el("span", { class: "q" }, ex.question), el("span", { class: "n" }, ex.note)))),
     ),
   );
 }
 
 function buildManual(): HTMLElement {
-  const metricBoxes = registry.metrics.map((m) => {
-    const cb = el("input", { type: "checkbox", value: m.id, name: "metric" });
-    return el("label", {}, cb, ` ${m.label}${m.status === "draft" ? " (draft)" : ""}`);
-  });
+  const metricBoxes = registry.metrics
+    .filter((m) => m.definition.kind === "ratio" || m.id === "members_signed_up")
+    .map((m) => {
+      const cb = el("input", { type: "checkbox", value: m.id, name: "metric" });
+      return el("label", {}, cb, ` ${m.label}${m.status === "draft" ? " (draft)" : ""}`);
+    });
   const dimOptions = (blank: string) => [el("option", { value: "" }, blank), ...Object.entries(registry.dimensions).map(([id, d]) => el("option", { value: id }, d.label))];
   const d1 = el("select", { id: "dim1", "aria-label": "Group by (first)" }, ...dimOptions("No grouping"));
   const d2 = el("select", { id: "dim2", "aria-label": "Group by (second)" }, ...dimOptions("No second grouping"));
@@ -250,6 +392,7 @@ function buildManual(): HTMLElement {
         const filters = fDim.value && fVal.value ? [{ dimension: fDim.value, values: [fVal.value] }] : [];
         state.question = "(manual query)";
         input.value = "";
+        reset();
         state.plan = { status: "ok", spec: { metrics, dimensions, filters }, interpretation: ["Built manually with the query builder"], assumptions: ["Manual queries pass through the same validation as questions."] };
         execute({ metrics, dimensions, filters });
       },
@@ -294,7 +437,7 @@ function buildRegistry(): HTMLElement {
 
 /* ---------- boot ---------- */
 function mount() {
-  input = el("input", { type: "text", id: "q", placeholder: "e.g. Show monthly net revenue and orders for the West", "aria-label": "Ask a question about the data", autocomplete: "off", maxlength: "200" });
+  input = el("input", { type: "text", id: "q", placeholder: "e.g. Which acquisition channels bring in customers who stick around?", "aria-label": "Ask a question about the data", autocomplete: "off", maxlength: "200" });
   const form = el("form", { class: "ask", onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) ask(input.value.trim()); } }, input, el("button", { class: "btn", type: "submit" }, "Ask"));
 
   const header = el(
@@ -303,18 +446,19 @@ function mount() {
     el(
       "div",
       { class: "top-inner" },
-      el("div", { class: "brand" }, el("h1", {}, "QueryForge"), el("p", {}, "Governed analytics with checks you can see")),
-      el("div", { class: "pills" }, el("span", { class: "pill" }, "Fictional company: Lumen Outfitters"), el("span", { class: "pill" }, "Synthetic data"), el("span", { class: "pill" }, "Rule-based assistant, no LLM")),
+      el("div", { class: "brand" }, el("h1", {}, "QueryForge"), el("p", {}, "From an ambiguous question to a governed, decision-ready answer")),
+      el("div", { class: "pills" }, el("span", { class: "pill" }, "Fictional company: Quillbright"), el("span", { class: "pill" }, "Synthetic data"), el("span", { class: "pill" }, "Rule-based planner, no LLM")),
     ),
   );
 
   const side = el("div", {}, buildExamples(), buildManual(), buildRegistry());
-  const mainCol = el("div", {}, el("div", { class: "card" }, el("h2", {}, "Ask about Lumen Outfitters' 2025 orders"), form), el("div", { style: "height:16px" }), statusEl, resultsHost);
+  const mainCol = el("div", {}, el("div", { class: "card" }, el("h2", {}, `Ask about Quillbright's ${rows.length.toLocaleString("en-US")} members who signed up in 2025`), form), el("div", { style: "height:16px" }), statusEl, resultsHost);
   const main = el("main", { id: "main", tabindex: "-1" }, side, mainCol);
-  const footer = el("footer", {}, "All data is synthetic and generated in your browser from a fixed seed. Nothing is sent anywhere. Portfolio project; no employer data or code.");
+  const footer = el("footer", {}, "Quillbright is fictional, and all data is synthetic, generated in your browser from a fixed seed. Nothing is sent anywhere. The planner is rule-based, not an LLM, so it understands a fixed set of phrasings. Portfolio project; no employer data or code.");
 
   app.replaceChildren(header, main, footer);
   renderResults();
 }
 
+const app = document.getElementById("app") as HTMLElement;
 mount();

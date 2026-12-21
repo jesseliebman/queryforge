@@ -1,15 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { EXAMPLES } from "../src/ui/examples";
 
 /**
- * Real-browser tests of the production build: keyboard use, results and refusals as a visitor sees them,
- * axe with colour contrast, reflow, and that nothing leaves the page.
+ * Real-browser tests of the production build: the complete visitor journey (ambiguous question, definition,
+ * validated result, decision brief, audit export), keyboard use, each kind of outcome, axe with colour contrast,
+ * reflow, and that nothing leaves the page.
  */
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 const results = (page: Page) => page.getByRole("region", { name: "Results" });
 const status = (page: Page) => page.locator('[role="status"].sr');
-const example = (page: Page, q: string) => page.getByRole("button", { name: new RegExp(q.replace(/[?]/g, "\\?")) }).first();
+const example = (page: Page, q: string) => page.getByRole("button", { name: q, exact: false }).first();
+const HERO = EXAMPLES[0]!;
 
 async function audit(page: Page) {
   const r = await new AxeBuilder({ page }).withTags(WCAG).analyze();
@@ -18,6 +21,100 @@ async function audit(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
+});
+
+test.describe("the complete visitor journey (AC-46)", () => {
+  test("ambiguous question → definition → validated result → decision brief → audit export that matches the screen", async ({ page }, info) => {
+    // 1. Ask the ambiguous question in plain words.
+    await page.getByLabel("Ask a question about the data").fill(HERO.question);
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+
+    // 2. QueryForge asks for a definition and analyzes nothing yet.
+    const clarify = page.locator("#clarify");
+    await expect(clarify).toBeVisible();
+    await expect(status(page)).toHaveText(/needs a definition/);
+    await expect(clarify.getByRole("radio")).toHaveCount(3);
+    for (const radio of await clarify.getByRole("radio").all()) await expect(radio).not.toBeChecked();
+    await expect(page.getByRole("button", { name: "Use this definition" })).toBeDisabled();
+    await expect(results(page).locator("table")).toHaveCount(0);
+    await expect(clarify).toContainText(/Still using the product 90 days/);
+    await expect(clarify).toContainText(/Still paying 90 days after signing up/);
+
+    // 3. Choose "active at day 90".
+    await clarify.getByRole("radio", { name: /Day-90 retention \(active\)/ }).check();
+    await page.getByRole("button", { name: "Use this definition" }).click();
+    await expect(results(page)).toBeFocused();
+    await expect(status(page)).toHaveText(/^Result with caution:/);
+    await expect(results(page)).toContainText(/you chose this definition/i);
+
+    // 4. The result, with its checks.
+    const table = results(page).locator("table").first();
+    await expect(table).toBeVisible();
+    await expect(results(page)).toContainText(/Recent members not counted/);
+    await expect(results(page)).toContainText(/Groups are not like for like/);
+    await expect(results(page)).toContainText(/Small samples/);
+
+    // 5. The decision brief has its four parts, and refuses to turn retention into a budget instruction.
+    const brief = page.locator("#brief");
+    for (const h of ["What the data establishes", "What it does not establish", "Decision it can inform", "Evidence that would improve the decision"]) await expect(brief.getByRole("heading", { name: h })).toBeVisible();
+    await expect(brief).toContainText(/does not justify reallocating acquisition budget/);
+    await expect(brief).toContainText(/cost per acquired member/);
+    await expect(brief).toContainText(/Podcast \(n=\d+\)/);
+
+    // 6. Export the audit record and check it against what is on screen.
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Download audit record \(JSON\)/ }).click()]);
+    expect(dl.suggestedFilename()).toBe("queryforge-audit.json");
+    const rec = JSON.parse(readFileSync(await dl.path(), "utf8"));
+    expect(rec.clarification.chosen).toBe("retention_d90");
+    expect(rec.clarification.options).toHaveLength(3);
+    expect(rec.planner).toMatch(/no LLM/);
+    expect(rec.provenance.syntheticData).toBe(true);
+    expect(rec.sql).toMatch(/mature_d90 = 1 AND active_d90 = 1/);
+    expect(rec.brief.establishes.length).toBeGreaterThan(0);
+    const top = rec.calculations[0];
+    const rowText = await table.locator("tbody tr").first().innerText();
+    expect(rowText).toContain(top.dims.channel);
+    expect(rowText).toContain((top.values.retention_d90 * 100).toFixed(1) + "%");
+    expect(rowText).toContain(top.n.toLocaleString("en-US"));
+    await info.attach("audit-record.json", { body: JSON.stringify(rec, null, 2), contentType: "application/json" });
+
+    // 7. The readable version carries the same numbers.
+    const [dl2] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Download readable version/ }).click()]);
+    const md = readFileSync(await dl2.path(), "utf8");
+    expect(md).toContain("## Definition chosen");
+    expect(md).toContain(`${(top.values.retention_d90 * 100).toFixed(1)}% = ${top.calc.retention_d90.numerator} / ${top.calc.retention_d90.denominator}`);
+    await audit(page);
+  });
+
+  test("the same journey with the keyboard alone (AC-47)", async ({ page }) => {
+    await page.getByLabel("Ask a question about the data").focus();
+    await page.keyboard.type(HERO.question);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#clarify")).toBeVisible();
+
+    // From the question box: Ask button, then the first definition.
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("radio").first()).toBeFocused();
+    await page.keyboard.press("ArrowDown"); // day 90 active
+    await expect(page.getByRole("radio", { name: /Day-90 retention \(active\)/ })).toBeChecked();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Use this definition" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(results(page)).toBeFocused();
+    await expect(page.locator("#brief")).toBeVisible();
+
+    // Reach and use the audit download by Tab alone.
+    const target = page.getByRole("button", { name: /Download audit record \(JSON\)/ });
+    let reached = false;
+    for (let i = 0; i < 80 && !reached; i++) {
+      await page.keyboard.press("Tab");
+      reached = await target.evaluate((el) => el === document.activeElement);
+    }
+    expect(reached, "audit download should be reachable by Tab").toBe(true);
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Enter")]);
+    expect(dl.suggestedFilename()).toBe("queryforge-audit.json");
+  });
 });
 
 test.describe("keyboard use", () => {
@@ -29,29 +126,27 @@ test.describe("keyboard use", () => {
     await expect(page.locator("main")).toBeFocused();
   });
 
-  test("typing a question and pressing Enter asks it, with focus staying where the visitor is", async ({ page }) => {
-    const q = page.getByLabel("Ask a question about the data");
-    await q.click();
-    await page.keyboard.type("What was net revenue by region?");
+  test("typing a plain question and pressing Enter runs it", async ({ page }) => {
+    await page.getByLabel("Ask a question about the data").click();
+    await page.keyboard.type("How many members signed up by platform?");
     await page.keyboard.press("Enter");
-    await expect(results(page).getByText(/Trusted result|all \d+ checks passed/).first()).toBeVisible();
+    await expect(status(page)).toHaveText(/^Trusted result: all \d+ checks passed\. 3 rows returned\./);
     await expect(results(page).locator("table").first()).toBeVisible();
-    await expect(status(page)).toHaveText(/^Trusted result: all \d+ checks passed\. 4 rows returned\./);
   });
 
   test("an example button works with Enter and with Space", async ({ page }) => {
-    const b = example(page, EXAMPLES[0]!.question);
+    const b = example(page, EXAMPLES[1]!.question);
     await b.focus();
     await page.keyboard.press("Enter");
     await expect(results(page).locator("table").first()).toBeVisible();
     const b2 = example(page, EXAMPLES[2]!.question);
     await b2.focus();
     await page.keyboard.press("Space");
-    await expect(results(page)).toContainText(/average order value/i);
+    await expect(results(page)).toContainText(/Day-30 retention/);
   });
 
   test("the draft-metric override is reachable by keyboard and moves focus to Results", async ({ page }) => {
-    await example(page, EXAMPLES[5]!.question).click();
+    await example(page, EXAMPLES[6]!.question).click();
     await expect(status(page)).toHaveText(/^Blocked:/);
     const run = page.getByRole("button", { name: "Run anyway with draft metric" });
     await run.focus();
@@ -68,32 +163,70 @@ test.describe("keyboard use", () => {
   });
 });
 
-test.describe("what a visitor sees for each kind of question", () => {
+test.describe("what a visitor sees for each kind of question (AC-44)", () => {
   for (const ex of EXAMPLES) {
     test(`${ex.expect}: ${ex.question}`, async ({ page }) => {
       await example(page, ex.question).click();
       const s = status(page);
-      if (ex.expect === "refused") await expect(s).toHaveText(/^Not answered:/);
-      else if (ex.expect === "blocked") await expect(s).toHaveText(/^Blocked:/);
-      else if (ex.expect === "warning") await expect(s).toHaveText(/^Result with caution:/);
-      else await expect(s).toHaveText(/^Trusted result:/);
-      if (ex.expect === "warning") await expect(results(page)).toContainText(/small|sample|warn/i);
-      if (ex.expect === "refused" || ex.expect === "blocked") await expect(results(page).locator("table")).toHaveCount(0); // no numbers on a refusal
-      else await expect(results(page).locator("table").first()).toBeVisible();
+      if (ex.expect === "refused") {
+        await expect(s).toHaveText(/^Not answered:/);
+        await expect(results(page).locator("table")).toHaveCount(0);
+        await expect(results(page)).toContainText(/Day-90 retention/); // suggestions
+      } else if (ex.expect === "blocked") {
+        await expect(s).toHaveText(/^Blocked:/);
+        await expect(results(page).locator("table")).toHaveCount(0);
+        await expect(results(page)).toContainText(/Failed:/);
+      } else if (ex.expect === "clarify") {
+        await expect(s).toHaveText(/needs a definition/);
+        await expect(results(page).locator("table")).toHaveCount(0);
+      } else if (ex.expect === "causal") {
+        await expect(s).toHaveText(/^Causal question/);
+        for (const h of ["What we know", "What we don't know", "What would establish causality", "What we can examine now"]) await expect(results(page).getByRole("heading", { name: h })).toBeVisible();
+        await expect(results(page)).toContainText(/cannot, by itself, say why/);
+        await expect(results(page).locator("li", { hasText: "Timing and baseline" })).toBeVisible();
+        await expect(page.getByRole("button", { name: /Download audit record \(JSON\)/ })).toBeVisible();
+      } else {
+        await expect(s).toHaveText(ex.expect === "warning" ? /^Result with caution:/ : /^Trusted result:/);
+        await expect(results(page).locator("table").first()).toBeVisible();
+        await expect(page.locator("#brief")).toBeVisible();
+        await expect(page.getByRole("button", { name: /Download readable version/ })).toBeVisible();
+      }
     });
   }
 
+  test("a month with no one old enough shows n/a, not 0%", async ({ page }) => {
+    await example(page, EXAMPLES[3]!.question).click();
+    await expect(results(page)).toContainText("n/a");
+    await expect(results(page)).toContainText(/No one old enough to measure/);
+    await expect(results(page)).not.toContainText("0.0%");
+  });
+
+  test("a blocked cut explains the governed reason", async ({ page }) => {
+    await example(page, EXAMPLES[5]!.question).click();
+    await expect(results(page)).toContainText(/prepay/);
+  });
+
+  test("a causal question never claims a cause and the examinations use real numbers", async ({ page }) => {
+    await example(page, EXAMPLES[4]!.question).click();
+    const text = await results(page).innerText();
+    expect(text).not.toMatch(/(was|were|is) caused by|proves/i);
+    expect(text).toMatch(/Paid Social\) was [\d,]+ in November 2025, against [\d,]+ in October 2025/);
+    expect(text).toMatch(/Annual plans were \d+% of Paid Social sign-ups in October 2025 and \d+% in November 2025/);
+    await results(page).getByText("Query behind this").first().click();
+    await expect(results(page).locator("pre.sql").first()).toContainText("FROM members");
+  });
+
   test("the manual builder produces a checked result", async ({ page }) => {
-    await page.getByText(/Build a query manually|manual/i).first().click();
+    await page.getByText(/Build a query manually/i).first().click();
     await page.getByLabel("Group by (first)").selectOption("channel");
-    await page.getByRole("checkbox", { name: /Average order value/i }).check();
+    await page.getByRole("checkbox", { name: /Day-30 retention/i }).check();
     await page.getByRole("button", { name: "Run query" }).click();
-    await expect(status(page)).toHaveText(/^Trusted result:/);
+    await expect(status(page)).toHaveText(/^(Trusted result|Result with caution):/);
   });
 });
 
-test.describe("accessibility in a real browser, including colour contrast", () => {
-  test("axe: initial page, panels open, and a result of every kind", async ({ page }) => {
+test.describe("accessibility in a real browser, including colour contrast (AC-48)", () => {
+  test("axe: initial page, panels open, clarification, and a result of every kind", async ({ page }) => {
     await audit(page);
     await page.locator("details").evaluateAll((l) => l.forEach((d) => ((d as HTMLDetailsElement).open = true)));
     await audit(page);
@@ -101,14 +234,20 @@ test.describe("accessibility in a real browser, including colour contrast", () =
       await example(page, ex.question).click();
       await expect(status(page)).not.toHaveText("");
       await audit(page);
+      if (ex.expect === "clarify") {
+        await page.getByRole("radio", { name: /Day-90 retention \(active\)/ }).check();
+        await audit(page); // radio checked, button enabled
+        await page.getByRole("button", { name: "Use this definition" }).click();
+        await audit(page);
+      }
     }
-    await example(page, EXAMPLES[5]!.question).click();
+    await example(page, EXAMPLES[6]!.question).click();
     await page.getByRole("button", { name: "Run anyway with draft metric" }).click();
     await audit(page);
   });
 });
 
-test.describe("reflow", () => {
+test.describe("reflow (AC-49)", () => {
   for (const width of [320, 375]) {
     test(`no horizontal page scroll at ${width}px, including the widest result`, async ({ page }) => {
       await page.setViewportSize({ width, height: 700 });
@@ -122,12 +261,17 @@ test.describe("reflow", () => {
       for (const ex of EXAMPLES) {
         await example(page, ex.question).click();
         await check(ex.question);
+        if (ex.expect === "clarify") {
+          await page.getByRole("radio", { name: /Day-90 retention \(active\)/ }).check();
+          await page.getByRole("button", { name: "Use this definition" }).click();
+          await check("chosen result");
+        }
       }
     });
   }
 });
 
-test.describe("privacy and safety", () => {
+test.describe("privacy and safety (AC-50)", () => {
   test("makes no requests beyond the app's own files, and stores nothing", async ({ page }) => {
     const external: string[] = [];
     page.on("request", (r) => {
@@ -141,9 +285,15 @@ test.describe("privacy and safety", () => {
   });
 
   test("markup typed into the question box is shown as text, never run", async ({ page }) => {
-    await page.getByLabel("Ask a question about the data").fill('<img src=x onerror="window.__pwned=1"> revenue by region');
+    await page.getByLabel("Ask a question about the data").fill('<img src=x onerror="window.__pwned=1"> retention by channel');
     await page.keyboard.press("Enter");
     await expect(page.locator("#app img, main img")).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
+  });
+
+  test("the page states plainly that the company and data are fictional and the planner is rule-based", async ({ page }) => {
+    await expect(page.locator("header")).toContainText("Fictional company: Quillbright");
+    await expect(page.locator("header")).toContainText("Rule-based planner, no LLM");
+    await expect(page.locator("footer")).toContainText(/synthetic/i);
   });
 });

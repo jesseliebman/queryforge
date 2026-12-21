@@ -42,5 +42,29 @@
 ## ADR: End-to-end tests drive the installed Chrome against the production build
 - Rejected: downloading Playwright's bundled browsers (large; Chrome is already on developers' machines and CI runners) and testing the dev server (visitors get the built artifact). Real Chrome gives colour contrast and layout, which jsdom cannot. Cost: Chrome only.
 
+## ADR-012: Subscription dataset replaces the retail orders table
+- A visitor-facing demo has to ask the questions a growth manager really asks. The retail orders table had no members, sign-ups, retention or promotions, so the questions the product claims to answer could not run. Rebuilt on a synthetic subscription business (Quillbright), with the existing validation and reconciliation behavior preserved and re-tested.
+- **Cost:** The old orders examples and tests are gone. The engine was generalized from `OrderRow` to generic rows with multi-condition counts.
+
+## ADR-013: The visitor chooses the definition (clarification, not guessing)
+- "Stick around" maps to three governed metrics; none is preselected; nothing runs until one is chosen. A planner that silently picked "day 90" would produce a confident answer to a question the visitor may not have asked.
+- **Cost:** An extra step. The rule-based planner clarifies on trigger words ("stick around", "stay", "retention"); explicit definitions ("day 90 retention") skip it.
+
+## ADR-014: Immature members are excluded, not counted as inactive
+- Retention is a ratio of members old enough to measure. The draft metric "Day-90 activity rate, all sign-ups" counts recent members as inactive and exists to show why it is blocked. V201 reports how many members were excluded; when none are old enough, the value is n/a, never 0%.
+
+## ADR-015: Decision brief is generated from registry fields plus the checks that fired
+- Each metric declares what decision it informs, what it cannot establish, the evidence needed and any caution. The brief adds numbers and sample sizes from the result and the warnings that fired, and never ranks groups under 30 measured members. Retention metrics carry "retention alone does not justify reallocating acquisition budget" because this dataset has no cost or payback.
+
+## ADR-016: Causal questions get a structured response, not a refusal
+- A bare "I can't say that" ends the conversation. The response gives what we know, what we don't, what would establish causality, and what can be examined now. The examinations run through the governed engine, and the text is tested not to assert a cause. This is descriptive, not causal inference.
+
+## ADR-017: Audit records are replayable and tamper-evident
+- The record stores the spec, SQL, per-row numerators and denominators, checks, brief, limits and provenance (seed, generator version, row count, as-of date, registry fingerprint). `replayAudit` regenerates the data and compares; a changed number or registry is detected.
+- **Honest limit:** the data is synthetic and regenerable, so replay works. With a real database, provenance would need a data snapshot id instead of a seed.
+
+## ADR-018: No LLM and no backend in this phase
+- Rule-based planner, labeled as such everywhere. An LLM would not make arbitrary questions answerable without supported metrics and safe query construction, and a static public demo cannot hold an API key. The `Planner` seam is preserved.
+
 ## Later list
-LLM planner; real SQL engine (e.g. DuckDB-WASM); saved views; export; multi-table joins; Firefox and Safari E2E; user-defined metrics.
+LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; Firefox and Safari E2E; user-defined metrics.

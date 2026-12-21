@@ -1,68 +1,115 @@
-# QueryForge MVP: Acceptance Criteria
+# QueryForge v2: Acceptance Criteria
 
-Scenario: **Lumen Outfitters**, a fictional online retailer. All data is synthetic and seeded.
-Every criterion is testable. "Test" column names where it is verified (`U` unit, `I` integration, `M` manual browser check).
+Written before implementation (2026-12-21). Scenario: **Quillbright**, a fictional language-learning subscription business. All data is synthetic and seeded. Nothing comes from an employer.
 
-## A. Metric registry
+**Product statement.** A growth manager asks an ambiguous question in plain words. QueryForge makes them choose an explicit governed definition, validates the analysis, and returns a decision-oriented answer: what the data establishes, what it does not, which decision it informs, and what evidence would improve that decision. Every answer can be exported as an audit record that reproduces it.
+
+**Scope 1 limits (stated in the UI).** Rule-based planner, no LLM, no backend. One dataset. Questions outside the registry are refused or clarified, never guessed.
+
+Test column: `U` unit, `I` integration, `E` real-browser end-to-end (Playwright, Chrome), `A` axe accessibility, `M` manual check recorded in `docs/VERIFICATION.md`.
+
+## A. Registry and subscription metrics
 | ID | Criterion | Test |
 |---|---|---|
-| AC-01 | Registry defines at least 7 metrics, each with id, label, description, owner, status (`certified`/`draft`), definition, allowed dimensions, synonyms, caveats | U |
-| AC-02 | Registry loading rejects duplicates, unknown dimensions, ratios referencing missing metrics | U |
-| AC-03 | At least one metric is `draft` to demonstrate governance | U |
-| AC-04 | UI lists metrics with status badge, definition, owner, and generated SQL fragment | M |
+| AC-01 | Registry defines at least 10 metrics with id, label, description, owner, status, definition, allowed dimensions, synonyms, caveats, and decision fields (`informs`, `limits`, `evidenceNeeded`) | U |
+| AC-02 | Registry loading rejects duplicates, unknown dimensions, ratios with missing components, ratios on dimensions a component lacks, and concepts that reference missing metrics | U |
+| AC-03 | At least one metric is `draft`; drafts (including via components) are blocked by default and allowed only with an explicit override that adds a warning | U |
+| AC-04 | Day-30 active, day-90 active, and paid-at-day-90 retention are each defined once, as ratios of counts of members old enough to measure | U |
+| AC-05 | A paid-at-day-90 metric cannot be cut by plan, and the block message gives the governed reason | U |
+| AC-06 | The UI lists metrics with status, owner, definition, caveats, and generated SQL fragment | M/E |
 
 ## B. Synthetic data
 | ID | Criterion | Test |
 |---|---|---|
-| AC-05 | Generator is deterministic: same seed gives identical rows | U |
-| AC-06 | Dataset covers calendar 2025, at least 4 regions, 3 channels, 5 categories, 5,000+ orders | U |
-| AC-07 | Data is visibly synthetic: README and UI state it; no real brand or personal data | M |
+| AC-07 | Generator is deterministic: same seed gives identical rows; different seeds differ | U |
+| AC-08 | Dataset has 8,000+ members with sign-ups across calendar 2025, 6 channels, 2 plans, 3 platforms, and an as-of date of 2025-12-31 | U |
+| AC-09 | Maturity flags are consistent with the as-of date: a member is mature at day N only if signup is at least N days before as-of; active/paid flags are set only for mature members | U |
+| AC-10 | Data is visibly synthetic: README and UI state it; no real brand or personal data | M/E |
 
-## C. Validation engine
+## C. Question clarification
 | ID | Criterion | Test |
 |---|---|---|
-| AC-08 | Pre-execution checks produce coded results (`V###`) with severity `error`/`warn` and a human message | U |
-| AC-09 | Errors block execution: unknown metric, unknown dimension, dimension not allowed for metric, invalid filter value, empty metric list, more than 2 dimensions | U |
-| AC-10 | `draft` metrics are blocked by default and allowed only with an explicit override that adds a warning | U |
-| AC-11 | Post-execution checks: reconciliation (additive metrics' grouped totals equal ungrouped total), small-sample warning (cell under 30 orders), empty-result warning | U/I |
-| AC-12 | Every result carries a checks list shown to the user, with pass/warn/fail status | I/M |
+| AC-11 | An ambiguous concept ("stick around", "stay", "retained", "retention", "churn-free") with no explicit definition returns a clarification, not a result | U/E |
+| AC-12 | A clarification offers at least three governed definitions from the registry (day-30 active, day-90 active, paid at day 90), each with a plain-language description and caveat | U/E |
+| AC-13 | No definition is pre-selected, and no analysis runs until the visitor chooses one | E |
+| AC-14 | Choosing a definition produces a normal result; the chosen definition and the options offered are recorded in the interpretation and the audit record | U/E |
+| AC-15 | A question naming an explicit definition ("day 90 retention") skips clarification | U |
+| AC-16 | The clarification is operable by keyboard alone and announced to assistive technology | E/A |
 
-## D. Execution and transparency
+## D. Validation (existing behavior preserved)
 | ID | Criterion | Test |
 |---|---|---|
-| AC-13 | A structured query spec (metrics, dimensions, filters, time grain) executes over the dataset | U |
-| AC-14 | Ratio metrics are computed from summed components per group, never by averaging per-row or per-group ratios | U |
-| AC-15 | Each result displays the equivalent SQL, generated from registry definitions | U/M |
-| AC-16 | Each result displays lineage: metric definitions used, owners, status, row count scanned | M |
+| AC-17 | Pre-execution checks V001-V008 behave as before: empty, unknown metric, unknown dimension, disallowed dimension, invalid filter, more than 2 dimensions, draft block, draft override | U |
+| AC-18 | Reconciliation (V101): grouped totals of additive metrics equal an independently computed ungrouped total; a forced mismatch fails | U |
+| AC-19 | Small-sample warning (V102) uses the number of members actually measured (not rows scanned) and flags groups under 30 | U |
+| AC-20 | Empty-result warning (V103) | U |
+| AC-21 | Ratios are computed from summed components per group, never averaged; a test shows the two differ on this data | U |
+| AC-22 | Results, SQL and lineage derive only from registry definitions | U |
 
-## E. Assistant (planner)
+## E. Cohort comparability checks
 | ID | Criterion | Test |
 |---|---|---|
-| AC-17 | A rule-based planner turns a plain-English question into a query spec using registry synonyms | U |
-| AC-18 | Questions naming metrics the registry does not define (e.g. "profit") are refused with suggestions, not guessed | U |
-| AC-19 | The planner shows its interpretation (what it understood, what it assumed) before and with results | M |
-| AC-20 | UI labels the assistant as rule-based, with an interface allowing an LLM implementation later | M |
-| AC-21 | Planner output always passes through the same validation engine as manual queries | I |
+| AC-23 | Cohort maturity (V201): retention metrics count only members old enough; the result states how many were excluded and why | U/E |
+| AC-24 | A query whose selected members are all too recent returns n/a with a warning, not 0% | U |
+| AC-25 | Composition check (V202): when comparing groups, warns if a group's mix of sign-up quarter or plan differs from the overall mix by more than 15 percentage points (skipping any covariate being grouped or filtered on), naming the group and the difference | U |
+| AC-26 | Ratio results show a 95% range (Wilson interval) computed from the component counts | U |
 
-## F. Interactive demo
+## F. Decision-oriented reporting
 | ID | Criterion | Test |
 |---|---|---|
-| AC-22 | Hero flow works: pick an example question, see interpretation, result table, chart, SQL, checks | M |
-| AC-23 | At least 6 example questions, including one that is refused and one that triggers a warning | M |
-| AC-24 | Manual query builder (metric, dimension, filter controls) is available as an alternative to free text | M |
-| AC-25 | Keyboard operable, visible focus, color never the only status signal, AA contrast | M |
-| AC-26 | User text is never injected as HTML | U |
-| AC-27 | Works at 375px and 1280px widths | M |
+| AC-27 | Every executed result has a decision brief with four labelled parts: what the data establishes, what it does not establish, which decision it can inform, what additional evidence would improve that decision | U/E |
+| AC-28 | "Establishes" statements cite numbers and sample sizes taken from the result, and never rank groups with fewer than 30 measured members | U |
+| AC-29 | "Does not establish" is built from metric limits plus the checks that fired (thin groups, excluded recent members, composition differences, association not cause) | U |
+| AC-30 | Retention results carry an explicit caution that retention alone does not justify reallocating acquisition budget, and name the evidence needed (cost per acquired member, payback) | U/E |
+| AC-31 | Blocked and refused outcomes explain why and what to do next | U/E |
 
-## G. Engineering
+## G. Causal questions
 | ID | Criterion | Test |
 |---|---|---|
-| AC-28 | `npm test`, `npm run typecheck`, `npm run build` all pass | CI |
-| AC-29 | README with setup, architecture, security notes; `docs/ARCHITECTURE.md`; `docs/DECISIONS.md` | M |
-| AC-30 | CI workflow runs on push/PR; Pages deploy workflow present | M |
+| AC-32 | A causal question ("did X cause Y", "because of", "impact of") returns a four-part response: what we know, what we don't know, what would establish causality, what we can examine now | U/E |
+| AC-33 | "What we know" and each "what we can examine now" item are computed with the governed engine over the data (before/after levels, other channels over the same period, plan mix, downstream retention), not written as static text | U |
+| AC-34 | The response never states or implies that the promotion caused the change | U |
+| AC-35 | A causal question with no identifiable period or metric is refused with guidance, not guessed | U |
 
-## Out of scope (Later list)
-User-written SQL, authentication, real database, LLM calls, saved dashboards, exports, multi-table joins.
+## H. Audit export
+| ID | Criterion | Test |
+|---|---|---|
+| AC-36 | Each executed result offers audit export as JSON and as readable Markdown | E |
+| AC-37 | The record contains: question, clarification (options and choice), interpretation and assumptions, spec, SQL, lineage and definitions, per-row calculations (numerator, denominator, range), checks, decision brief, limitations, planner label, and data provenance (dataset, seed, row count, as-of date, registry fingerprint) | U/E |
+| AC-38 | Replaying a record against the regenerated data reproduces the same result; a tampered record is detected | U |
+| AC-39 | Causal responses are exportable the same way | U/E |
+
+## I. Planner (rule-based, accurately labeled)
+| ID | Criterion | Test |
+|---|---|---|
+| AC-40 | Rule-based planner maps plain questions to a spec using registry synonyms; it is labeled "rule-based, no LLM" in the UI, README and audit record | U/M |
+| AC-41 | Undefined terms (LTV, CAC, conversion, revenue, churn rate) are refused with suggestions, not guessed | U |
+| AC-42 | Planner output passes through the same validation as manual queries; the planner never sets the draft override | U |
+| AC-43 | The planner interface remains swappable; output (spec) is data, never SQL text | U |
+
+## J. Examples and the portfolio promise
+| ID | Criterion | Test |
+|---|---|---|
+| AC-44 | Every advertised example question runs in the deployed build and behaves as documented (clarify, clean, warning, blocked, draft override, causal, refused) | U/E |
+| AC-45 | At least 8 examples, covering each outcome type above | U |
+
+## K. Complete visitor journey
+| ID | Criterion | Test |
+|---|---|---|
+| AC-46 | In a real browser: ask the ambiguous retention question, see the clarification, choose "active at day 90", see the result with checks, read the decision brief (four parts), download the audit record, and confirm the record's numbers match the screen | E |
+| AC-47 | The same journey is completable with the keyboard only | E |
+
+## L. Quality and engineering
+| ID | Criterion | Test |
+|---|---|---|
+| AC-48 | Zero axe violations (WCAG 2.x A/AA and best practices) in every state, including clarification, decision brief, causal response, and audit controls; contrast checked in real Chrome | A/E |
+| AC-49 | No horizontal overflow at 320 and 375 px; works at 1280 px | E |
+| AC-50 | User text is never injected as HTML; no network requests and no storage during use | U/E |
+| AC-51 | `npm test`, `npm run typecheck`, `npm run build`, `npm run e2e` all pass; CI runs them | CI |
+| AC-52 | README, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/VERIFICATION.md` updated; real vs simulated stated plainly | M |
+
+## Out of scope for this phase
+LLM planner, backend or API keys, multiple datasets, joins, user-written SQL, authentication, saved dashboards, cost/payback metrics, real statistical causal inference.
 
 ## Sign-off rule
-A criterion is "met" only with a passing test or a recorded manual check in `docs/VERIFICATION.md`.
+A criterion is met only with a passing test or a recorded manual check. The rebuild is complete only when AC-46 (full journey in a real browser) passes.

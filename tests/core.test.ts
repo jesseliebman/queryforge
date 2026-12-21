@@ -1,251 +1,458 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SEED, generateOrders } from "../src/core/data";
-import { runQuery } from "../src/core/execute";
-import { RuleBasedPlanner } from "../src/core/planner";
+import { AUDIT_VERSION, auditToMarkdown, buildCausalAudit, buildResultAudit, replayAudit } from "../src/core/audit";
+import { buildBrief } from "../src/core/brief";
+import { analyzeCausal } from "../src/core/causal";
+import { AS_OF, DEFAULT_SEED, daysUntilAsOf, generateMembers } from "../src/core/data";
+import { runQuery, wilson } from "../src/core/execute";
+import { RuleBasedPlanner, type PlanResult } from "../src/core/planner";
 import { loadRegistry, registry } from "../src/core/registry";
 import { buildSql } from "../src/core/sql";
 import { hasFailure, validateResult, validateSpec } from "../src/core/validate";
-import type { OrderRow, QuerySpec, RawRegistry } from "../src/core/types";
+import type { QuerySpec, RawRegistry, Row } from "../src/core/types";
 import raw from "../src/registry/metrics.json";
+import { EXAMPLES } from "../src/ui/examples";
 
-const rows = generateOrders();
-const spec = (p: Partial<QuerySpec>): QuerySpec => ({ metrics: ["net_revenue"], dimensions: [], filters: [], ...p });
+const rows = generateMembers();
+const spec = (p: Partial<QuerySpec>): QuerySpec => ({ metrics: ["members_signed_up"], dimensions: [], filters: [], ...p });
 const codes = (s: QuerySpec) => validateSpec(s, registry).filter((c) => c.status === "fail").map((c) => c.code);
+const clone = () => JSON.parse(JSON.stringify(raw)) as RawRegistry;
+const plan = (q: string) => RuleBasedPlanner.plan(q, registry);
+const ok = (p: PlanResult) => {
+  if (p.status !== "ok") throw new Error(`expected ok, got ${p.status}`);
+  return p;
+};
 
-describe("AC-01..04 registry", () => {
-  it("defines >= 7 metrics with required governance fields", () => {
-    expect(registry.metrics.length).toBeGreaterThanOrEqual(7);
+describe("AC-01..06 registry", () => {
+  it("defines >= 10 metrics with governance and decision fields", () => {
+    expect(registry.metrics.length).toBeGreaterThanOrEqual(10);
     for (const m of registry.metrics) {
       expect(m.owner).toBeTruthy();
       expect(m.description).toBeTruthy();
       expect(["certified", "draft"]).toContain(m.status);
       expect(m.dimensions.length).toBeGreaterThan(0);
-      expect(m.synonyms.length).toBeGreaterThan(0);
+      expect(m.caveats.length).toBeGreaterThan(0);
+    }
+    for (const id of ["members_signed_up", "retention_d30", "retention_d90", "paid_retention_d90"]) {
+      const m = registry.byId.get(id)!;
+      expect(m.informs, id).toBeTruthy();
+      expect(m.limits?.length, id).toBeGreaterThan(0);
+      expect(m.evidenceNeeded?.length, id).toBeGreaterThan(0);
     }
   });
-  it("includes a draft metric (AC-03)", () => {
-    expect(registry.metrics.some((m) => m.status === "draft")).toBe(true);
-  });
-  const clone = () => JSON.parse(JSON.stringify(raw)) as RawRegistry;
-  it("rejects duplicate ids", () => {
-    const r = clone();
+  it("rejects duplicates, unknown dimensions, bad ratio components, bad concepts", () => {
+    let r = clone();
     r.metrics.push({ ...r.metrics[0]! });
     expect(() => loadRegistry(r)).toThrow(/duplicate/);
-  });
-  it("rejects unknown dimensions", () => {
-    const r = clone();
+    r = clone();
     r.metrics[0]!.dimensions.push("planet");
     expect(() => loadRegistry(r)).toThrow(/unknown dimension/);
-  });
-  it("rejects ratios with missing components", () => {
-    const r = clone();
-    const aov = r.metrics.find((m) => m.id === "aov")!;
-    if (aov.definition.kind === "ratio") aov.definition.denominator = "nope";
+    r = clone();
+    const ret = r.metrics.find((m) => m.id === "retention_d90")!;
+    if (ret.definition.kind === "ratio") ret.definition.denominator = "nope";
     expect(() => loadRegistry(r)).toThrow(/missing metric/);
+    r = clone();
+    r.concepts[0]!.options[0]!.metricId = "nope";
+    expect(() => loadRegistry(r)).toThrow(/concept/);
+    r = clone();
+    r.metrics.find((m) => m.id === "eligible_d90")!.dimensions = ["channel"];
+    expect(() => loadRegistry(r)).toThrow(/component/);
   });
-});
-
-describe("AC-05..06 synthetic data", () => {
-  it("is deterministic for a seed and differs across seeds", () => {
-    expect(generateOrders(DEFAULT_SEED)).toEqual(generateOrders(DEFAULT_SEED));
-    expect(generateOrders(1)).not.toEqual(generateOrders(2));
-  });
-  it("covers 2025 with enough variety and volume", () => {
-    expect(rows.length).toBeGreaterThanOrEqual(5000);
-    expect(new Set(rows.map((r) => r.month)).size).toBe(12);
-    expect(new Set(rows.map((r) => r.region)).size).toBeGreaterThanOrEqual(4);
-    expect(new Set(rows.map((r) => r.channel)).size).toBeGreaterThanOrEqual(3);
-    expect(new Set(rows.map((r) => r.category)).size).toBeGreaterThanOrEqual(5);
-    expect(rows.every((r) => r.order_date.startsWith("2025-"))).toBe(true);
-  });
-  it("never has refunds exceeding net-of-discount value", () => {
-    expect(rows.every((r) => r.refund_amount <= r.gross_amount - r.discount_amount + 1e-9)).toBe(true);
-  });
-});
-
-describe("AC-08..10 pre-execution validation", () => {
-  it("blocks empty metrics (V001)", () => expect(codes(spec({ metrics: [] }))).toContain("V001"));
-  it("blocks unknown metric (V002)", () => expect(codes(spec({ metrics: ["profit"] }))).toContain("V002"));
-  it("blocks unknown dimension (V003)", () => expect(codes(spec({ dimensions: ["planet"] }))).toContain("V003"));
-  it("blocks disallowed dimension (V004)", () =>
-    expect(codes(spec({ metrics: ["refund_rate"], dimensions: ["customer_type"] }))).toContain("V004"));
-  it("blocks bad filter value (V005)", () =>
-    expect(codes(spec({ filters: [{ dimension: "region", values: ["Atlantis"] }] }))).toContain("V005"));
-  it("blocks empty filter values (V005)", () =>
-    expect(codes(spec({ filters: [{ dimension: "region", values: [] }] }))).toContain("V005"));
-  it("blocks more than 2 dimensions (V006)", () =>
-    expect(codes(spec({ dimensions: ["region", "channel", "category"] }))).toContain("V006"));
-  it("blocks draft metrics by default, including via ratio components (V007)", () => {
-    expect(codes(spec({ metrics: ["new_customer_share"] }))).toContain("V007");
-    expect(codes(spec({ metrics: ["new_customer_orders"] }))).toContain("V007");
-  });
-  it("allows draft with override and adds a warning (V008)", () => {
-    const checks = validateSpec(spec({ metrics: ["new_customer_share"], allowDraft: true }), registry);
+  it("has a draft metric, blocked unless overridden, including via components (AC-03)", () => {
+    expect(registry.metrics.some((m) => m.status === "draft")).toBe(true);
+    expect(codes(spec({ metrics: ["activity_rate_d90_all"] }))).toContain("V007");
+    expect(codes(spec({ metrics: ["active_d90_any_members"] }))).toContain("V007");
+    const checks = validateSpec(spec({ metrics: ["activity_rate_d90_all"], allowDraft: true }), registry);
     expect(hasFailure(checks)).toBe(false);
     expect(checks.find((c) => c.code === "V008")?.status).toBe("warn");
   });
-  it("passes a clean spec with all pass entries", () => {
-    const checks = validateSpec(spec({ dimensions: ["region"] }), registry);
-    expect(checks.every((c) => c.status === "pass")).toBe(true);
-    expect(checks.every((c) => /^V\d{3}$/.test(c.code) && c.message)).toBe(true);
+  it("defines the three retention metrics once, as ratios of counts of members old enough (AC-04)", () => {
+    for (const [id, num, den] of [["retention_d30", "active_d30_members", "eligible_d30"], ["retention_d90", "active_d90_members", "eligible_d90"], ["paid_retention_d90", "paid_d90_members", "eligible_d90"]] as const) {
+      const d = registry.byId.get(id)!.definition;
+      expect(d).toMatchObject({ kind: "ratio", numerator: num, denominator: den });
+      expect(registry.byId.get(num)!.definition).toMatchObject({ kind: "count" });
+    }
+    expect(JSON.stringify(registry.byId.get("active_d90_members")!.definition)).toContain("mature_d90");
   });
-  it("does not execute when validation fails", () => {
+  it("blocks paid retention by plan with the governed reason (AC-05)", () => {
+    const c = validateSpec(spec({ metrics: ["paid_retention_d90"], dimensions: ["plan"] }), registry).find((x) => x.code === "V004")!;
+    expect(c.status).toBe("fail");
+    expect(c.message).toMatch(/prepay/);
+  });
+});
+
+describe("AC-07..09 synthetic data", () => {
+  it("is deterministic for a seed and differs across seeds", () => {
+    expect(generateMembers(DEFAULT_SEED)).toEqual(generateMembers(DEFAULT_SEED));
+    expect(generateMembers(1)).not.toEqual(generateMembers(2));
+  });
+  it("has enough volume and variety across 2025", () => {
+    expect(rows.length).toBeGreaterThanOrEqual(8000);
+    expect(new Set(rows.map((r) => r.signup_month)).size).toBe(12);
+    expect(new Set(rows.map((r) => r.channel)).size).toBe(6);
+    expect(new Set(rows.map((r) => r.plan)).size).toBe(2);
+    expect(new Set(rows.map((r) => r.platform)).size).toBe(3);
+    expect(rows.every((r) => String(r.signup_date).startsWith("2025-"))).toBe(true);
+    expect(AS_OF).toBe("2025-12-31");
+  });
+  it("sets maturity from the as-of date and only flags outcomes for mature members", () => {
+    for (const r of rows) {
+      const age = daysUntilAsOf(r.signup_date as string);
+      expect(r.mature_d30).toBe(age >= 30 ? 1 : 0);
+      expect(r.mature_d90).toBe(age >= 90 ? 1 : 0);
+      if (!r.mature_d30) expect(r.active_d30).toBe(0);
+      if (!r.mature_d90) expect([r.active_d90, r.paid_d90]).toEqual([0, 0]);
+      if (r.active_d90) expect(r.active_d30).toBe(1);
+    }
+  });
+  it("is visibly thin for one channel", () => {
+    expect(rows.filter((r) => r.channel === "Podcast").length).toBeLessThan(60);
+  });
+});
+
+describe("AC-11..16 clarification", () => {
+  const Q = "Which acquisition channels are bringing in customers who actually stick around?";
+  it("returns a clarification, not a result, for an ambiguous word (AC-11)", () => {
+    const p = plan(Q);
+    expect(p.status).toBe("clarify");
+    for (const q of ["Which channel brought in members who stayed past 90 days?", "retention by channel", "who stays?"]) expect(plan(q).status, q).toBe("clarify");
+  });
+  it("offers >= 3 governed definitions with plain-language descriptions and no preselected choice (AC-12/13)", () => {
+    const p = plan(Q);
+    if (p.status !== "clarify") throw new Error("expected clarify");
+    expect(p.clarification.options.map((o) => o.metricId)).toEqual(["retention_d30", "retention_d90", "paid_retention_d90"]);
+    for (const o of p.clarification.options) {
+      expect(registry.byId.has(o.metricId)).toBe(true);
+      expect(o.plain.length).toBeGreaterThan(20);
+    }
+    expect(p.clarification.chosen).toBeUndefined();
+    expect(p.draft.dimensions).toEqual(["channel"]);
+  });
+  it("resolves to a normal plan and records the offer and the choice (AC-14)", () => {
+    const p = plan(Q);
+    if (p.status !== "clarify") throw new Error("expected clarify");
+    const r = ok(RuleBasedPlanner.resolve(p.draft, p.clarification, "retention_d90", registry));
+    expect(r.spec).toEqual({ metrics: ["retention_d90"], dimensions: ["channel"], filters: [] });
+    expect(r.clarification?.chosen).toBe("retention_d90");
+    expect(r.clarification?.options).toHaveLength(3);
+    expect(r.assumptions.join(" ")).toMatch(/you chose/);
+    expect(runQuery(r.spec, rows, registry).executed).toBe(true);
+  });
+  it("rejects a choice that is not an offered definition", () => {
+    const p = plan(Q);
+    if (p.status !== "clarify") throw new Error("expected clarify");
+    expect(RuleBasedPlanner.resolve(p.draft, p.clarification, "members_signed_up", registry).status).toBe("refused");
+  });
+  it("skips clarification when the definition is explicit (AC-15)", () => {
+    for (const [q, id] of [["Day 90 retention by channel", "retention_d90"], ["30 day retention by plan", "retention_d30"], ["paid at day 90 by channel", "paid_retention_d90"]] as const) {
+      const p = ok(plan(q));
+      expect(p.spec.metrics, q).toEqual([id]);
+    }
+  });
+});
+
+describe("AC-17..22 validation and execution", () => {
+  it("blocks empty, unknown, disallowed, invalid, too-wide specs", () => {
+    expect(codes(spec({ metrics: [] }))).toContain("V001");
+    expect(codes(spec({ metrics: ["profit"] }))).toContain("V002");
+    expect(codes(spec({ dimensions: ["planet"] }))).toContain("V003");
+    expect(codes(spec({ filters: [{ dimension: "channel", values: ["Billboard"] }] }))).toContain("V005");
+    expect(codes(spec({ filters: [{ dimension: "channel", values: [] }] }))).toContain("V005");
+    expect(codes(spec({ dimensions: ["channel", "plan", "platform"] }))).toContain("V006");
+  });
+  it("passes a clean spec with coded pass entries and does not execute on failure", () => {
+    const checks = validateSpec(spec({ dimensions: ["channel"] }), registry);
+    expect(checks.every((c) => c.status === "pass" && /^V\d{3}$/.test(c.code) && c.message)).toBe(true);
     const out = runQuery(spec({ metrics: ["profit"] }), rows, registry);
     expect(out.executed).toBe(false);
     expect(out.result).toBeUndefined();
   });
-});
-
-describe("AC-13..16 execution", () => {
-  it("matches hand-computed totals", () => {
-    const out = runQuery(spec({ metrics: ["gross_revenue", "net_revenue", "orders", "units"] }), rows, registry);
-    const r = out.result!.rows[0]!.values;
-    const gross = rows.reduce((s, x) => s + x.gross_amount, 0);
-    const net = rows.reduce((s, x) => s + x.gross_amount - x.discount_amount - x.refund_amount, 0);
-    expect(r.gross_revenue).toBeCloseTo(gross, 2);
-    expect(r.net_revenue).toBeCloseTo(net, 2);
-    expect(r.orders).toBe(rows.length);
-    expect(r.units).toBe(rows.reduce((s, x) => s + x.units, 0));
-  });
-  it("computes ratios from summed components, not an average of group ratios (AC-14)", () => {
-    const out = runQuery(spec({ metrics: ["aov"], dimensions: ["region"] }), rows, registry);
-    const byRegion = out.result!.rows;
-    for (const g of byRegion) {
-      const sub = rows.filter((x) => x.region === g.dims.region);
-      const expected = sub.reduce((s, x) => s + x.gross_amount - x.discount_amount - x.refund_amount, 0) / sub.length;
-      expect(g.values.aov).toBeCloseTo(expected, 4);
+  it("matches hand-computed counts and retention", () => {
+    const total = runQuery(spec({ metrics: ["members_signed_up", "eligible_d90", "active_d90_members"] }), rows, registry).result!.rows[0]!.values;
+    expect(total.members_signed_up).toBe(rows.length);
+    expect(total.eligible_d90).toBe(rows.filter((r) => r.mature_d90 === 1).length);
+    expect(total.active_d90_members).toBe(rows.filter((r) => r.mature_d90 === 1 && r.active_d90 === 1).length);
+    const ret = runQuery(spec({ metrics: ["retention_d90"], dimensions: ["channel"] }), rows, registry).result!;
+    for (const g of ret.rows) {
+      const sub = rows.filter((r) => r.channel === g.dims.channel && r.mature_d90 === 1);
+      expect(g.values.retention_d90).toBeCloseTo(sub.filter((r) => r.active_d90 === 1).length / sub.length, 5);
+      expect(g.n).toBe(sub.length);
     }
-    const naive = byRegion.reduce((s, g) => s + (g.values.aov as number), 0) / byRegion.length;
-    const overall = runQuery(spec({ metrics: ["aov"] }), rows, registry).result!.rows[0]!.values.aov as number;
-    expect(Math.abs(naive - overall)).toBeGreaterThan(1e-9); // proves the two methods differ on this data
   });
-  it("applies filters and reports scanned vs matched rows", () => {
-    const out = runQuery(spec({ metrics: ["orders"], filters: [{ dimension: "region", values: ["West"] }] }), rows, registry);
-    expect(out.result!.rowsScanned).toBe(rows.length);
-    expect(out.result!.rowsMatched).toBe(rows.filter((r) => r.region === "West").length);
-    expect(out.result!.rows[0]!.values.orders).toBe(out.result!.rowsMatched);
+  it("computes ratios from summed components, and averaging group ratios gives a different answer (AC-21)", () => {
+    const by = runQuery(spec({ metrics: ["retention_d90"], dimensions: ["channel"] }), rows, registry).result!.rows;
+    const naive = by.reduce((s, g) => s + (g.values.retention_d90 as number), 0) / by.length;
+    const overall = runQuery(spec({ metrics: ["retention_d90"] }), rows, registry).result!.rows[0]!.values.retention_d90 as number;
+    expect(Math.abs(naive - overall)).toBeGreaterThan(0.001);
   });
-  it("orders time dimensions chronologically", () => {
-    const out = runQuery(spec({ dimensions: ["month"] }), rows, registry);
-    const months = out.result!.rows.map((r) => r.dims.month!);
-    expect(months).toEqual([...months].sort());
-    expect(months).toHaveLength(12);
+  it("reconciles grouped additive totals to the independent total (AC-18)", () => {
+    const out = runQuery(spec({ metrics: ["members_signed_up", "eligible_d90"], dimensions: ["channel", "plan"] }), rows, registry);
+    expect(out.result!.checks.find((c) => c.code === "V101")!.status).toBe("pass");
+    const fail = validateResult(spec({ dimensions: ["channel"] }), registry, { rows: [{ dims: { channel: "A" }, values: { members_signed_up: 10 }, n: 100, ranges: {}, calc: {} }, { dims: { channel: "B" }, values: { members_signed_up: 5 }, n: 100, ranges: {}, calc: {} }] }, { members_signed_up: 20 }, 200);
+    expect(fail.find((c) => c.code === "V101")?.status).toBe("fail");
+  });
+  it("warns on small samples using members measured, not rows scanned (AC-19)", () => {
+    const out = runQuery(spec({ metrics: ["retention_d90"], dimensions: ["channel"] }), rows, registry);
+    expect(out.result!.checks.find((c) => c.code === "V102")!.status).toBe("warn");
+    const podcast = out.result!.rows.find((r) => r.dims.channel === "Podcast")!;
+    expect(podcast.n).toBe(rows.filter((r) => r.channel === "Podcast" && r.mature_d90 === 1).length);
+    expect(podcast.n).toBeLessThan(rows.filter((r) => r.channel === "Podcast").length);
+  });
+  it("warns on empty results (AC-20)", () => {
+    const out = runQuery(spec({ filters: [{ dimension: "channel", values: ["Referral"] }] }), rows.filter((r) => r.channel !== "Referral"), registry);
+    expect(out.result!.checks.find((c) => c.code === "V103")?.status).toBe("warn");
   });
   it("returns null for a ratio with a zero denominator", () => {
-    const empty: OrderRow[] = [];
-    const out = runQuery(spec({ metrics: ["aov"] }), empty, registry);
-    expect(out.result!.rows[0]!.values.aov).toBeNull();
+    expect(runQuery(spec({ metrics: ["retention_d90"] }), [] as Row[], registry).result!.rows[0]!.values.retention_d90).toBeNull();
   });
-  it("generates SQL from registry definitions (AC-15)", () => {
-    const sql = buildSql(spec({ metrics: ["net_revenue", "aov"], dimensions: ["region"], filters: [{ dimension: "channel", values: ["Web"] }] }), registry);
-    expect(sql).toContain("SUM(gross_amount - discount_amount - refund_amount) AS net_revenue");
-    expect(sql).toContain("NULLIF(COUNT(*), 0)");
-    expect(sql).toContain("WHERE channel IN ('Web')");
-    expect(sql).toContain("GROUP BY 1");
-  });
-  it("escapes quotes in generated SQL values", () => {
-    const sql = buildSql(spec({ filters: [{ dimension: "region", values: ["O'Brien"] }] }), registry);
-    expect(sql).toContain("'O''Brien'");
-  });
-  it("lineage lists requested metrics and ratio components with owner and status (AC-16)", () => {
-    const out = runQuery(spec({ metrics: ["aov"] }), rows, registry);
-    const l = out.result!.lineage;
-    expect(l.map((e) => e.metricId)).toEqual(["aov", "net_revenue", "orders"]);
-    expect(l[0]!.role).toBe("requested");
-    expect(l[1]!.role).toBe("component");
-    expect(l.every((e) => e.owner && e.status)).toBe(true);
+  it("generates SQL and lineage from registry definitions only (AC-22)", () => {
+    const s = spec({ metrics: ["retention_d90"], dimensions: ["channel"], filters: [{ dimension: "plan", values: ["Monthly"] }] });
+    const sql = buildSql(s, registry);
+    expect(sql).toContain("COUNT(CASE WHEN mature_d90 = 1 AND active_d90 = 1 THEN 1 END)");
+    expect(sql).toContain("NULLIF(COUNT(CASE WHEN mature_d90 = 1 THEN 1 END), 0)");
+    expect(sql).toContain("FROM members");
+    expect(sql).toContain("WHERE plan IN ('Monthly')");
+    expect(buildSql(spec({ filters: [{ dimension: "channel", values: ["O'Brien"] }] }), registry)).toContain("'O''Brien'");
+    const l = runQuery(s, rows, registry).result!.lineage;
+    expect(l.map((e) => e.metricId)).toEqual(["retention_d90", "active_d90_members", "eligible_d90"]);
+    expect(l.every((e) => e.owner && e.status && e.definition)).toBe(true);
   });
 });
 
-describe("AC-11..12 post-execution checks", () => {
-  it("reconciles additive grouped totals to the independent total", () => {
-    const out = runQuery(spec({ metrics: ["net_revenue", "orders"], dimensions: ["region", "channel"] }), rows, registry);
-    const c = out.result!.checks.find((x) => x.code === "V101")!;
+describe("AC-23..26 cohort comparability", () => {
+  it("states how many recent members are excluded and why (AC-23)", () => {
+    const out = runQuery(spec({ metrics: ["retention_d90"], dimensions: ["channel"] }), rows, registry);
+    const c = out.result!.checks.find((x) => x.code === "V201")!;
+    const excluded = rows.filter((r) => r.mature_d90 !== 1).length;
     expect(c.status).toBe("pass");
+    expect(c.message).toContain(excluded.toLocaleString("en-US"));
+    expect(c.message).toContain(AS_OF);
   });
-  it("warns on small samples", () => {
-    const out = runQuery(
-      spec({ metrics: ["orders"], dimensions: ["region", "month"], filters: [{ dimension: "category", values: ["Accessories"] }] }),
-      rows,
-      registry,
-    );
-    expect(out.result!.checks.find((x) => x.code === "V102")?.status).toBe("warn");
+  it("returns n/a with a warning, not 0%, when no one is old enough (AC-24)", () => {
+    const out = runQuery(spec({ metrics: ["retention_d90"], filters: [{ dimension: "signup_month", values: ["2025-12"] }] }), rows, registry);
+    expect(out.result!.rows[0]!.values.retention_d90).toBeNull();
+    expect(out.result!.checks.find((c) => c.code === "V201")!.status).toBe("warn");
   });
-  it("warns on empty results (V103)", () => {
-    const out = runQuery(spec({ filters: [{ dimension: "region", values: ["West"] }] }), rows.filter((r) => r.region !== "West"), registry);
-    expect(out.result!.checks.find((x) => x.code === "V103")?.status).toBe("warn");
+  it("warns when a group's plan or quarter mix differs from the overall mix, naming the gap (AC-25)", () => {
+    const out = runQuery(spec({ metrics: ["retention_d90"], dimensions: ["channel"] }), rows, registry);
+    const c = out.result!.checks.find((x) => x.code === "V202")!;
+    expect(c.status).toBe("warn");
+    expect(c.message).toMatch(/Paid Social: \d+% Monthly against \d+% overall/);
   });
-  it("flags reconciliation failure when grouped totals disagree with the independent total", () => {
-    const result = { rows: [{ dims: { region: "West" }, values: { orders: 10 }, n: 100 }, { dims: { region: "South" }, values: { orders: 5 }, n: 100 }] };
-    const checks = validateResult(spec({ metrics: ["orders"], dimensions: ["region"] }), registry, result, { orders: 20 }, 200);
-    expect(checks.find((c) => c.code === "V101")?.status).toBe("fail");
+  it("skips a covariate that the query itself groups or filters on", () => {
+    const byPlan = runQuery(spec({ metrics: ["retention_d90"], dimensions: ["plan"] }), rows, registry);
+    expect(byPlan.result!.checks.find((c) => c.code === "V202")!.message).not.toMatch(/Monthly|Annual/);
+    const filtered = runQuery(spec({ metrics: ["retention_d90"], dimensions: ["channel"], filters: [{ dimension: "plan", values: ["Monthly"] }, { dimension: "signup_quarter", values: ["2025-Q1"] }] }), rows, registry);
+    expect(filtered.result!.checks.find((c) => c.code === "V202")!.status).toBe("pass");
+  });
+  it("computes a Wilson 95% range from component counts (AC-26)", () => {
+    const [lo, hi] = wilson(50, 100);
+    expect(lo).toBeCloseTo(0.4038, 3);
+    expect(hi).toBeCloseTo(0.5962, 3);
+    const g = runQuery(spec({ metrics: ["retention_d90"], dimensions: ["channel"] }), rows, registry).result!.rows[0]!;
+    const [a, b] = g.ranges.retention_d90!;
+    expect(a).toBeLessThan(g.values.retention_d90 as number);
+    expect(b).toBeGreaterThan(g.values.retention_d90 as number);
+    expect(g.calc.retention_d90!.denominator).toBe(g.n);
   });
 });
 
-describe("AC-17..21 planner", () => {
-  const plan = (q: string) => RuleBasedPlanner.plan(q, registry);
-  it("maps a plain question to a spec", () => {
-    const p = plan("What was net revenue by region?");
-    expect(p.status).toBe("ok");
-    if (p.status === "ok") {
-      expect(p.spec.metrics).toEqual(["net_revenue"]);
-      expect(p.spec.dimensions).toEqual(["region"]);
-    }
-  });
-  it("prefers the longest synonym (gross revenue vs revenue)", () => {
-    const p = plan("gross revenue by quarter");
-    expect(p.status === "ok" && p.spec.metrics).toEqual(["gross_revenue"]);
-  });
-  it("handles multiple metrics, filters and time grain", () => {
-    const p = plan("Show monthly net revenue and orders for the West on mobile");
-    expect(p.status).toBe("ok");
-    if (p.status === "ok") {
-      expect(p.spec.metrics.sort()).toEqual(["net_revenue", "orders"]);
-      expect(p.spec.dimensions).toEqual(["month"]);
-      expect(p.spec.filters).toContainEqual({ dimension: "region", values: ["West"] });
-      expect(p.spec.filters).toContainEqual({ dimension: "channel", values: ["Mobile App"] });
-    }
-  });
-  it("parses quarter filters", () => {
-    const p = plan("orders by category in Q3");
-    expect(p.status === "ok" && p.spec.filters).toContainEqual({ dimension: "quarter", values: ["2025-Q3"] });
-  });
-  it("records assumptions when a synonym was mapped", () => {
-    const p = plan("revenue by region");
-    expect(p.status === "ok" && p.assumptions.join(" ")).toMatch(/Net revenue/);
-  });
-  it("refuses undefined business terms instead of guessing (AC-18)", () => {
-    const p = plan("What was our profit margin by region?");
-    expect(p.status).toBe("refused");
-    if (p.status === "refused") {
-      expect(p.reason).toMatch(/profit/);
-      expect(p.suggestions.length).toBeGreaterThan(0);
-    }
-  });
-  it("refuses when a known metric is mixed with an unsupported term", () => {
-    expect(plan("net revenue and profit by region").status).toBe("refused");
-  });
-  it("refuses unmatched questions", () => {
-    expect(plan("tell me a joke").status).toBe("refused");
-  });
-  it("planner output goes through validation (AC-21): refund rate by customer type is blocked", () => {
-    const p = plan("refund rate by customer type");
-    expect(p.status).toBe("ok");
-    if (p.status === "ok") expect(runQuery(p.spec, rows, registry).executed).toBe(false);
-  });
-  it("planner never sets the draft override", () => {
-    const p = plan("new customer share by channel");
-    expect(p.status === "ok" && p.spec.allowDraft).toBeFalsy();
-    if (p.status === "ok") expect(runQuery(p.spec, rows, registry).executed).toBe(false);
-  });
-  it("end to end: every example question behaves as documented", async () => {
-    const { EXAMPLES } = await import("../src/ui/examples");
-    expect(EXAMPLES.length).toBeGreaterThanOrEqual(6);
+describe("AC-27..31 decision brief", () => {
+  const brief = (s: QuerySpec) => {
+    const out = runQuery(s, rows, registry);
+    return { b: buildBrief(s, out.result!, registry), out };
+  };
+  it("has the four parts for every executed example (AC-27)", () => {
     for (const ex of EXAMPLES) {
-      const p = plan(ex.question);
-      if (ex.expect === "refused") {
-        expect(p.status, ex.question).toBe("refused");
-        continue;
+      let p = plan(ex.question);
+      if (p.status === "clarify") p = RuleBasedPlanner.resolve(p.draft, p.clarification, ex.choose!, registry);
+      if (p.status !== "ok") continue;
+      const out = runQuery(p.spec, rows, registry);
+      if (!out.result) continue;
+      const b = buildBrief(p.spec, out.result, registry);
+      expect(b.establishes.length, ex.question).toBeGreaterThan(0);
+      expect(b.doesNotEstablish.length, ex.question).toBeGreaterThan(0);
+      expect(b.informs.length, ex.question).toBeGreaterThan(10);
+      expect(b.evidenceNeeded.length, ex.question).toBeGreaterThan(0);
+    }
+  });
+  it("cites numbers and sample sizes from the result, and never ranks thin groups (AC-28)", () => {
+    const { b, out } = brief(spec({ metrics: ["retention_d90"], dimensions: ["channel"] }));
+    const ranked = out.result!.rows.filter((r) => r.n >= 30).sort((a, c) => (c.values.retention_d90 as number) - (a.values.retention_d90 as number));
+    const top = ranked[0]!;
+    expect(b.establishes[0]).toContain(top.dims.channel);
+    expect(b.establishes[0]).toContain((top.values.retention_d90! * 100).toFixed(1));
+    expect(b.establishes[0]).toContain(top.n.toLocaleString("en-US"));
+    expect(b.establishes.join(" ")).not.toContain("Podcast");
+    expect(b.doesNotEstablish.join(" ")).toMatch(/Podcast \(n=\d+\)/);
+  });
+  it("builds 'does not establish' from limits and fired checks (AC-29)", () => {
+    const { b } = brief(spec({ metrics: ["retention_d90"], dimensions: ["channel"] }));
+    const t = b.doesNotEstablish.join(" ");
+    expect(t).toMatch(/joined fewer than 90 days/);
+    expect(t).toMatch(/Paid Social: \d+% Monthly/);
+    expect(t).toMatch(/association, not an experiment/);
+    expect(t).toMatch(/worth what they cost to acquire/);
+  });
+  it("cautions that retention alone does not justify moving budget and names the evidence (AC-30)", () => {
+    for (const id of ["retention_d30", "retention_d90", "paid_retention_d90"]) {
+      const { b } = brief(spec({ metrics: [id], dimensions: ["channel"] }));
+      expect(b.caution, id).toMatch(/does not justify (reallocating|moving) acquisition budget/);
+      expect(b.caution + b.evidenceNeeded.join(" "), id).toMatch(/cost per acquired member/);
+      expect(b.informs).not.toMatch(/reallocat|move budget|shift (budget|spend)/i);
+    }
+  });
+  it("explains refused and blocked outcomes with what to do next (AC-31)", () => {
+    const refused = plan("What was our customer lifetime value by channel?");
+    if (refused.status !== "refused") throw new Error("expected refused");
+    expect(refused.reason).toMatch(/not defined/);
+    expect(refused.suggestions.length).toBeGreaterThan(0);
+    const blocked = runQuery(ok(plan("Paid at day 90 by plan")).spec, rows, registry);
+    expect(blocked.checks.find((c) => c.status === "fail")!.message.length).toBeGreaterThan(40);
+  });
+});
+
+describe("AC-32..35 causal questions", () => {
+  const Q = "Did the November promotion cause the jump in Paid Social sign-ups?";
+  const causal = () => {
+    const p = plan(Q);
+    if (p.status !== "causal" || !p.event) throw new Error("expected causal with event");
+    return analyzeCausal({ metricId: p.metricId, event: p.event, filters: p.filters }, rows, registry);
+  };
+  it("recognizes causal wording and extracts metric, scope and period (AC-32)", () => {
+    const p = plan(Q);
+    expect(p.status).toBe("causal");
+    if (p.status === "causal") {
+      expect(p.metricId).toBe("members_signed_up");
+      expect(p.event).toBe("2025-11");
+      expect(p.filters).toEqual([{ dimension: "channel", values: ["Paid Social"] }]);
+    }
+    for (const q of ["Did the spring email cause the jump in sign-ups in March?", "Was the drop in Partner sign-ups in July due to the new landing page?"]) expect(plan(q).status, q).toBe("causal");
+  });
+  it("returns the four parts with computed content (AC-32/33)", () => {
+    const r = causal();
+    expect(r.know.length).toBeGreaterThan(0);
+    expect(r.dontKnow.length).toBeGreaterThan(0);
+    expect(r.wouldEstablish.join(" ")).toMatch(/holdout/);
+    expect(r.canExamine.map((e) => e.title)).toEqual(["Timing and baseline", "Other channels over the same months", "Who joined: plan mix", "What happened next: day-30 retention"]);
+    const nov = rows.filter((x) => x.channel === "Paid Social" && x.signup_month === "2025-11").length;
+    const oct = rows.filter((x) => x.channel === "Paid Social" && x.signup_month === "2025-10").length;
+    expect(r.know[0]).toContain(nov.toLocaleString("en-US"));
+    expect(r.know[0]).toContain(oct.toLocaleString("en-US"));
+    for (const e of r.canExamine) {
+      expect(e.sql).toMatch(/^SELECT/);
+      expect(runQuery(e.spec, rows, registry).executed).toBe(true);
+    }
+  });
+  it("never states or implies the change was caused by anything (AC-34)", () => {
+    const text = JSON.stringify(causal());
+    expect(text).not.toMatch(/(was|were|is) caused by|proves|proved|because of the (promo|offer|campaign)|the promotion (drove|caused)/i);
+    expect(causal().dontKnow[0]).toMatch(/Whether anything in particular/);
+  });
+  it("reads the plan-mix and retention examinations from the data", () => {
+    const r = causal();
+    const mix = r.canExamine.find((e) => e.title.includes("plan mix"))!.detail;
+    const share = (mo: string) => rows.filter((x) => x.channel === "Paid Social" && x.signup_month === mo && x.plan === "Annual").length / rows.filter((x) => x.channel === "Paid Social" && x.signup_month === mo).length;
+    expect(mix).toContain(`${Math.round(share("2025-10") * 100)}%`);
+    expect(mix).toContain(`${Math.round(share("2025-11") * 100)}%`);
+    expect(r.canExamine.find((e) => e.title.includes("day-30"))!.detail).toMatch(/cannot be measured/);
+  });
+  it("refuses, with guidance, when the period or the metric is missing (AC-35)", () => {
+    const noMonth = plan("Did the promotion cause the jump in Paid Social sign-ups?");
+    expect(noMonth.status === "causal" && noMonth.reason).toMatch(/month/);
+    const noMetric = plan("Did the promo cause the jump?");
+    expect(noMetric.status === "causal" && noMetric.reason).toMatch(/Name the thing/);
+  });
+});
+
+describe("AC-36..39 audit record", () => {
+  const rec = () => {
+    const p = plan("Which acquisition channels are bringing in customers who actually stick around?");
+    if (p.status !== "clarify") throw new Error("expected clarify");
+    const r = ok(RuleBasedPlanner.resolve(p.draft, p.clarification, "retention_d90", registry));
+    return buildResultAudit({ question: "Which acquisition channels are bringing in customers who actually stick around?", plan: r, spec: r.spec, rows: rows.length })!;
+  };
+  it("contains every required section (AC-37)", () => {
+    const a = rec();
+    expect(a.auditVersion).toBe(AUDIT_VERSION);
+    expect(a.question).toMatch(/stick around/);
+    expect(a.clarification?.chosen).toBe("retention_d90");
+    expect(a.clarification?.options.length).toBe(3);
+    expect(a.interpretation.length).toBeGreaterThan(0);
+    expect(a.spec).toBeTruthy();
+    expect(a.sql).toMatch(/^SELECT/);
+    expect(a.lineage!.length).toBe(3);
+    expect(a.calculations![0]!.calc.retention_d90).toBeTruthy();
+    expect(a.checks!.some((c) => c.code === "V201")).toBe(true);
+    expect(a.brief!.establishes.length).toBeGreaterThan(0);
+    expect(a.limitations.join(" ")).toMatch(/synthetic/);
+    expect(a.planner).toMatch(/no LLM/);
+    expect(a.provenance).toMatchObject({ dataset: "Quillbright members", seed: DEFAULT_SEED, rows: rows.length, asOf: AS_OF, syntheticData: true });
+    expect(a.provenance.registryFingerprint).toMatch(/^[0-9a-f]{8}$/);
+  });
+  it("replays to the same result and detects tampering (AC-38)", () => {
+    const a = rec();
+    expect(replayAudit(JSON.parse(JSON.stringify(a)))).toEqual({ ok: true, problems: [] });
+    const bad = JSON.parse(JSON.stringify(a));
+    bad.calculations[0].values.retention_d90 = 0.99;
+    const r = replayAudit(bad);
+    expect(r.ok).toBe(false);
+    expect(r.problems.join(" ")).toMatch(/calculated rows differ/);
+    const bad2 = JSON.parse(JSON.stringify(a));
+    bad2.provenance.registryFingerprint = "deadbeef";
+    expect(replayAudit(bad2).ok).toBe(false);
+  });
+  it("exports causal responses and replays them (AC-39)", () => {
+    const c = buildCausalAudit({ question: "q", metricId: "members_signed_up", event: "2025-11", filters: [{ dimension: "channel", values: ["Paid Social"] }], assumptions: [], rows: rows.length });
+    expect(c.kind).toBe("causal");
+    expect(replayAudit(JSON.parse(JSON.stringify(c))).ok).toBe(true);
+    expect(auditToMarkdown(c)).toMatch(/## What we don't know/);
+  });
+  it("renders a readable Markdown version with the same numbers", () => {
+    const a = rec();
+    const md = auditToMarkdown(a);
+    for (const h of ["## Definition chosen", "## Query", "## Calculations", "## Validation checks", "## Decision brief", "## Limitations"]) expect(md).toContain(h);
+    expect(md).toContain((a.calculations![0]!.values.retention_d90! * 100).toFixed(1));
+    expect(md).toContain(`/ ${a.calculations![0]!.calc.retention_d90!.denominator}`);
+  });
+});
+
+describe("AC-40..45 planner and examples", () => {
+  it("maps plain questions to specs using synonyms and parses filters", () => {
+    const p = ok(plan("How many members signed up each month for Referral on iOS in Q3?"));
+    expect(p.spec.metrics).toEqual(["members_signed_up"]);
+    expect(p.spec.dimensions).toEqual(["signup_month"]);
+    expect(p.spec.filters).toContainEqual({ dimension: "channel", values: ["Referral"] });
+    expect(p.spec.filters).toContainEqual({ dimension: "platform", values: ["iOS"] });
+    expect(p.spec.filters).toContainEqual({ dimension: "signup_quarter", values: ["2025-Q3"] });
+  });
+  it("is labeled rule-based with no LLM (AC-40)", () => expect(RuleBasedPlanner.name).toMatch(/no LLM/));
+  it("refuses undefined terms with suggestions instead of guessing (AC-41)", () => {
+    for (const q of ["What is customer lifetime value by channel?", "churn rate by plan", "CAC by channel", "conversion by platform", "total revenue by month", "tell me a joke"]) {
+      const p = plan(q);
+      expect(p.status, q).toBe("refused");
+      if (p.status === "refused") expect(p.suggestions.length).toBeGreaterThan(0);
+    }
+  });
+  it("sends planner output through validation and never sets the draft override (AC-42/43)", () => {
+    const p = ok(plan("Day 90 activity rate including recent sign-ups by channel"));
+    expect(p.spec.allowDraft).toBeFalsy();
+    expect(runQuery(p.spec, rows, registry).executed).toBe(false);
+    expect(JSON.stringify(p.spec)).not.toMatch(/SELECT/i);
+    expect(typeof RuleBasedPlanner.plan).toBe("function");
+    expect(typeof RuleBasedPlanner.resolve).toBe("function");
+  });
+  it("every advertised example behaves as documented (AC-44/45)", () => {
+    expect(EXAMPLES.length).toBeGreaterThanOrEqual(8);
+    expect(new Set(EXAMPLES.map((e) => e.expect))).toEqual(new Set(["clarify", "clean", "warning", "blocked", "refused", "causal"]));
+    for (const ex of EXAMPLES) {
+      let p = plan(ex.question);
+      if (ex.expect === "refused") { expect(p.status, ex.question).toBe("refused"); continue; }
+      if (ex.expect === "causal") { expect(p.status, ex.question).toBe("causal"); expect(p.status === "causal" && p.event, ex.question).toBeTruthy(); continue; }
+      if (ex.expect === "clarify") {
+        expect(p.status, ex.question).toBe("clarify");
+        if (p.status !== "clarify") continue;
+        expect(ex.choose, ex.question).toBeTruthy();
+        p = RuleBasedPlanner.resolve(p.draft, p.clarification, ex.choose!, registry);
       }
       expect(p.status, ex.question).toBe("ok");
       if (p.status !== "ok") continue;
@@ -253,8 +460,7 @@ describe("AC-17..21 planner", () => {
       if (ex.expect === "blocked") expect(out.executed, ex.question).toBe(false);
       else {
         expect(out.executed, ex.question).toBe(true);
-        const hasWarn = out.checks.some((c) => c.status === "warn");
-        expect(hasWarn, ex.question).toBe(ex.expect === "warning");
+        expect(out.checks.some((c) => c.status === "warn"), ex.question).toBe(ex.expect === "warning" || ex.expect === "clarify");
       }
     }
   });

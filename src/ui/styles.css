@@ -115,3 +115,23 @@ pre.sql { margin: 0; padding: 12px; background: #10151d; color: #e6edf6; border-
 .lineage td, .lineage th { white-space: normal; font-size: 0.84rem; }
 .empty { color: var(--muted); text-align: center; padding: 30px 10px; }
 footer { max-width: 1280px; margin: 0 auto; padding: 8px 20px 30px; color: var(--muted); font-size: 0.84rem; }
+
+/* v2: clarification, decision brief, causal response, audit */
+.banner.info { background: var(--accent-soft); color: #0a3f94; }
+.choices { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 12px 0; display: grid; gap: 8px; }
+.choices legend { font-weight: 700; padding: 0 6px; }
+.option { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; padding: 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; background: #fff; }
+.option:hover { border-color: var(--accent); background: var(--accent-soft); }
+.option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.option input { margin-top: 4px; width: 18px; height: 18px; }
+.option .plain-def, .option .caveat { display: block; font-size: 0.9rem; }
+.option .caveat { color: var(--muted); font-size: 0.84rem; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+ul.plain { margin: 4px 0 8px; padding-left: 20px; display: grid; gap: 6px; }
+.brief h3 { margin-top: 16px; }
+.caution { margin: 10px 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+td .range { display: block; color: var(--muted); font-size: 0.76rem; font-weight: 400; }
+td .thin { color: var(--warn); font-size: 0.75rem; margin-left: 6px; font-weight: 600; }
+details.mini { margin-top: 4px; }
+details.mini summary { cursor: pointer; color: var(--accent); font-size: 0.86rem; }

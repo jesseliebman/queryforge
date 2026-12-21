@@ -18,6 +18,11 @@ export function loadRegistry(input: RawRegistry): Registry {
   const dims = new Set(Object.keys(input.dimensions));
   for (const m of input.metrics) {
     for (const d of m.dimensions) if (!dims.has(d)) problems.push(`metric "${m.id}" lists unknown dimension "${d}"`);
+    for (const d of Object.keys(m.blockedDimensions ?? {})) {
+      if (!dims.has(d)) problems.push(`metric "${m.id}" blocks unknown dimension "${d}"`);
+      if (m.dimensions.includes(d)) problems.push(`metric "${m.id}" both allows and blocks dimension "${d}"`);
+    }
+    if (m.sampleBase && !byId.has(m.sampleBase)) problems.push(`metric "${m.id}" has missing sampleBase "${m.sampleBase}"`);
     if (m.definition.kind === "ratio") {
       for (const ref of [m.definition.numerator, m.definition.denominator]) {
         if (!byId.has(ref)) problems.push(`metric "${m.id}" references missing metric "${ref}"`);
@@ -26,20 +31,24 @@ export function loadRegistry(input: RawRegistry): Registry {
       }
     }
   }
+  for (const c of input.concepts) {
+    if (c.options.length < 2) problems.push(`concept "${c.id}" needs at least two options`);
+    for (const o of c.options) if (!byId.has(o.metricId)) problems.push(`concept "${c.id}" references missing metric "${o.metricId}"`);
+  }
+  for (const v of input.comparability.covariates) if (!Object.values(input.dimensions).some((d) => d.column === v)) problems.push(`comparability covariate "${v}" is not a dimension column`);
   if (problems.length === 0) {
-    // Detect uncovered dimension gaps: a ratio is only valid on dimensions both components support.
+    // A ratio is only valid on dimensions both components support.
     for (const m of input.metrics) {
       if (m.definition.kind !== "ratio") continue;
       for (const ref of [m.definition.numerator, m.definition.denominator]) {
         const comp = byId.get(ref) as RawMetric;
         for (const d of m.dimensions)
-          if (!comp.dimensions.includes(d))
-            problems.push(`metric "${m.id}" allows "${d}" but component "${ref}" does not`);
+          if (!comp.dimensions.includes(d)) problems.push(`metric "${m.id}" allows "${d}" but component "${ref}" does not`);
       }
     }
   }
   if (problems.length) throw new RegistryError(problems);
-  return { dimensions: input.dimensions, metrics: input.metrics, byId };
+  return { ...input, byId };
 }
 
 export const registry: Registry = loadRegistry(raw as unknown as RawRegistry);
@@ -58,4 +67,15 @@ export function isEffectivelyDraft(reg: Registry, id: string): boolean {
   if (!m) return false;
   if (m.status === "draft") return true;
   return m.definition.kind === "ratio" && [m.definition.numerator, m.definition.denominator].some((r) => isEffectivelyDraft(reg, r));
+}
+
+/** Stable fingerprint of the registry contents (FNV-1a), recorded in audit records. */
+export function registryFingerprint(reg: Registry): string {
+  const text = JSON.stringify({ dataset: reg.dataset, dimensions: reg.dimensions, concepts: reg.concepts, comparability: reg.comparability, metrics: reg.metrics });
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
 }
