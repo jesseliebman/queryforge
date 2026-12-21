@@ -6,6 +6,7 @@ Date: 2026-12-21 · Build: v0.1.0 · Live: https://jesseliebman.github.io/queryf
 | Gate | Result |
 |---|---|
 | `npm test` | 60 tests passing: 42 core (`tests/core.test.ts`) and 18 accessibility (`tests/a11y.test.ts`) |
+| `npm run e2e` | 18 real-browser tests (Playwright driving Chrome against the production build) passing locally and in CI |
 | `npm run typecheck` | clean (`strict`, `noUncheckedIndexedAccess`) |
 | `npm run build` | succeeds; about 27 kB JS (9.9 kB gzip), 5.8 kB CSS |
 | Bug found by tests during build | Ungrouped query over zero matching rows did not raise V103; fixed in `validate.ts` / `execute.ts` |
@@ -31,7 +32,7 @@ Date: 2026-12-21 · Build: v0.1.0 · Live: https://jesseliebman.github.io/queryf
 | AC-30 | Met | CI and Pages deploy workflows have run successfully on GitHub; the site is live |
 
 ## Known gaps
-- No automated browser E2E (planned Phase 7).
+- E2E runs in Chrome only, not Firefox or Safari, and at two phone widths rather than on real devices.
 - No testing with a real screen reader (NVDA, JAWS, VoiceOver); announcements are verified only as DOM text in a live region.
 - Chart is a simple HTML bar list for the first metric only and is `aria-hidden`; the table is the accessible source of truth.
 
@@ -45,4 +46,5 @@ Date: 2026-12-21 · Build: v0.1.0 · Live: https://jesseliebman.github.io/queryf
 | Announcements | Previously the whole result card was an `aria-live` region, which would re-read every row and check on each query. Replaced with a labelled Results region plus a short `role="status"` message (for example "Trusted result: all 6 checks passed. 4 rows returned.") | Fixed during this pass; covered by tests |
 | Reflow | 320 CSS px wide, with the result, panels and registry open: no horizontal page scroll (tables scroll within their own wrapper) | Pass |
 | Non-colour status | Every status uses an icon and text as well as colour | Pass |
+| Real-browser E2E (added later) | `npm run e2e`: skip link, typing and Enter, example buttons by Enter and Space, the draft override by keyboard with focus landing on Results, the outcome of all 7 examples as a visitor sees them (no numbers on a refusal), the manual builder; axe with colour contrast enabled in Chrome across the page and every result kind (a deliberate mutation that lightened the muted text made it fail); no horizontal scroll at 320 and 375 px for every result; no external requests, no storage, markup shown as text | Pass |
 | Not done | Testing with a real screen reader and browser zoom/text-spacing overrides on real devices | Open |

@@ -20,6 +20,7 @@ Locally (Node 22+):
 npm install
 npm run dev      # http://localhost:5173
 npm test         # core, validation and accessibility (axe) tests
+npm run e2e      # 18 real-browser tests of the production build (uses your installed Chrome; E2E_CHANNEL=msedge for Edge)
 npm run typecheck
 npm run build    # static site in dist/
 ```
