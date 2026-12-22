@@ -43,18 +43,18 @@
 - Rejected: downloading Playwright's bundled browsers (large; Chrome is already on developers' machines and CI runners) and testing the dev server (visitors get the built artifact). Real Chrome gives colour contrast and layout, which jsdom cannot. Cost: Chrome only.
 
 ## ADR-012: Subscription dataset replaces the retail orders table
-- A visitor-facing demo has to ask the questions a growth manager really asks. The retail orders table had no members, sign-ups, retention or promotions, so the questions the product claims to answer could not run. Rebuilt on a synthetic subscription business (Quillbright), with the existing validation and reconciliation behavior preserved and re-tested.
+- A visitor-facing demo has to ask the questions a growth manager really asks. The retail orders table had no players, sign-ups, retention or promotions, so the questions the product claims to answer could not run. Rebuilt on a synthetic subscription business (since replaced by Moosetail Media, ADR-023), with the existing validation and reconciliation behavior preserved and re-tested.
 - **Cost:** The old orders examples and tests are gone. The engine was generalized from `OrderRow` to generic rows with multi-condition counts.
 
 ## ADR-013: The visitor chooses the definition (clarification, not guessing)
 - "Stick around" maps to three governed metrics; none is preselected; nothing runs until one is chosen. A planner that silently picked "day 90" would produce a confident answer to a question the visitor may not have asked.
 - **Cost:** An extra step. The rule-based planner clarifies on trigger words ("stick around", "stay", "retention"); explicit definitions ("day 90 retention") skip it.
 
-## ADR-014: Immature members are excluded, not counted as inactive
-- Retention is a ratio of members old enough to measure. The draft metric "Day-90 activity rate, all sign-ups" counts recent members as inactive and exists to show why it is blocked. V201 reports how many members were excluded; when none are old enough, the value is n/a, never 0%.
+## ADR-014: Immature players are excluded, not counted as inactive
+- Retention is a ratio of players old enough to measure. The draft metric "Day-90 activity rate, all sign-ups" counts recent players as inactive and exists to show why it is blocked. V201 reports how many players were excluded; when none are old enough, the value is n/a, never 0%.
 
 ## ADR-015: Decision brief is generated from registry fields plus the checks that fired
-- Each metric declares what decision it informs, what it cannot establish, the evidence needed and any caution. The brief adds numbers and sample sizes from the result and the warnings that fired, and never ranks groups under 30 measured members. Retention metrics carry "retention alone does not justify reallocating acquisition budget" because this dataset has no cost or payback.
+- Each metric declares what decision it informs, what it cannot establish, the evidence needed and any caution. The brief adds numbers and sample sizes from the result and the warnings that fired, and never ranks groups under 30 measured players. Retention metrics carry "retention alone does not justify reallocating acquisition budget" because this dataset has no cost or payback.
 
 ## ADR-016: Causal questions get a structured response, not a refusal
 - A bare "I can't say that" ends the conversation. The response gives what we know, what we don't, what would establish causality, and what can be examined now. The examinations run through the governed engine, and the text is tested not to assert a cause. This is descriptive, not causal inference.
@@ -86,6 +86,20 @@
 - The planner matched the words it knew and ignored the rest, so "retention by country" returned the overall rate with a "Trusted result" label. A right number for the wrong question is the failure this product exists to prevent.
 - After matching, the planner looks for an unrecognized word after "by", "for", "in" and similar, for a short list of cuts the data lacks, and for years other than 2025. If it finds one it refuses and names the word.
 - **Tradeoff:** it will sometimes refuse a harmless phrasing. That costs a rewording; the alternative costs a wrong decision.
+
+## ADR-022: Every word counts, or the question stops
+- ADR-021 checked words after "by", "for" and "in", plus a short list of missing cuts. "Day 90 retention Germany" still returned the overall rate, and "excluding Social Ads" returned Social Ads alone. Both are confident answers to a different question.
+- Now every word must be one the planner acts on or one on a short list that changes nothing ("the", "show me", "players"). Anything else stops the question and is named in the refusal.
+- "Lowest", "fewest" and "worst" set `rank: "lowest"` on the query spec, so the headline, picture, chart, SQL and audit record all agree.
+- **Tradeoff:** more refusals of harmless wording. A refusal costs a rewording. The skipped word costs a wrong decision.
+
+## ADR-023: A game fed by a show, a movie and ads
+- The subscription company was a tidy example from a business the owner has not worked in. The scenario is now a fictional media company whose cartoon, movie trailer, ads and friends all send players to one game, and the question is which of them send players who stay.
+- The engine, checks and seeded patterns are unchanged. Channel, player type and platform names, wording and the share of free players who pay were changed.
+- Names, numbers and patterns are invented. Nothing comes from an employer.
+
+## ADR-024: One family look across the portfolio
+- The three apps and the portfolio share a typeface (Archivo), ink, bone and yellow, and the same header. Each app keeps one colour of its own; QueryForge's is blue. A visitor should know it is one person's work and still know which app they are in.
 
 ## Later list
 LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; Firefox and Safari E2E; user-defined metrics.

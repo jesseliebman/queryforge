@@ -5,7 +5,7 @@ import { buildBrief } from "../core/brief";
 import { analyzeCausal, type CausalResponse } from "../core/causal";
 import { buildExecutive, cohortComposition, type ContextItem, type ExecutiveSummary, type Frame } from "../core/executive";
 import { blockedFrame, refusedFrame } from "../core/frame";
-import { generateMembers } from "../core/data";
+import { generatePlayers } from "../core/data";
 import { runQuery } from "../core/execute";
 import { fmt, fmtRange } from "../core/format";
 import { RuleBasedPlanner, type Clarification, type Draft, type Planner, type PlanResult, type RefusalKind } from "../core/planner";
@@ -15,7 +15,7 @@ import { MIN_SAMPLE } from "../core/validate";
 import type { Check, ExecutionOutcome, QueryResult, QuerySpec } from "../core/types";
 import { EXAMPLES } from "./examples";
 
-const rows = generateMembers();
+const rows = generatePlayers();
 const planner: Planner = RuleBasedPlanner;
 
 /* ---------- tiny DOM helper: text is always set via textContent, never innerHTML ---------- */
@@ -407,7 +407,7 @@ function renderContext(x: ExecutiveSummary, strengthen: string[]): HTMLElement {
 }
 
 const METHOD_NOTE =
-  "Rates are ratios of counts: members active (or paying) at the day, divided by members at least that old on the data date, within the group and filters shown. Ranges are 95% Wilson score intervals from each row's own counts, treating members as independent. They are not a test of the difference between groups, are not corrected for comparing several groups at once, and do not adjust for who joined. They show sampling noise, not cause.";
+  "Rates are ratios of counts: players active (or paying) at the day, divided by players at least that old on the data date, within the group and filters shown. Ranges are 95% Wilson score intervals from each row's own counts, treating players as independent. They are not a test of the difference between groups, are not corrected for comparing several groups at once, and do not adjust for who joined. They show sampling noise, not cause.";
 
 function renderEvidence(plan: Extract<PlanResult, { status: "ok" }>, spec: QuerySpec, r: QueryResult, outcome: ExecutionOutcome): HTMLElement {
   const comp = cohortComposition(spec, rows, registry);
@@ -508,7 +508,7 @@ function renderRefusedExec(reason: string, suggestions: string[], why: RefusalKi
   const pill = el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "✕"), "No guess made");
   const cuts = Object.values(registry.dimensions).map((d) => d.label.toLowerCase());
   const frame = refusedFrame(reason, suggestions, why, cuts);
-  const chip = why === "scope" ? `“${term}” is not in this data` : term ? `“${term}” has no governed definition` : "No governed metric matched";
+  const chip = why === "scope" ? `“${term}” is not in this data` : why === "wording" ? (term ? `Stopped at “${term}”` : "Stopped before guessing") : term ? `“${term}” has no governed definition` : "No governed metric matched";
   return [
     answerCard("kind-refused", "Not answered", pill, "I can't answer that one yet.", [el("div", { class: "cutchip" }, el("span", { "aria-hidden": "true" }, "?"), chip)], frame),
     ...renderFrame(frame),
@@ -647,7 +647,7 @@ function exampleButton(ex: (typeof EXAMPLES)[number], chip: boolean): HTMLElemen
   return el("button", { class: chip ? "example chip" : "example", type: "button", onclick: () => ask(ex.question) }, el("span", { class: "q" }, ex.question), chip ? null : el("span", { class: "n" }, ex.note));
 }
 function buildChips(): HTMLElement {
-  const featured = [EXAMPLES[0]!, EXAMPLES[4]!, EXAMPLES[5]!].slice(0, FEATURED);
+  const featured = [EXAMPLES[0]!, EXAMPLES[4]!, EXAMPLES[8]!].slice(0, FEATURED);
   return el("div", { class: "chips" }, el("span", { class: "chips-l" }, "Try"), ...featured.map((ex) => exampleButton(ex, true)));
 }
 function buildMore(): HTMLElement {
@@ -661,7 +661,7 @@ function buildMore(): HTMLElement {
 
 function buildManual(): HTMLElement {
   const metricBoxes = registry.metrics
-    .filter((m) => m.definition.kind === "ratio" || m.id === "members_signed_up")
+    .filter((m) => m.definition.kind === "ratio" || m.id === "players_signed_up")
     .map((m) => {
       const cb = el("input", { type: "checkbox", value: m.id, name: "metric" });
       return el("label", {}, cb, ` ${m.label}${m.status === "draft" ? " (draft)" : ""}`);
@@ -732,7 +732,7 @@ function buildRegistry(): HTMLElement {
 
 /* ---------- boot ---------- */
 function mount() {
-  input = el("input", { type: "text", id: "q", placeholder: "e.g. Which acquisition channels bring in customers who stick around?", "aria-label": "Ask a question about the data", autocomplete: "off", maxlength: "200" });
+  input = el("input", { type: "text", id: "q", placeholder: "e.g. Which channels bring us players who stick around?", "aria-label": "Ask a question about the data", autocomplete: "off", maxlength: "200" });
   const form = el("form", { class: "ask", onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) ask(input.value.trim()); } }, input, el("button", { class: "btn", type: "submit" }, "Ask"));
 
   const header = el(
@@ -742,13 +742,13 @@ function mount() {
       "div",
       { class: "top-inner" },
       el("div", { class: "brand" }, el("h1", {}, "QueryForge"), el("p", {}, "Ask a business question. Get an answer you can trust.")),
-      el("div", { class: "pills" }, el("span", { class: "pill" }, "Fictional company: Quillbright · synthetic data")),
+      el("div", { class: "pills" }, el("span", { class: "pill" }, "Fictional company: Moosetail Media · synthetic data")),
     ),
   );
 
-  const ask1 = el("div", { class: "askbox" }, el("h2", {}, `Ask about ${rows.length.toLocaleString("en-US")} members of a subscription business`), form, buildChips());
+  const ask1 = el("div", { class: "askbox" }, el("h2", {}, `Which players stay?`), el("p", { class: "setup" }, `Moosetail Media makes a cartoon, a movie and a game about a space dog. The show, the movie and the ads all send players to the game. Some keep playing. Some are gone in a week. Ask about any of the ${rows.length.toLocaleString("en-US")} players who joined in 2025.`), form, buildChips());
   const main = el("main", { id: "main", tabindex: "-1", class: "single" }, ask1, statusEl, resultsHost, buildMore());
-  const footer = el("footer", {}, "Quillbright is fictional, and all data is synthetic, generated in your browser from a fixed seed. Nothing is sent anywhere. The planner is rule-based, not an LLM, so it understands a fixed set of phrasings. Portfolio project; no employer data or code.");
+  const footer = el("footer", {}, "Moosetail Media is fictional, and all data is synthetic, generated in your browser from a fixed seed. Nothing is sent anywhere. The planner is rule-based, not an LLM, so it understands a fixed set of phrasings. Portfolio project; no employer data or code.");
 
   app.replaceChildren(header, main, footer);
   renderResults();

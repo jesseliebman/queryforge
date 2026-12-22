@@ -118,7 +118,7 @@ describe("screen-reader announcements and focus", () => {
     expect(document.querySelectorAll<HTMLInputElement>('input[name="definition"]')).toHaveLength(3);
     expect([...document.querySelectorAll<HTMLInputElement>('input[name="definition"]')].some((r) => r.checked)).toBe(false);
     expect(document.getElementById("use-definition")!.hasAttribute("disabled")).toBe(true);
-    expect(document.querySelector("fieldset.choices legend")?.textContent).toMatch(/Which definition/);
+    expect(document.querySelector("fieldset.choices legend")?.textContent).toMatch(/Which one do you mean/);
   });
   it("moves focus to the results region after a definition is chosen and announces a concise summary", () => {
     click(document.querySelector('input[name="definition"][value="retention_d90"]'));

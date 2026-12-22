@@ -1,3 +1,4 @@
+import { say } from "./format";
 import type { Filter, QuerySpec, RawConcept, Registry } from "./types";
 
 export interface Interpretation {
@@ -14,8 +15,11 @@ export interface Clarification {
   chosen?: string;
 }
 
-/** Why a question was refused: a term we know but do not define, nothing recognized, or a cut or period the data does not have. */
-export type RefusalKind = "undefined" | "unmatched" | "scope";
+/**
+ * Why a question was refused: a term we know but do not define, nothing recognized, a cut or period the data
+ * does not have, or a word in the question that the planner cannot act on.
+ */
+export type RefusalKind = "undefined" | "unmatched" | "scope" | "wording";
 
 export type PlanResult =
   | ({ status: "ok"; spec: QuerySpec; clarification?: Clarification } & Interpretation)
@@ -27,6 +31,7 @@ export type PlanResult =
 export interface Draft {
   dimensions: string[];
   filters: Filter[];
+  rank?: "lowest";
   assumptions: string[];
   question: string;
 }
@@ -40,44 +45,61 @@ export interface Planner {
 }
 
 /** Business terms we recognize but deliberately do not define. Better to refuse than to guess. */
-const UNSUPPORTED_TERMS = ["profit", "margin", "ltv", "lifetime value", "clv", "churn", "churn rate", "conversion", "conversion rate", "roas", "cac", "cost per acquisition", "customer acquisition cost", "revenue", "arpu", "mrr", "forecast", "predict", "traffic", "sessions"];
+const UNSUPPORTED_TERMS = ["profit", "margin", "ltv", "lifetime value", "clv", "churn", "churn rate", "conversion", "conversion rate", "roas", "cac", "cost per acquisition", "customer acquisition cost", "revenue", "arpu", "mrr", "forecast", "predict", "traffic", "sessions", "spend", "spending", "cost", "costs", "cpi", "cpa", "installs", "downloads", "playtime", "engagement"];
 
-const CAUSAL_TRIGGERS = ["cause", "caused", "causes", "causing", "because of", "due to", "led to", "result of", "impact of", "effect of", "responsible for", "why did", "why were", "why was", "why are", "why is"];
-
-/** Words that carry no scope of their own, so finding one after "by" or "in" does not mean a cut was missed. */
-const FILLER = new Set(
-  ("a an the our my your their its all any each every both either only just new recent most least best worst highest lowest fewest more less first last next this that these those same different " +
-    "total overall average actually really still not and or versus vs to of on at as with from in by per for across between among within during than then which what who whom whose where when how " +
-    "is are was were be been being do does did has have had can could should would will many much long " +
-    "customer customers member members user users people person subscriber subscribers signup signups sign ups up joined joining joins join company business product app data dataset number numbers count counts rate rates share percent percentage " +
-    "acquisition group groups cohort cohorts type types kind kinds period year calendar time date day days week weeks 30 90 2025 change changes jump increase decrease drop rise fall growth spike lift dip decline " +
-    "me us we you it they them show tell give compare active paid paying stick stay").split(" "),
-);
-
-/** Common cuts this dataset does not have. Named without a preposition ("retention country") they would otherwise vanish. */
-const MISSING_CUTS = ["country", "countries", "region", "regions", "city", "cities", "state", "states", "market", "markets", "language", "languages", "age", "gender", "campaign", "campaigns", "creative", "segment", "segments", "persona", "industry", "week", "weekly", "daily"];
+const CAUSAL_TRIGGERS = ["cause", "caused", "causes", "causing", "because of", "due to", "led to", "result of", "impact of", "effect of", "responsible for", "why did", "why were", "why was", "why are", "why is", "why do", "why does", "why"];
 
 /**
- * Finds a cut, filter or year the visitor asked for that this data does not have.
- * Without this the planner would drop the word and return a wider number that looks like the answer.
+ * Words that change nothing about which players are counted or how. Every other word must be one the planner
+ * acts on; anything left over stops the question, because skipping it could answer a different one.
  */
-function missingScope(text: string, known: string[]): string | undefined {
-  const year = text.match(/\b(?:19|20)\d\d\b/g)?.find((y) => y !== "2025");
-  if (year) return year;
+const FILLER = new Set(
+  ("a an the our my your their its all any each every both either just new these those this that same actually really " +
+    "and or versus vs to of on at as with from in by for per across between among within during than then which what who whom whose where when how " +
+    "is are was were be been being do does did has have had can could should would will many much likely " +
+    "customer customers member members user users people person player players gamer gamers game games company business data dataset number numbers count counts total overall rate rates " +
+    "acquisition group groups cohort cohorts type types kind kinds year 2025 " +
+    "me us we i you it they them show tell give compare compared see bring brings bringing brought get gets got give gives find found look looks please").split(" "),
+);
+/** Extra words that belong to a cause question, where the event month carries the meaning. */
+const CAUSAL_FILLER = new Set("change changes changed jump jumped increase increased decrease decreased drop dropped rise rose fall fell growth grow grew spike spiked lift dip decline declined higher lower better worse up down go went going so more less fewer cause caused causes causing because due led result impact effect responsible why promotion promo offer discount sale".split(" "));
+
+const LOWEST = ["lowest", "fewest", "least", "worst", "smallest", "weakest", "poorest", "bottom", "less", "fewer", "lower", "worse"];
+const HIGHEST = ["highest", "most", "best", "largest", "biggest", "strongest", "greatest", "longest", "top", "more", "higher", "better", "longer"];
+/** Superlatives need something to rank. "Lowest retention" with no cut is not a question this can answer. */
+const SUPERLATIVE = [...LOWEST.slice(0, 8), ...HIGHEST.slice(0, 9)];
+const EXCLUDING = ["not", "no", "without", "except", "excluding", "exclude", "other than", "besides", "minus", "outside", "never", "didn't", "don't", "doesn't", "isn't", "aren't"];
+
+/** Common cuts this dataset does not have. */
+const MISSING_CUTS = ["country", "countries", "region", "regions", "city", "cities", "state", "states", "market", "markets", "language", "languages", "age", "ages", "gender", "campaign", "campaigns", "creative", "segment", "segments", "persona", "industry", "week", "weekly", "weeks", "day", "daily", "date"];
+
+type Problem = { why: RefusalKind; reason: string };
+
+/** Finds the first thing in the question that would otherwise be dropped without a word. */
+function unread(question: string, text: string, known: string[], causal: boolean): Problem | undefined {
+  const original = (w: string) => question.match(new RegExp(`(?<![a-z0-9])${esc(w)}(?![a-z0-9])`, "i"))?.[0] ?? w;
+  const missing = (w: string): Problem => ({ why: "scope", reason: `This data cannot be limited to or split by "${original(w)}", so I won't show a wider number as if it answered you.` });
   let rest = ` ${text} `;
   for (const k of [...known].sort((a, b) => b.length - a.length)) rest = rest.replace(new RegExp(`(^|[^a-z0-9])${esc(k)}(?=[^a-z0-9]|$)`, "g"), "$1#");
-  const named = MISSING_CUTS.find((w) => has(rest, w));
-  if (named) return named;
-  for (const m of rest.matchAll(/\b(?:by|per|for|from|in|across|among|between|versus|vs)\s+((?:[a-z0-9#']+\s*){1,3})/g)) {
-    for (const w of m[1]!.trim().split(/\s+/)) {
-      if (w.includes("#")) break;
-      if (!FILLER.has(w)) return w;
-    }
-  }
-  return undefined;
+  const year = rest.match(/\b(?:19|20)\d\d\b/g)?.find((y) => y !== "2025");
+  if (year) return missing(year);
+  const out = EXCLUDING.find((w) => has(rest, w));
+  if (out) return { why: "wording", reason: `I can't leave a group out of a result yet, so I stopped at "${original(out)}" instead of answering for the wrong players.` };
+  const left = rest.trim().split(/\s+/).map((w) => w.replace(/^'+|'+$|'s$/g, "")).filter((w) => w && !w.includes("#") && !FILLER.has(w) && !(causal && CAUSAL_FILLER.has(w)));
+  const cut = left.find((w) => MISSING_CUTS.includes(w));
+  // A bare number belongs to the word after it ("day 60"), so name the number with it.
+  if (cut && !left.some((w) => /^\d+$/.test(w))) return missing(cut);
+  if (!left.length) return undefined;
+  // "for Germany", "by age": the visitor asked for a cut, so say the data does not have it.
+  const asked = rest.match(/\b(?:by|per|for|from|in|across|among|between)\s+([a-z0-9']+)/g)?.map((m) => m.split(/\s+/)[1]!).find((w) => left.includes(w));
+  if (asked && !/^\d+$/.test(asked)) return missing(asked);
+  return { why: "wording", reason: `I don't know what to do with "${left.map(original).join(" ")}" in that question, so I stopped instead of skipping it.` };
 }
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
+/** Periods read as filters. The data ends in December 2025. */
+const PERIODS = ["last quarter", "this quarter", "last month", "this month"];
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const has = (text: string, phrase: string) => new RegExp(`(^|[^a-z0-9])${esc(phrase)}([^a-z0-9]|$)`).test(text);
@@ -92,14 +114,32 @@ function matchConcept(text: string, reg: Registry): { concept: RawConcept; word:
   return undefined;
 }
 
+/** Rewrites everyday names ("the cartoon", "iPhone") to the value the data uses, in one pass so nothing is replaced twice. */
+function canonical(text: string, reg: Registry): { text: string; read: string[] } {
+  const map = new Map<string, string>();
+  for (const d of Object.values(reg.dimensions)) {
+    for (const v of d.values) map.set(v.toLowerCase(), v);
+    for (const [v, names] of Object.entries(d.valueSynonyms ?? {})) for (const n of names) map.set(n, v);
+  }
+  const names = [...map.keys()].sort((a, b) => b.length - a.length).map(esc).join("|");
+  const read: string[] = [];
+  const out = text.replace(new RegExp(`(?<![a-z0-9])(?:${names})(?![a-z0-9])`, "g"), (hit) => {
+    const v = map.get(hit)!;
+    if (hit !== v.toLowerCase()) read.push(`Read "${hit}" as ${v}.`);
+    return v.toLowerCase();
+  });
+  return { text: out, read };
+}
+
 const matchedAnything = (metrics: string[], text: string, reg: Registry) => metrics.length > 0 || !!matchConcept(text, reg);
 
 export const RuleBasedPlanner: Planner = {
   name: "Rule-based planner (no LLM)",
 
   plan(question, reg) {
-    const text = normalize(question);
-    const assumptions: string[] = [];
+    const named = canonical(normalize(question), reg);
+    const text = named.text;
+    const assumptions: string[] = [...named.read];
     const interpretation: string[] = [];
 
     const unsupported = UNSUPPORTED_TERMS.filter((t) => has(text, t));
@@ -121,8 +161,12 @@ export const RuleBasedPlanner: Planner = {
       }
     }
 
+    // "Players" is usually just who is being asked about. It is a count only when nothing else was asked for.
+    const noun = reg.metrics.find((m) => m.definition.kind === "count" && !m.definition.where)?.id;
+    if (noun && metrics.length > 1 && !/\b(sign(ed)? ?ups?|joined|how many)\b/.test(text)) metrics.splice(metrics.indexOf(noun), metrics.includes(noun) ? 1 : 0);
+
     const certified = reg.metrics.filter((m) => m.status === "certified" && m.definition.kind === "ratio").map((m) => m.label);
-    const suggestions = [...certified, "Members signed up"];
+    const suggestions = [...certified, "Players signed up"];
     if (unsupported.length) {
       return {
         status: "refused",
@@ -134,15 +178,19 @@ export const RuleBasedPlanner: Planner = {
 
     // Dimensions and filters (shared by every path below).
     const dims: string[] = [];
+    // A named period ("last quarter") is a filter, so its words must not also read as "group by quarter".
+    const cutText = PERIODS.reduce((t, p) => t.replace(new RegExp(`\\b${p}\\b`, "g"), "#"), text);
     for (const [id, d] of Object.entries(reg.dimensions)) {
-      if (d.synonyms.some((s) => has(text, s))) dims.push(id);
+      if (d.synonyms.some((s) => has(cutText, s))) dims.push(id);
     }
-    const pos = (id: string) => Math.min(...reg.dimensions[id]!.synonyms.map((s) => (has(text, s) ? text.indexOf(s) : 1e9)));
+    const pos = (id: string) => Math.min(...reg.dimensions[id]!.synonyms.map((s) => (has(cutText, s) ? cutText.indexOf(s) : 1e9)));
     dims.sort((a, b) => pos(a) - pos(b));
-    // "month" and "quarter" both match? Keep the first mentioned.
-    const timeDims: string[] = dims.filter((d) => d === "signup_month" || d === "signup_quarter");
-    const useDims = dims.filter((d) => !timeDims.includes(d) || d === timeDims[0]).slice(0, 3);
+    // "Trend by quarter" means quarters; "by month and quarter" is refused below.
+    let timeDims: string[] = dims.filter((d) => d === "signup_month" || d === "signup_quarter");
+    if (timeDims.length > 1 && !/\b(month|months|monthly)\b/.test(cutText)) timeDims = ["signup_quarter"];
+    const useDims = dims.filter((d) => (d !== "signup_month" && d !== "signup_quarter") || d === timeDims[0]);
 
+    const causalWord = CAUSAL_TRIGGERS.find((t) => has(text, t));
     const filters: Filter[] = [];
     const addFilter = (dimension: string, value: string) => {
       const f = filters.find((x) => x.dimension === dimension);
@@ -155,29 +203,51 @@ export const RuleBasedPlanner: Planner = {
     }
     const qm = text.match(/\bq([1-4])\b/);
     if (qm) addFilter("signup_quarter", `2025-Q${qm[1]}`);
+    if (has(text, "last month") || has(text, "this month")) {
+      addFilter("signup_month", "2025-12");
+      assumptions.push(`Data ends December 2025, so "${has(text, "last month") ? "last" : "this"} month" means December 2025.`);
+    }
+    if (has(text, "this quarter")) {
+      addFilter("signup_quarter", "2025-Q4");
+      assumptions.push('Data ends December 2025, so "this quarter" means Q4 2025.');
+    }
     if (has(text, "last quarter")) {
       addFilter("signup_quarter", "2025-Q4");
-      assumptions.push('Data ends December 2025, so "last quarter" means 2025-Q4.');
+      assumptions.push('Data ends December 2025, so "last quarter" means Q4 2025.');
     }
+    // "January to March" is every month in between, not just the two that were named.
+    const range = text.match(new RegExp(`\\b(?:(?:between|from) )?(${MONTHS.join("|")}) (to|through|and) (${MONTHS.join("|")})\\b`));
+    const isRange = !!range && (range[2] !== "and" || range[0].startsWith("between"));
+    const [from, until] = range ? [MONTHS.indexOf(range[1]!), MONTHS.indexOf(range[3]!)] : [-1, -1];
     MONTHS.forEach((name, i) => {
-      if (has(text, name)) addFilter("signup_month", `2025-${String(i + 1).padStart(2, "0")}`);
+      if (has(text, name) || (isRange && i > from && i < until)) addFilter("signup_month", `2025-${String(i + 1).padStart(2, "0")}`);
     });
+    if (isRange) assumptions.push(`Read "${range![0]}" as every month in that stretch.`);
 
-    // A single value already fixes its dimension, so "by channel for annual plans" groups by channel only.
-    // Two or more values with nothing to group by ("Referral and Paid Social") are a comparison, not one pooled number.
+    // A single value already fixes its dimension, so "by channel for Season Passes" groups by channel only.
+    // Two or more values with nothing to group by ("TV Show and Social Ads") are a comparison, not one pooled number.
     for (const f of filters) {
       const at = useDims.indexOf(f.dimension);
+      // "Do iPhone players stay longer?" asks for a comparison, so show iOS next to the rest instead of alone.
+      if (f.values.length === 1 && useDims.length === 0 && filters.length === 1 && !causalWord && !SUPERLATIVE.some((w) => has(text, w)) && [...LOWEST, ...HIGHEST].some((w) => has(text, w))) {
+        assumptions.push(`You asked how ${say(f.values[0])} compares, so I kept the others in to compare it with.`);
+        useDims.push(f.dimension);
+        filters.length = 0;
+        break;
+      }
       if (f.values.length === 1 && at >= 0) useDims.splice(at, 1);
     }
-    const several = filters.find((f) => f.values.length > 1);
+    const several = filters.find((f) => f.values.length > 1 && !(isRange && f.dimension === "signup_month"));
     if (several && useDims.length === 0) {
       useDims.push(several.dimension);
-      assumptions.push(`You named ${several.values.join(" and ")}, so I compared them instead of combining them.`);
+      assumptions.push(`You named ${several.values.map(say).join(" and ")}, so I compared them instead of combining them.`);
     }
 
+    let rank: "lowest" | undefined;
     const describe = (ms: string[], pre: Interpretation): Interpretation => {
       const interp = [`Metrics: ${ms.map((id) => reg.byId.get(id)!.label).join(", ")}`, ...pre.interpretation];
-      for (const f of filters) interp.push(`Filter: ${reg.dimensions[f.dimension]!.label} is ${f.values.join(" or ")}`);
+      for (const f of filters) interp.push(`Filter: ${reg.dimensions[f.dimension]!.label} is ${f.values.map(say).join(" or ")}`);
+      if (rank) interp.push("Leads with: the lowest, because that is what you asked for");
       interp.push(useDims.length ? `Grouped by: ${useDims.map((d) => reg.dimensions[d]!.label).join(", ")}` : "No grouping (single total)");
       return { interpretation: interp, assumptions: [...pre.assumptions, `Data covers ${reg.dataset.period.toLowerCase()}, as of ${reg.dataset.asOf}.`] };
     };
@@ -186,30 +256,38 @@ export const RuleBasedPlanner: Planner = {
       ...reg.metrics.flatMap((m) => m.synonyms),
       ...Object.values(reg.dimensions).flatMap((d) => [...d.synonyms, ...d.values.map((v) => v.toLowerCase())]),
       ...reg.concepts.flatMap((c) => c.triggers),
-      ...MONTHS,
-      "last quarter", "q1", "q2", "q3", "q4", "promotion", "promo", "offer", "discount", "sale",
-      ...MONTHS.map((x) => `${x} promotion`),
+      ...MONTHS, ...PERIODS, "q1", "q2", "q3", "q4",
+      ...(isRange ? [range![0]] : []),
+      ...LOWEST, ...HIGHEST,
+      ...SUPERLATIVE.map((w) => `${w} first`),
     ];
-    const missing = matchedAnything(metrics, text, reg) ? missingScope(text, known) : undefined;
-    if (missing) {
-      return {
-        status: "refused",
-        reason: `This data cannot be limited to or split by "${question.match(new RegExp(esc(missing), "i"))?.[0] ?? missing}", so I won't show a wider number as if it answered you.`,
-        suggestions,
-        why: "scope",
-      };
+    // What the visitor blames ("the spring email") names an event, not a cut. The answer never claims to know it.
+    const blamed = causalWord ? text.match(/^did (.+?) (?:cause|lead to|result in|drive)\b/)?.[1] : undefined;
+    const reason = causalWord ? text.match(/\b(?:because of|due to|caused by|result of|responsible for) (.+?)(?= (?:in|for|by|on) |$)/)?.[1] : undefined;
+    for (const event of [blamed, reason]) if (event) known.push(event);
+    if (matchedAnything(metrics, text, reg)) {
+      const low = LOWEST.some((w) => has(text, w));
+      const high = HIGHEST.some((w) => has(text, w));
+      const extreme = SUPERLATIVE.find((w) => has(text, w));
+      const share = /\b(share|percent|percentage)\b/.exec(text)?.[0];
+      let problem: Problem | undefined;
+      if (share && !matchConcept(text, reg) && metrics.every((id) => reg.byId.get(id)!.additive)) problem = { why: "wording", reason: `That is a count here, not a "${share}", so I stopped instead of answering with the wrong kind of number.` };
+      problem ??= unread(question, text, share ? [...known, share] : known, !!causalWord);
+      if (!problem && timeDims.length > 1) problem = { why: "wording", reason: "I can group by month or by quarter, but not both at once." };
+      if (!problem && !causalWord && extreme && useDims.length === 0) problem = { why: "wording", reason: `You asked for the "${extreme}", but not of what: add a cut, like "by channel", so there is something to rank.` };
+      if (problem) return { status: "refused", reason: problem.reason, suggestions, why: problem.why };
+      if (low && !high && useDims.length) rank = "lowest";
     }
 
     // Causal questions get a structured four-part response, never an answer to "did X cause Y".
-    const causalWord = CAUSAL_TRIGGERS.find((t) => has(text, t));
     if (causalWord) {
-      const fallbackMetric = metrics.find((id) => reg.byId.get(id)!.additive) ?? (has(text, "sign ups") || has(text, "signups") || has(text, "members") ? "members_signed_up" : undefined);
+      const fallbackMetric = metrics.find((id) => reg.byId.get(id)!.additive) ?? (has(text, "sign ups") || has(text, "signups") || has(text, "players") ? "players_signed_up" : undefined);
       const monthFilter = filters.find((f) => f.dimension === "signup_month");
       const rest = filters.filter((f) => f.dimension !== "signup_month");
       if (!fallbackMetric || !monthFilter || monthFilter.values.length !== 1) {
         return {
           status: "causal",
-          metricId: fallbackMetric ?? "members_signed_up",
+          metricId: fallbackMetric ?? "players_signed_up",
           dimensions: [],
           filters: rest,
           reason: !fallbackMetric
@@ -231,22 +309,23 @@ export const RuleBasedPlanner: Planner = {
         prompt: found.concept.prompt,
         options: found.concept.options.map((o) => ({ metricId: o.metricId, label: reg.byId.get(o.metricId)!.label, plain: o.plain })),
       };
-      return { status: "clarify", clarification, draft: { dimensions: useDims, filters, assumptions, question } };
+      return { status: "clarify", clarification, draft: { dimensions: useDims, filters, ...(rank && { rank }), assumptions, question } };
     }
 
     if (metrics.length === 0) {
       return { status: "refused", reason: "I couldn't match your question to any governed metric.", suggestions, why: "unmatched" };
     }
-    const spec: QuerySpec = { metrics, dimensions: useDims, filters };
+    const spec: QuerySpec = { metrics, dimensions: useDims, filters, ...(rank && { rank }) };
     return { status: "ok", spec, ...describe(metrics, { interpretation: [], assumptions }) };
   },
 
   resolve(draft, clarification, metricId, reg) {
     const chosen = clarification.options.find((o) => o.metricId === metricId);
     if (!chosen) return { status: "refused", reason: "That definition is not one of the governed options.", suggestions: clarification.options.map((o) => o.label) };
-    const spec: QuerySpec = { metrics: [metricId], dimensions: draft.dimensions, filters: draft.filters };
+    const spec: QuerySpec = { metrics: [metricId], dimensions: draft.dimensions, filters: draft.filters, ...(draft.rank && { rank: draft.rank }) };
     const interpretation = [`Metrics: ${chosen.label} (you chose this definition of "${clarification.word}")`];
-    for (const f of draft.filters) interpretation.push(`Filter: ${reg.dimensions[f.dimension]!.label} is ${f.values.join(" or ")}`);
+    for (const f of draft.filters) interpretation.push(`Filter: ${reg.dimensions[f.dimension]!.label} is ${f.values.map(say).join(" or ")}`);
+    if (draft.rank) interpretation.push("Leads with: the lowest, because that is what you asked for");
     interpretation.push(draft.dimensions.length ? `Grouped by: ${draft.dimensions.map((d) => reg.dimensions[d]!.label).join(", ")}` : "No grouping (single total)");
     return {
       status: "ok",

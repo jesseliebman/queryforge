@@ -78,9 +78,9 @@ export function validateSpec(spec: QuerySpec, reg: Registry): Check[] {
 export interface MaturityNote {
   metricId: string;
   days: number;
-  /** Matched members too new to have reached the day. */
+  /** Matched players too new to have reached the day. */
   excluded: number;
-  /** Members matched by the filters. */
+  /** Players matched by the filters. */
   total: number;
 }
 
@@ -103,7 +103,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 /**
  * Post-execution checks over a computed result.
- * V101 reconciliation, V102 small sample (members actually measured), V103 empty result,
+ * V101 reconciliation, V102 small sample (players actually measured), V103 empty result,
  * V201 cohort maturity, V202 comparable mix.
  * `independentTotals` are computed without grouping so the reconciliation is not tautological.
  */
@@ -141,11 +141,11 @@ export function validateResult(
     const m = reg.byId.get(note.metricId)!;
     const measured = note.total - note.excluded;
     if (measured === 0) {
-      checks.push(warn("V201", "No one old enough to measure", `${m.label} needs members at least ${note.days} days old on ${ctx!.asOf}. Every matched member is newer, so there is no value yet (shown as n/a, not 0%).`));
+      checks.push(warn("V201", "No one old enough to measure", `${m.label} needs players at least ${note.days} days old on ${ctx!.asOf}. Every matched player is newer, so there is no value yet (shown as n/a, not 0%).`));
     } else if (note.excluded === 0) {
-      checks.push(pass("V201", "Everyone old enough", `All matched members are at least ${note.days} days old on ${ctx!.asOf}, so ${m.label} counts all of them.`));
+      checks.push(pass("V201", "Everyone old enough", `All matched players are at least ${note.days} days old on ${ctx!.asOf}, so ${m.label} counts all of them.`));
     } else {
-      checks.push(pass("V201", "Recent members not counted", `${note.excluded.toLocaleString("en-US")} of ${note.total.toLocaleString("en-US")} matched members (${pct(note.excluded / note.total)}) joined fewer than ${note.days} days before ${ctx!.asOf}, so ${m.label} does not count them yet.`));
+      checks.push(pass("V201", "Recent players not counted", `${note.excluded.toLocaleString("en-US")} of ${note.total.toLocaleString("en-US")} matched players (${pct(note.excluded / note.total)}) joined fewer than ${note.days} days before ${ctx!.asOf}, so ${m.label} does not count them yet.`));
     }
   }
 
@@ -160,7 +160,7 @@ export function validateResult(
   if (ctx && spec.dimensions.length) {
     if (ctx.composition.length) {
       const text = ctx.composition.map((c) => `${c.group}: ${pct(c.groupShare)} ${c.value} against ${pct(c.overallShare)} overall (${c.covariateLabel.toLowerCase()})`).join("; ");
-      checks.push(warn("V202", "Groups are not like for like", `${text}. A gap between groups may partly reflect who joined when and on which plan, not the grouping itself.`));
+      checks.push(warn("V202", "Groups are not like for like", `${text}. A gap between groups may partly reflect who joined when and who bought a pass, not the grouping itself.`));
     } else {
       checks.push(pass("V202", "Comparable mix", `No group's mix of ${reg.comparability.covariates.join(" or ").replace(/_/g, " ")} differs from the overall mix by more than ${Math.round(reg.comparability.maxShareGap * 100)} percentage points.`));
     }

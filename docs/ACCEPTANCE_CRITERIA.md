@@ -1,6 +1,6 @@
 # QueryForge v2: Acceptance Criteria
 
-Written before implementation (2026-12-21). Scenario: **Quillbright**, a fictional language-learning subscription business. All data is synthetic and seeded. Nothing comes from an employer.
+Written before implementation (2026-12-21). Scenario: **Moosetail Media**, a fictional media company with a cartoon, a movie and a game (first written for a language-learning subscription, moved on 2026-12-22). All data is synthetic and seeded. Nothing comes from an employer.
 
 **Product statement.** A growth manager asks an ambiguous question in plain words. QueryForge makes them choose an explicit governed definition, validates the analysis, and returns a decision-oriented answer: what the data establishes, what it does not, which decision it informs, and what evidence would improve that decision. Every answer can be exported as an audit record that reproduces it.
 
@@ -8,13 +8,13 @@ Written before implementation (2026-12-21). Scenario: **Quillbright**, a fiction
 
 Test column: `U` unit, `I` integration, `E` real-browser end-to-end (Playwright, Chrome), `A` axe accessibility, `M` manual check recorded in `docs/VERIFICATION.md`.
 
-## A. Registry and subscription metrics
+## A. Registry and player metrics
 | ID | Criterion | Test |
 |---|---|---|
 | AC-01 | Registry defines at least 10 metrics with id, label, description, owner, status, definition, allowed dimensions, synonyms, caveats, and decision fields (`informs`, `limits`, `evidenceNeeded`) | U |
 | AC-02 | Registry loading rejects duplicates, unknown dimensions, ratios with missing components, ratios on dimensions a component lacks, and concepts that reference missing metrics | U |
 | AC-03 | At least one metric is `draft`; drafts (including via components) are blocked by default and allowed only with an explicit override that adds a warning | U |
-| AC-04 | Day-30 active, day-90 active, and paid-at-day-90 retention are each defined once, as ratios of counts of members old enough to measure | U |
+| AC-04 | Day-30 active, day-90 active, and paid-at-day-90 retention are each defined once, as ratios of counts of players old enough to measure | U |
 | AC-05 | A paid-at-day-90 metric cannot be cut by plan, and the block message gives the governed reason | U |
 | AC-06 | The UI lists metrics with status, owner, definition, caveats, and generated SQL fragment | M/E |
 
@@ -22,8 +22,8 @@ Test column: `U` unit, `I` integration, `E` real-browser end-to-end (Playwright,
 | ID | Criterion | Test |
 |---|---|---|
 | AC-07 | Generator is deterministic: same seed gives identical rows; different seeds differ | U |
-| AC-08 | Dataset has 8,000+ members with sign-ups across calendar 2025, 6 channels, 2 plans, 3 platforms, and an as-of date of 2025-12-31 | U |
-| AC-09 | Maturity flags are consistent with the as-of date: a member is mature at day N only if signup is at least N days before as-of; active/paid flags are set only for mature members | U |
+| AC-08 | Dataset has 8,000+ players with sign-ups across calendar 2025, 6 channels, 2 plans, 3 platforms, and an as-of date of 2025-12-31 | U |
+| AC-09 | Maturity flags are consistent with the as-of date: a player is mature at day N only if signup is at least N days before as-of; active/paid flags are set only for mature players | U |
 | AC-10 | Data is visibly synthetic: README and UI state it; no real brand or personal data | M/E |
 
 ## C. Question clarification
@@ -41,7 +41,7 @@ Test column: `U` unit, `I` integration, `E` real-browser end-to-end (Playwright,
 |---|---|---|
 | AC-17 | Pre-execution checks V001-V008 behave as before: empty, unknown metric, unknown dimension, disallowed dimension, invalid filter, more than 2 dimensions, draft block, draft override | U |
 | AC-18 | Reconciliation (V101): grouped totals of additive metrics equal an independently computed ungrouped total; a forced mismatch fails | U |
-| AC-19 | Small-sample warning (V102) uses the number of members actually measured (not rows scanned) and flags groups under 30 | U |
+| AC-19 | Small-sample warning (V102) uses the number of players actually measured (not rows scanned) and flags groups under 30 | U |
 | AC-20 | Empty-result warning (V103) | U |
 | AC-21 | Ratios are computed from summed components per group, never averaged; a test shows the two differ on this data | U |
 | AC-22 | Results, SQL and lineage derive only from registry definitions | U |
@@ -49,8 +49,8 @@ Test column: `U` unit, `I` integration, `E` real-browser end-to-end (Playwright,
 ## E. Cohort comparability checks
 | ID | Criterion | Test |
 |---|---|---|
-| AC-23 | Cohort maturity (V201): retention metrics count only members old enough; the result states how many were excluded and why | U/E |
-| AC-24 | A query whose selected members are all too recent returns n/a with a warning, not 0% | U |
+| AC-23 | Cohort maturity (V201): retention metrics count only players old enough; the result states how many were excluded and why | U/E |
+| AC-24 | A query whose selected players are all too recent returns n/a with a warning, not 0% | U |
 | AC-25 | Composition check (V202): when comparing groups, warns if a group's mix of sign-up quarter or plan differs from the overall mix by more than 15 percentage points (skipping any covariate being grouped or filtered on), naming the group and the difference | U |
 | AC-26 | Ratio results show a 95% range (Wilson interval) computed from the component counts | U |
 
@@ -58,16 +58,16 @@ Test column: `U` unit, `I` integration, `E` real-browser end-to-end (Playwright,
 | ID | Criterion | Test |
 |---|---|---|
 | AC-27 | Every executed result has a decision brief with four labelled parts: what the data establishes, what it does not establish, which decision it can inform, what additional evidence would improve that decision | U/E |
-| AC-28 | "Establishes" statements cite numbers and sample sizes taken from the result, and never rank groups with fewer than 30 measured members | U |
-| AC-29 | "Does not establish" is built from metric limits plus the checks that fired (thin groups, excluded recent members, composition differences, association not cause) | U |
-| AC-30 | Retention results carry an explicit caution that retention alone does not justify reallocating acquisition budget, and name the evidence needed (cost per acquired member, payback) | U/E |
+| AC-28 | "Establishes" statements cite numbers and sample sizes taken from the result, and never rank groups with fewer than 30 measured players | U |
+| AC-29 | "Does not establish" is built from metric limits plus the checks that fired (thin groups, excluded recent players, composition differences, association not cause) | U |
+| AC-30 | Retention results carry an explicit caution that retention alone does not justify reallocating acquisition budget, and name the evidence needed (cost per acquired player, payback) | U/E |
 | AC-31 | Blocked and refused outcomes explain why and what to do next | U/E |
 
 ## G. Causal questions
 | ID | Criterion | Test |
 |---|---|---|
 | AC-32 | A causal question ("did X cause Y", "because of", "impact of") returns a four-part response: what we know, what we don't know, what would establish causality, what we can examine now | U/E |
-| AC-33 | "What we know" and each "what we can examine now" item are computed with the governed engine over the data (before/after levels, other channels over the same period, plan mix, downstream retention), not written as static text | U |
+| AC-33 | "What we know" and each "what we can examine now" item are computed with the governed engine over the data (before/after levels, other channels over the same period, pass mix, downstream retention), not written as static text | U |
 | AC-34 | The response never states or implies that the promotion caused the change | U |
 | AC-35 | A causal question with no identifiable period or metric is refused with guidance, not guessed | U |
 
@@ -117,14 +117,14 @@ Principle: the amount of detail follows the reader's intent. Level 1 is the answ
 | AC-54 | Level 1 states the single most consequential limitation in one sentence and the next decision | U/E |
 | AC-55 | Measurement, comparability and decision readiness are shown separately; there is no single confidence score and the phrase "high confidence" does not appear | U/E |
 | AC-56 | Level 2 shows each relevant caution (cohort maturity, comparability, sample size, causality, decision readiness) as a visible plain-language line, with the reason it matters behind an expander. No critical limitation depends on an interaction to be seen | U/E |
-| AC-57 | Groups with too few members measured appear on the chart, marked, and are never ranked or named in the headline | U/E |
+| AC-57 | Groups with too few players measured appear on the chart, marked, and are never ranked or named in the headline | U/E |
 | AC-58 | Level 3 holds the result table, interpretation, governed definitions, method, cohort composition, validation checks, SQL and audit export, and is closed until opened; the four-part decision brief still exists and is shown in the full-detail view | U/E |
-| AC-59 | Cohort composition is computed from the members actually measured | U |
+| AC-59 | Cohort composition is computed from the players actually measured | U |
 | AC-60 | Causal answers lead with what changed and "not why", plus the audit still replays | U/E |
 | AC-61 | The executive and full-detail views both pass axe (including contrast) and reflow at 320 px; the toggle is a labelled pressed-state button group that keeps focus | A/E |
 | AC-62 | The audit record still reproduces the displayed numbers | E |
 | AC-63 | A comparison between two groups is shown as people out of ten with the exact rounded rate beside them | U/E |
-| AC-64 | The comparison is told as And / But / So, and states whether the gap survives within the same plan, computed through the governed engine | U/E |
+| AC-64 | The comparison is told as And / But / So, and states whether the gap survives among Free and Season Pass players separately, computed through the governed engine | U/E |
 | AC-65 | Next steps are in proportion to the evidence: economics, then cohort refresh, then an evaluation; no budget test is proposed before economics | U/E |
 | AC-66 | The visual in the middle follows the question (people, bars over time, timeline, numbers, blocked cut); counts get no people and no compare-only story | U/E |
 | AC-67 | A too-early result says when it can first and fully be measured, and is n/a, not 0% | U/E |
@@ -139,7 +139,16 @@ Found by asking about 40 questions outside the advertised examples. Each one use
 | AC-70 | A cut, filter or year the data does not have (country, Germany, 2024, an unknown channel) is refused by name. It is never dropped in favour of a wider number | U/E |
 | AC-71 | Naming two groups compares them; a value already fixed by a filter is not also a grouping | U |
 | AC-72 | "Why did..." is a causal question. The change is called real only when the month falls outside the range of earlier months, and the supporting notes match the size and direction of the movement | U |
-| AC-73 | No month is named the leader when ranges overlap; plan mix is not blamed without evidence; a single rate from under 30 members is not the headline | U |
+| AC-73 | No month is named the leader when ranges overlap; pass mix is not blamed without evidence; a single rate from under 30 players is not the headline | U |
+
+## O. The question asked is the question answered (added after owner feedback)
+
+| ID | Criterion | Test |
+|---|---|---|
+| AC-74 | A question about the lowest, fewest or worst leads with the lowest group in the headline, picture, chart order and SQL. Exact counts rank every group, however small; rates still leave out groups under 30 | U/E |
+| AC-75 | Everyday names ("the cartoon", "iPhone", "paid social") and phrasings ("retains best", "keep playing", "last month", "January to March") resolve to the governed value, and the reading is listed under Dig in | U |
+| AC-76 | A word the planner cannot act on stops the question and is named, with or without a preposition. It is never skipped | U |
+| AC-77 | Exclusions, shares of a count, month and quarter together, and "the lowest" with nothing to rank are refused with what would work instead | U |
 
 ## Out of scope for this phase
 LLM planner, backend or API keys, multiple datasets, joins, user-written SQL, authentication, saved dashboards, cost/payback metrics, real statistical causal inference.

@@ -32,7 +32,7 @@ export function buildSql(spec: QuerySpec, reg: Registry): string {
   if (spec.dimensions.length) {
     lines.push(`GROUP BY ${spec.dimensions.map((_, i) => i + 1).join(", ")}`);
     const timeFirst = spec.dimensions.some((d) => d === "signup_month" || d === "signup_quarter");
-    lines.push(timeFirst ? `ORDER BY ${spec.dimensions.map((_, i) => i + 1).join(", ")}` : `ORDER BY ${spec.dimensions.length + 1} DESC`);
+    lines.push(timeFirst ? `ORDER BY ${spec.dimensions.map((_, i) => i + 1).join(", ")}` : `ORDER BY ${spec.dimensions.length + 1} ${spec.rank === "lowest" ? "ASC" : "DESC"}`);
   }
   return lines.join("\n") + ";";
 }

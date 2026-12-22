@@ -1,4 +1,4 @@
-import { fmt, fmtRange } from "./format";
+import { fmt, fmtRange, say } from "./format";
 import { MIN_SAMPLE } from "./validate";
 import type { QueryResult, QuerySpec, Registry, ResultRow } from "./types";
 
@@ -13,7 +13,7 @@ export interface DecisionBrief {
 }
 
 const uniq = (xs: string[]) => [...new Set(xs)];
-const label = (r: ResultRow, dims: string[]) => dims.map((d) => r.dims[d]).join(" · ");
+const label = (r: ResultRow, dims: string[]) => dims.map((d) => say(r.dims[d])).join(" · ");
 
 export function buildBrief(spec: QuerySpec, result: QueryResult, reg: Registry): DecisionBrief {
   const metrics = spec.metrics.map((id) => reg.byId.get(id)!);
@@ -23,9 +23,9 @@ export function buildBrief(spec: QuerySpec, result: QueryResult, reg: Registry):
   const dims = spec.dimensions;
   const establishes: string[] = [];
 
-  const measured = (r: ResultRow) => r.n >= MIN_SAMPLE && r.values[m.id] !== null && r.values[m.id] !== undefined;
+  const measured = (r: ResultRow) => (m.additive || r.n >= MIN_SAMPLE) && r.values[m.id] !== null && r.values[m.id] !== undefined;
   const ranked = rows.filter(measured);
-  const thin = rows.filter((r) => r.n < MIN_SAMPLE);
+  const thin = rows.filter((r) => !m.additive && r.n < MIN_SAMPLE);
   const val = (r: ResultRow) => fmt(r.values[m.id] ?? null, m.format);
   const rng = (r: ResultRow) => (r.ranges[m.id] ? ` (95% range ${fmtRange(r.ranges[m.id]!)})` : "");
 
@@ -63,16 +63,16 @@ export function buildBrief(spec: QuerySpec, result: QueryResult, reg: Registry):
   const not: string[] = [];
   if (thin.length) not.push(`Groups with fewer than ${MIN_SAMPLE} ${unit} measured are shown but not ranked: ${thin.map((r) => `${label(r, dims) || "total"} (n=${r.n})`).join(", ")}.`);
   for (const c of result.checks) {
-    if (c.code === "V201" && c.title === "Recent members not counted") not.push(c.message);
+    if (c.code === "V201" && c.title === "Recent players not counted") not.push(c.message);
     if (c.code === "V201" && c.status === "warn") not.push(c.message);
     if (c.code === "V202" && c.status === "warn") not.push(c.message);
   }
   for (const x of metrics) not.push(...(x.limits ?? []));
-  if (dims.length) not.push("This compares groups that already differ in who they attract. It is an association, not an experiment, so it does not show what any group's channel, plan or month caused.");
+  if (dims.length) not.push("This compares groups that already differ in who they attract. It is an association, not an experiment, so it does not show what any group's channel, pass or month caused.");
 
   const informs = uniq(metrics.map((x) => x.informs ?? "")).filter(Boolean).join(" ") || "Descriptive reporting only; no decision is attached to this metric.";
   const need = uniq(metrics.flatMap((x) => x.evidenceNeeded ?? []));
-  if (result.checks.some((c) => c.code === "V202" && c.status === "warn")) need.push("Compare like with like: the same plan and sign-up quarter within each group.");
+  if (result.checks.some((c) => c.code === "V202" && c.status === "warn")) need.push("Compare like with like: the same player type and quarter joined within each group.");
   const caution = metrics.map((x) => x.decisionCaution).find(Boolean);
 
   return { establishes, doesNotEstablish: uniq(not), informs, evidenceNeeded: uniq(need), caution };

@@ -4,9 +4,10 @@ import { buildBrief } from "../src/core/brief";
 import { buildExecutive, cohortComposition } from "../src/core/executive";
 import { blockedFrame, refusedFrame } from "../src/core/frame";
 import { analyzeCausal } from "../src/core/causal";
-import { AS_OF, DEFAULT_SEED, daysUntilAsOf, generateMembers } from "../src/core/data";
+import { AS_OF, DEFAULT_SEED, daysUntilAsOf, generatePlayers } from "../src/core/data";
 import { runQuery, wilson } from "../src/core/execute";
 import { RuleBasedPlanner, type PlanResult } from "../src/core/planner";
+import { say } from "../src/core/format";
 import { loadRegistry, registry } from "../src/core/registry";
 import { buildSql } from "../src/core/sql";
 import { hasFailure, validateResult, validateSpec } from "../src/core/validate";
@@ -14,8 +15,8 @@ import type { QuerySpec, RawRegistry, Row } from "../src/core/types";
 import raw from "../src/registry/metrics.json";
 import { EXAMPLES } from "../src/ui/examples";
 
-const rows = generateMembers();
-const spec = (p: Partial<QuerySpec>): QuerySpec => ({ metrics: ["members_signed_up"], dimensions: [], filters: [], ...p });
+const rows = generatePlayers();
+const spec = (p: Partial<QuerySpec>): QuerySpec => ({ metrics: ["players_signed_up"], dimensions: [], filters: [], ...p });
 const codes = (s: QuerySpec) => validateSpec(s, registry).filter((c) => c.status === "fail").map((c) => c.code);
 const clone = () => JSON.parse(JSON.stringify(raw)) as RawRegistry;
 const plan = (q: string) => RuleBasedPlanner.plan(q, registry);
@@ -34,7 +35,7 @@ describe("AC-01..06 registry", () => {
       expect(m.dimensions.length).toBeGreaterThan(0);
       expect(m.caveats.length).toBeGreaterThan(0);
     }
-    for (const id of ["members_signed_up", "retention_d30", "retention_d90", "paid_retention_d90"]) {
+    for (const id of ["players_signed_up", "retention_d30", "retention_d90", "paid_retention_d90"]) {
       const m = registry.byId.get(id)!;
       expect(m.informs, id).toBeTruthy();
       expect(m.limits?.length, id).toBeGreaterThan(0);
@@ -62,30 +63,30 @@ describe("AC-01..06 registry", () => {
   it("has a draft metric, blocked unless overridden, including via components (AC-03)", () => {
     expect(registry.metrics.some((m) => m.status === "draft")).toBe(true);
     expect(codes(spec({ metrics: ["activity_rate_d90_all"] }))).toContain("V007");
-    expect(codes(spec({ metrics: ["active_d90_any_members"] }))).toContain("V007");
+    expect(codes(spec({ metrics: ["active_d90_any_players"] }))).toContain("V007");
     const checks = validateSpec(spec({ metrics: ["activity_rate_d90_all"], allowDraft: true }), registry);
     expect(hasFailure(checks)).toBe(false);
     expect(checks.find((c) => c.code === "V008")?.status).toBe("warn");
   });
-  it("defines the three retention metrics once, as ratios of counts of members old enough (AC-04)", () => {
-    for (const [id, num, den] of [["retention_d30", "active_d30_members", "eligible_d30"], ["retention_d90", "active_d90_members", "eligible_d90"], ["paid_retention_d90", "paid_d90_members", "eligible_d90"]] as const) {
+  it("defines the three retention metrics once, as ratios of counts of players old enough (AC-04)", () => {
+    for (const [id, num, den] of [["retention_d30", "active_d30_players", "eligible_d30"], ["retention_d90", "active_d90_players", "eligible_d90"], ["paid_retention_d90", "paid_d90_players", "eligible_d90"]] as const) {
       const d = registry.byId.get(id)!.definition;
       expect(d).toMatchObject({ kind: "ratio", numerator: num, denominator: den });
       expect(registry.byId.get(num)!.definition).toMatchObject({ kind: "count" });
     }
-    expect(JSON.stringify(registry.byId.get("active_d90_members")!.definition)).toContain("mature_d90");
+    expect(JSON.stringify(registry.byId.get("active_d90_players")!.definition)).toContain("mature_d90");
   });
   it("blocks paid retention by plan with the governed reason (AC-05)", () => {
     const c = validateSpec(spec({ metrics: ["paid_retention_d90"], dimensions: ["plan"] }), registry).find((x) => x.code === "V004")!;
     expect(c.status).toBe("fail");
-    expect(c.message).toMatch(/prepay/);
+    expect(c.message).toMatch(/pay up front/);
   });
 });
 
 describe("AC-07..09 synthetic data", () => {
   it("is deterministic for a seed and differs across seeds", () => {
-    expect(generateMembers(DEFAULT_SEED)).toEqual(generateMembers(DEFAULT_SEED));
-    expect(generateMembers(1)).not.toEqual(generateMembers(2));
+    expect(generatePlayers(DEFAULT_SEED)).toEqual(generatePlayers(DEFAULT_SEED));
+    expect(generatePlayers(1)).not.toEqual(generatePlayers(2));
   });
   it("has enough volume and variety across 2025", () => {
     expect(rows.length).toBeGreaterThanOrEqual(8000);
@@ -96,7 +97,7 @@ describe("AC-07..09 synthetic data", () => {
     expect(rows.every((r) => String(r.signup_date).startsWith("2025-"))).toBe(true);
     expect(AS_OF).toBe("2025-12-31");
   });
-  it("sets maturity from the as-of date and only flags outcomes for mature members", () => {
+  it("sets maturity from the as-of date and only flags outcomes for mature players", () => {
     for (const r of rows) {
       const age = daysUntilAsOf(r.signup_date as string);
       expect(r.mature_d30).toBe(age >= 30 ? 1 : 0);
@@ -116,7 +117,7 @@ describe("AC-11..16 clarification", () => {
   it("returns a clarification, not a result, for an ambiguous word (AC-11)", () => {
     const p = plan(Q);
     expect(p.status).toBe("clarify");
-    for (const q of ["Which channel brought in members who stayed past 90 days?", "retention by channel", "who stays?"]) expect(plan(q).status, q).toBe("clarify");
+    for (const q of ["Which channel brought in players who stayed past 90 days?", "retention by channel", "who stays?"]) expect(plan(q).status, q).toBe("clarify");
   });
   it("offers >= 3 governed definitions with plain-language descriptions and no preselected choice (AC-12/13)", () => {
     const p = plan(Q);
@@ -142,7 +143,7 @@ describe("AC-11..16 clarification", () => {
   it("rejects a choice that is not an offered definition", () => {
     const p = plan(Q);
     if (p.status !== "clarify") throw new Error("expected clarify");
-    expect(RuleBasedPlanner.resolve(p.draft, p.clarification, "members_signed_up", registry).status).toBe("refused");
+    expect(RuleBasedPlanner.resolve(p.draft, p.clarification, "players_signed_up", registry).status).toBe("refused");
   });
   it("skips clarification when the definition is explicit (AC-15)", () => {
     for (const [q, id] of [["Day 90 retention by channel", "retention_d90"], ["30 day retention by plan", "retention_d30"], ["paid at day 90 by channel", "paid_retention_d90"]] as const) {
@@ -169,10 +170,10 @@ describe("AC-17..22 validation and execution", () => {
     expect(out.result).toBeUndefined();
   });
   it("matches hand-computed counts and retention", () => {
-    const total = runQuery(spec({ metrics: ["members_signed_up", "eligible_d90", "active_d90_members"] }), rows, registry).result!.rows[0]!.values;
-    expect(total.members_signed_up).toBe(rows.length);
+    const total = runQuery(spec({ metrics: ["players_signed_up", "eligible_d90", "active_d90_players"] }), rows, registry).result!.rows[0]!.values;
+    expect(total.players_signed_up).toBe(rows.length);
     expect(total.eligible_d90).toBe(rows.filter((r) => r.mature_d90 === 1).length);
-    expect(total.active_d90_members).toBe(rows.filter((r) => r.mature_d90 === 1 && r.active_d90 === 1).length);
+    expect(total.active_d90_players).toBe(rows.filter((r) => r.mature_d90 === 1 && r.active_d90 === 1).length);
     const ret = runQuery(spec({ metrics: ["retention_d90"], dimensions: ["channel"] }), rows, registry).result!;
     for (const g of ret.rows) {
       const sub = rows.filter((r) => r.channel === g.dims.channel && r.mature_d90 === 1);
@@ -187,12 +188,12 @@ describe("AC-17..22 validation and execution", () => {
     expect(Math.abs(naive - overall)).toBeGreaterThan(0.001);
   });
   it("reconciles grouped additive totals to the independent total (AC-18)", () => {
-    const out = runQuery(spec({ metrics: ["members_signed_up", "eligible_d90"], dimensions: ["channel", "plan"] }), rows, registry);
+    const out = runQuery(spec({ metrics: ["players_signed_up", "eligible_d90"], dimensions: ["channel", "plan"] }), rows, registry);
     expect(out.result!.checks.find((c) => c.code === "V101")!.status).toBe("pass");
-    const fail = validateResult(spec({ dimensions: ["channel"] }), registry, { rows: [{ dims: { channel: "A" }, values: { members_signed_up: 10 }, n: 100, ranges: {}, calc: {} }, { dims: { channel: "B" }, values: { members_signed_up: 5 }, n: 100, ranges: {}, calc: {} }] }, { members_signed_up: 20 }, 200);
+    const fail = validateResult(spec({ dimensions: ["channel"] }), registry, { rows: [{ dims: { channel: "A" }, values: { players_signed_up: 10 }, n: 100, ranges: {}, calc: {} }, { dims: { channel: "B" }, values: { players_signed_up: 5 }, n: 100, ranges: {}, calc: {} }] }, { players_signed_up: 20 }, 200);
     expect(fail.find((c) => c.code === "V101")?.status).toBe("fail");
   });
-  it("warns on small samples using members measured, not rows scanned (AC-19)", () => {
+  it("warns on small samples using players measured, not rows scanned (AC-19)", () => {
     const out = runQuery(spec({ metrics: ["retention_d90"], dimensions: ["channel"] }), rows, registry);
     expect(out.result!.checks.find((c) => c.code === "V102")!.status).toBe("warn");
     const podcast = out.result!.rows.find((r) => r.dims.channel === "Podcast")!;
@@ -200,28 +201,28 @@ describe("AC-17..22 validation and execution", () => {
     expect(podcast.n).toBeLessThan(rows.filter((r) => r.channel === "Podcast").length);
   });
   it("warns on empty results (AC-20)", () => {
-    const out = runQuery(spec({ filters: [{ dimension: "channel", values: ["Referral"] }] }), rows.filter((r) => r.channel !== "Referral"), registry);
+    const out = runQuery(spec({ filters: [{ dimension: "channel", values: ["TV Show"] }] }), rows.filter((r) => r.channel !== "TV Show"), registry);
     expect(out.result!.checks.find((c) => c.code === "V103")?.status).toBe("warn");
   });
   it("returns null for a ratio with a zero denominator", () => {
     expect(runQuery(spec({ metrics: ["retention_d90"] }), [] as Row[], registry).result!.rows[0]!.values.retention_d90).toBeNull();
   });
   it("generates SQL and lineage from registry definitions only (AC-22)", () => {
-    const s = spec({ metrics: ["retention_d90"], dimensions: ["channel"], filters: [{ dimension: "plan", values: ["Monthly"] }] });
+    const s = spec({ metrics: ["retention_d90"], dimensions: ["channel"], filters: [{ dimension: "plan", values: ["Free"] }] });
     const sql = buildSql(s, registry);
     expect(sql).toContain("COUNT(CASE WHEN mature_d90 = 1 AND active_d90 = 1 THEN 1 END)");
     expect(sql).toContain("NULLIF(COUNT(CASE WHEN mature_d90 = 1 THEN 1 END), 0)");
-    expect(sql).toContain("FROM members");
-    expect(sql).toContain("WHERE plan IN ('Monthly')");
+    expect(sql).toContain("FROM players");
+    expect(sql).toContain("WHERE plan IN ('Free')");
     expect(buildSql(spec({ filters: [{ dimension: "channel", values: ["O'Brien"] }] }), registry)).toContain("'O''Brien'");
     const l = runQuery(s, rows, registry).result!.lineage;
-    expect(l.map((e) => e.metricId)).toEqual(["retention_d90", "active_d90_members", "eligible_d90"]);
+    expect(l.map((e) => e.metricId)).toEqual(["retention_d90", "active_d90_players", "eligible_d90"]);
     expect(l.every((e) => e.owner && e.status && e.definition)).toBe(true);
   });
 });
 
 describe("AC-23..26 cohort comparability", () => {
-  it("states how many recent members are excluded and why (AC-23)", () => {
+  it("states how many recent players are excluded and why (AC-23)", () => {
     const out = runQuery(spec({ metrics: ["retention_d90"], dimensions: ["channel"] }), rows, registry);
     const c = out.result!.checks.find((x) => x.code === "V201")!;
     const excluded = rows.filter((r) => r.mature_d90 !== 1).length;
@@ -238,12 +239,12 @@ describe("AC-23..26 cohort comparability", () => {
     const out = runQuery(spec({ metrics: ["retention_d90"], dimensions: ["channel"] }), rows, registry);
     const c = out.result!.checks.find((x) => x.code === "V202")!;
     expect(c.status).toBe("warn");
-    expect(c.message).toMatch(/Paid Social: \d+% Monthly against \d+% overall/);
+    expect(c.message).toMatch(/Social Ads: \d+% Free against \d+% overall/);
   });
   it("skips a covariate that the query itself groups or filters on", () => {
     const byPlan = runQuery(spec({ metrics: ["retention_d90"], dimensions: ["plan"] }), rows, registry);
-    expect(byPlan.result!.checks.find((c) => c.code === "V202")!.message).not.toMatch(/Monthly|Annual/);
-    const filtered = runQuery(spec({ metrics: ["retention_d90"], dimensions: ["channel"], filters: [{ dimension: "plan", values: ["Monthly"] }, { dimension: "signup_quarter", values: ["2025-Q1"] }] }), rows, registry);
+    expect(byPlan.result!.checks.find((c) => c.code === "V202")!.message).not.toMatch(/Free|Season Pass/);
+    const filtered = runQuery(spec({ metrics: ["retention_d90"], dimensions: ["channel"], filters: [{ dimension: "plan", values: ["Free"] }, { dimension: "signup_quarter", values: ["2025-Q1"] }] }), rows, registry);
     expect(filtered.result!.checks.find((c) => c.code === "V202")!.status).toBe("pass");
   });
   it("computes a Wilson 95% range from component counts (AC-26)", () => {
@@ -291,7 +292,7 @@ describe("AC-27..31 decision brief", () => {
     const { b } = brief(spec({ metrics: ["retention_d90"], dimensions: ["channel"] }));
     const t = b.doesNotEstablish.join(" ");
     expect(t).toMatch(/joined fewer than 90 days/);
-    expect(t).toMatch(/Paid Social: \d+% Monthly/);
+    expect(t).toMatch(/Social Ads: \d+% Free/);
     expect(t).toMatch(/association, not an experiment/);
     expect(t).toMatch(/worth what they cost to acquire/);
   });
@@ -299,7 +300,7 @@ describe("AC-27..31 decision brief", () => {
     for (const id of ["retention_d30", "retention_d90", "paid_retention_d90"]) {
       const { b } = brief(spec({ metrics: [id], dimensions: ["channel"] }));
       expect(b.caution, id).toMatch(/does not justify (reallocating|moving) acquisition budget/);
-      expect(b.caution + b.evidenceNeeded.join(" "), id).toMatch(/cost per acquired member/);
+      expect(b.caution + b.evidenceNeeded.join(" "), id).toMatch(/cost per acquired player/);
       expect(b.informs).not.toMatch(/reallocat|move budget|shift (budget|spend)/i);
     }
   });
@@ -314,7 +315,7 @@ describe("AC-27..31 decision brief", () => {
 });
 
 describe("AC-32..35 causal questions", () => {
-  const Q = "Did the November promotion cause the jump in Paid Social sign-ups?";
+  const Q = "Did the November promotion cause the jump in Social Ads sign-ups?";
   const causal = () => {
     const p = plan(Q);
     if (p.status !== "causal" || !p.event) throw new Error("expected causal with event");
@@ -324,20 +325,20 @@ describe("AC-32..35 causal questions", () => {
     const p = plan(Q);
     expect(p.status).toBe("causal");
     if (p.status === "causal") {
-      expect(p.metricId).toBe("members_signed_up");
+      expect(p.metricId).toBe("players_signed_up");
       expect(p.event).toBe("2025-11");
-      expect(p.filters).toEqual([{ dimension: "channel", values: ["Paid Social"] }]);
+      expect(p.filters).toEqual([{ dimension: "channel", values: ["Social Ads"] }]);
     }
-    for (const q of ["Did the spring email cause the jump in sign-ups in March?", "Was the drop in Partner sign-ups in July due to the new landing page?"]) expect(plan(q).status, q).toBe("causal");
+    for (const q of ["Did the spring email cause the jump in sign-ups in March?", "Was the drop in Friend Invite sign-ups in July due to the new landing page?"]) expect(plan(q).status, q).toBe("causal");
   });
   it("returns the four parts with computed content (AC-32/33)", () => {
     const r = causal();
     expect(r.know.length).toBeGreaterThan(0);
     expect(r.dontKnow.length).toBeGreaterThan(0);
     expect(r.wouldEstablish.join(" ")).toMatch(/holdout/);
-    expect(r.canExamine.map((e) => e.title)).toEqual(["Timing and baseline", "Other channels over the same months", "Who joined: plan mix", "What happened next: day-30 retention"]);
-    const nov = rows.filter((x) => x.channel === "Paid Social" && x.signup_month === "2025-11").length;
-    const oct = rows.filter((x) => x.channel === "Paid Social" && x.signup_month === "2025-10").length;
+    expect(r.canExamine.map((e) => e.title)).toEqual(["Timing and baseline", "Other channels over the same months", "Who joined: pass mix", "What happened next: day-30 retention"]);
+    const nov = rows.filter((x) => x.channel === "Social Ads" && x.signup_month === "2025-11").length;
+    const oct = rows.filter((x) => x.channel === "Social Ads" && x.signup_month === "2025-10").length;
     expect(r.know[0]).toContain(nov.toLocaleString("en-US"));
     expect(r.know[0]).toContain(oct.toLocaleString("en-US"));
     for (const e of r.canExamine) {
@@ -350,16 +351,16 @@ describe("AC-32..35 causal questions", () => {
     expect(text).not.toMatch(/(was|were|is) caused by|proves|proved|because of the (promo|offer|campaign)|the promotion (drove|caused)/i);
     expect(causal().dontKnow[0]).toMatch(/Whether anything in particular/);
   });
-  it("reads the plan-mix and retention examinations from the data", () => {
+  it("reads the pass-mix and retention examinations from the data", () => {
     const r = causal();
-    const mix = r.canExamine.find((e) => e.title.includes("plan mix"))!.detail;
-    const share = (mo: string) => rows.filter((x) => x.channel === "Paid Social" && x.signup_month === mo && x.plan === "Annual").length / rows.filter((x) => x.channel === "Paid Social" && x.signup_month === mo).length;
+    const mix = r.canExamine.find((e) => e.title.includes("pass mix"))!.detail;
+    const share = (mo: string) => rows.filter((x) => x.channel === "Social Ads" && x.signup_month === mo && x.plan === "Season Pass").length / rows.filter((x) => x.channel === "Social Ads" && x.signup_month === mo).length;
     expect(mix).toContain(`${Math.round(share("2025-10") * 100)}%`);
     expect(mix).toContain(`${Math.round(share("2025-11") * 100)}%`);
     expect(r.canExamine.find((e) => e.title.includes("day-30"))!.detail).toMatch(/cannot be measured/);
   });
   it("refuses, with guidance, when the period or the metric is missing (AC-35)", () => {
-    const noMonth = plan("Did the promotion cause the jump in Paid Social sign-ups?");
+    const noMonth = plan("Did the promotion cause the jump in Social Ads sign-ups?");
     expect(noMonth.status === "causal" && noMonth.reason).toMatch(/month/);
     const noMetric = plan("Did the promo cause the jump?");
     expect(noMetric.status === "causal" && noMetric.reason).toMatch(/Name the thing/);
@@ -388,7 +389,7 @@ describe("AC-36..39 audit record", () => {
     expect(a.brief!.establishes.length).toBeGreaterThan(0);
     expect(a.limitations.join(" ")).toMatch(/synthetic/);
     expect(a.planner).toMatch(/no LLM/);
-    expect(a.provenance).toMatchObject({ dataset: "Quillbright members", seed: DEFAULT_SEED, rows: rows.length, asOf: AS_OF, syntheticData: true });
+    expect(a.provenance).toMatchObject({ dataset: "Captain Biscuit players", seed: DEFAULT_SEED, rows: rows.length, asOf: AS_OF, syntheticData: true });
     expect(a.provenance.registryFingerprint).toMatch(/^[0-9a-f]{8}$/);
   });
   it("replays to the same result and detects tampering (AC-38)", () => {
@@ -404,7 +405,7 @@ describe("AC-36..39 audit record", () => {
     expect(replayAudit(bad2).ok).toBe(false);
   });
   it("exports causal responses and replays them (AC-39)", () => {
-    const c = buildCausalAudit({ question: "q", metricId: "members_signed_up", event: "2025-11", filters: [{ dimension: "channel", values: ["Paid Social"] }], assumptions: [], rows: rows.length });
+    const c = buildCausalAudit({ question: "q", metricId: "players_signed_up", event: "2025-11", filters: [{ dimension: "channel", values: ["Social Ads"] }], assumptions: [], rows: rows.length });
     expect(c.kind).toBe("causal");
     expect(replayAudit(JSON.parse(JSON.stringify(c))).ok).toBe(true);
     expect(auditToMarkdown(c)).toMatch(/## What we don't know/);
@@ -420,10 +421,10 @@ describe("AC-36..39 audit record", () => {
 
 describe("AC-40..45 planner and examples", () => {
   it("maps plain questions to specs using synonyms and parses filters", () => {
-    const p = ok(plan("How many members signed up each month for Referral on iOS in Q3?"));
-    expect(p.spec.metrics).toEqual(["members_signed_up"]);
+    const p = ok(plan("How many players signed up each month for TV Show on iOS in Q3?"));
+    expect(p.spec.metrics).toEqual(["players_signed_up"]);
     expect(p.spec.dimensions).toEqual(["signup_month"]);
-    expect(p.spec.filters).toContainEqual({ dimension: "channel", values: ["Referral"] });
+    expect(p.spec.filters).toContainEqual({ dimension: "channel", values: ["TV Show"] });
     expect(p.spec.filters).toContainEqual({ dimension: "platform", values: ["iOS"] });
     expect(p.spec.filters).toContainEqual({ dimension: "signup_quarter", values: ["2025-Q3"] });
   });
@@ -439,7 +440,7 @@ describe("AC-40..45 planner and examples", () => {
     const cases: [string, string][] = [
       ["Day 90 retention by country", "country"],
       ["Day 90 retention by region", "region"],
-      ["How many members signed up in Germany?", "germany"],
+      ["How many players signed up in Germany?", "germany"],
       ["How many sign-ups in 2024?", "2024"],
       ["Did the March promotion cause the jump in Email sign-ups?", "email"],
       ["Which campaign brought the most sign-ups?", "campaign"],
@@ -450,13 +451,13 @@ describe("AC-40..45 planner and examples", () => {
       expect(p.status, q).toBe("refused");
       if (p.status === "refused") { expect(p.why, q).toBe("scope"); expect(p.reason.toLowerCase(), q).toContain(`"${word}"`); }
     }
-    for (const q of ["Day 90 retention by channel for annual plans", "How many sign-ups in 2025?", "Day 30 retention for new members in the last quarter", "How many people joined by platform in June?".replace("joined", "signed up"), "Compare day 90 retention across channels", "Show me sign-ups per month for iOS"]) expect(plan(q).status, q).toBe("ok");
+    for (const q of ["Day 90 retention by channel for Season Passes", "How many sign-ups in 2025?", "Day 30 retention for new players in the last quarter", "How many people joined by platform in June?".replace("joined", "signed up"), "Compare day 90 retention across channels", "Show me sign-ups per month for iOS"]) expect(plan(q).status, q).toBe("ok");
   });
   it("compares named groups instead of pooling them, and does not group by a value already fixed (AC-71)", () => {
-    const two = ok(plan("Compare day 90 retention for Referral and Paid Social"));
+    const two = ok(plan("Compare day 90 retention for TV Show and Social Ads"));
     expect(two.spec.dimensions).toEqual(["channel"]);
     expect(two.assumptions.join(" ")).toMatch(/compared them instead of combining/);
-    expect(ok(plan("Day 90 retention by channel for annual plans")).spec.dimensions).toEqual(["channel"]);
+    expect(ok(plan("Day 90 retention by channel for Season Passes")).spec.dimensions).toEqual(["channel"]);
   });
   it("treats a why question as causal (AC-72)", () => {
     const p = plan("Why did sign-ups drop in February?");
@@ -496,6 +497,77 @@ describe("AC-40..45 planner and examples", () => {
   });
 });
 
+describe("AC-74..77 the question asked is the question answered", () => {
+  const answer = (q: string, choose?: string) => {
+    let p = plan(q);
+    if (p.status === "clarify") p = RuleBasedPlanner.resolve(p.draft, p.clarification, choose!, registry);
+    const { spec } = ok(p);
+    const out = runQuery(spec, rows, registry);
+    return { spec, out, x: buildExecutive(spec, out.result!, buildBrief(spec, out.result!, registry), registry, rows) };
+  };
+  const refusal = (q: string) => {
+    const p = plan(q);
+    if (p.status !== "refused") throw new Error(`"${q}" was ${p.status}, expected refused`);
+    return p;
+  };
+
+  it("leads with the lowest group when asked for the lowest (AC-74)", () => {
+    const { spec, out, x } = answer("Which channel has the lowest day 90 retention?");
+    expect(spec.rank).toBe("lowest");
+    const measured = out.result!.rows.filter((r) => r.n >= 30);
+    const min = measured.reduce((a, b) => ((a.values.retention_d90 as number) < (b.values.retention_d90 as number) ? a : b));
+    expect(x.headline).toBe(`${min.dims.channel} players are far less likely to stick around than TV Show players.`);
+    expect(x.leader).toBe(min.dims.channel);
+    expect(x.facts[0]!.label).toBe(min.dims.channel);
+    expect(x.people.map((p) => [p.label, p.lead])).toEqual([[min.dims.channel, true], ["TV Show", false]]);
+    expect(x.ranking[0]!.label).toBe(min.dims.channel);
+    expect(out.result!.sql).toMatch(/ORDER BY 2 ASC/);
+    expect(answer("Which channel has the highest day 90 retention?").x.headline).toMatch(/^TV Show players are far more likely/);
+  });
+  it("leads with the fewest for counts, including a tiny group, and for months (AC-74)", () => {
+    const count = (col: string) => {
+      const t = new Map<string, number>();
+      for (const r of rows) t.set(r[col] as string, (t.get(r[col] as string) ?? 0) + 1);
+      return [...t.entries()].sort((a, b) => a[1] - b[1])[0]![0];
+    };
+    expect(answer("Which channel has the fewest sign-ups?").x.headline).toBe(`${count("channel")} brings the fewest sign-ups.`);
+    expect(answer("Which month had the fewest sign-ups?").x.headline).toBe(`${say(count("signup_month"))} brought the fewest sign-ups.`);
+    expect(answer("Which channel retains worst?", "retention_d30").x.headline).toMatch(/^Social Ads players are .*less likely/);
+  });
+  it("resolves everyday names and phrasings (AC-75)", () => {
+    for (const q of ["Which channel retains best?", "Which channel has the most loyal players?", "Which channels bring players who keep playing?", "Active players by channel"]) expect(plan(q).status, q).toBe("clarify");
+    expect(answer("Day 90 retention for the cartoon").spec.filters).toEqual([{ dimension: "channel", values: ["TV Show"] }]);
+    expect(answer("How many players signed up on iPhone?").spec.filters).toEqual([{ dimension: "platform", values: ["iOS"] }]);
+    expect(answer("Compare day 90 retention for paid social and referrals").spec.dimensions).toEqual(["channel"]);
+    expect(answer("How did sign-ups trend by quarter?").spec.dimensions).toEqual(["signup_quarter"]);
+    expect(answer("How many players joined from January to March?").spec.filters[0]!.values).toEqual(["2025-01", "2025-02", "2025-03"]);
+    expect(answer("How many players signed up last month?").spec.filters[0]!.values).toEqual(["2025-12"]);
+    const longer = answer("Do iPhone players keep playing longer?", "retention_d90").spec;
+    expect([longer.dimensions, longer.filters]).toEqual([["platform"], []]);
+  });
+  it("never drops a word it does not know, with or without a preposition (AC-76)", () => {
+    for (const [q, word] of [
+      ["Day 90 retention Germany", "Germany"], ["Germany day 90 retention by channel", "Germany"], ["VIP sign-ups by channel", "VIP"], ["Day 60 retention by channel", "Day 60"],
+      ["Sign-ups since June", "since"], ["Second lowest day 90 retention by channel", "Second"], ["Average sign-ups per month", "Average"], ["Weekend sign-ups", "Weekend"],
+      ["Top 3 channels by sign-ups", "3"], ["Which day had the most sign-ups?", "day"], ["Which channel do players leave from most?", "leave"],
+    ] as const) expect(refusal(q).reason, q).toContain(`"${word}"`);
+  });
+  it("refuses what it cannot do, and says what would work (AC-77)", () => {
+    expect(refusal("Day 90 retention excluding Social Ads").reason).toMatch(/can't leave a group out/);
+    expect(refusal("Day 90 retention by channel not iOS").reason).toMatch(/can't leave a group out/);
+    expect(refusal("What is the lowest day 90 retention?").reason).toMatch(/not of what: add a cut/);
+    expect(refusal("What share of sign-ups are iOS?").reason).toMatch(/count here, not a "share"/);
+    expect(refusal("Sign-ups by month and quarter").reason).toMatch(/not both at once/);
+    expect(refusal("How many downloads by channel?").why).toBe("undefined");
+    for (const q of ["Weekend sign-ups", "Sign-ups by age"]) {
+      const p = refusal(q);
+      const f = refusedFrame(p.reason, p.suggestions, p.why, ["channel", "platform"]);
+      expect(f.left.lead).toBe("I can split results by channel and platform.");
+      expect(f.steps).toHaveLength(3);
+    }
+  });
+});
+
 describe("AC-53..60 executive-first presentation", () => {
   const exec = (s: QuerySpec) => {
     const out = runQuery(s, rows, registry);
@@ -508,15 +580,15 @@ describe("AC-53..60 executive-first presentation", () => {
     const { x, out } = exec(hero);
     const sorted = out.result!.rows.filter((r) => r.n >= 30).sort((a, b) => (b.values.retention_d90 as number) - (a.values.retention_d90 as number));
     expect(x.kind).toBe("compare");
-    expect(x.headline).toBe(`${sorted[0]!.dims.channel} members are far more likely to stick around than ${sorted[sorted.length - 1]!.dims.channel} members.`);
+    expect(x.headline).toBe(`${sorted[0]!.dims.channel} players are far more likely to stick around than ${sorted[sorted.length - 1]!.dims.channel} players.`);
     expect(x.facts).toHaveLength(2);
     expect(x.facts[0]!.value).toBe(((sorted[0]!.values.retention_d90 as number) * 100).toFixed(1) + "%");
     expect(x.facts[1]!.label).toBe(sorted[sorted.length - 1]!.dims.channel);
     expect(x.statusLabel).toBe("Result with caution");
   });
-  it("states the single most consequential limitation in one sentence, naming plan mix and missing costs (AC-54)", () => {
+  it("states the single most consequential limitation in one sentence, naming pass mix and missing costs (AC-54)", () => {
     const { x } = exec(hero);
-    expect(x.keyCaveat).toMatch(/^Referral's observed day-90 retention is higher, but differences in plan mix and missing acquisition costs mean this is not yet a budget recommendation\.$/);
+    expect(x.keyCaveat).toMatch(/^TV Show is higher on day-90 retention, but differences in pass mix and missing acquisition costs mean this is not yet a budget recommendation\.$/);
     expect(x.nextDecision).toMatch(/Investigate whether the leading group's advantage holds after accounting for acquisition economics/);
   });
   it("separates measurement, comparability and decision readiness and never says high confidence (AC-55)", () => {
@@ -530,9 +602,9 @@ describe("AC-53..60 executive-first presentation", () => {
   it("makes every caution visible with a plain-language reason held separately (AC-56)", () => {
     const { x } = exec(hero);
     expect(x.context.map((c) => c.id)).toEqual(["maturity", "comparability", "sample", "causality", "readiness"]);
-    expect(x.context[0]!.statement).toMatch(/^27% of members \(2,609 of 9,557\) are too new to evaluate\.$/);
-    expect(x.context[1]!.statement).toBe("Paid Social has a different plan mix: 55% on Monthly against 76% overall.");
-    expect(x.context[2]!.statement).toMatch(/^Podcast has only \d+ members measured, so it is shown but not ranked\.$/);
+    expect(x.context[0]!.statement).toMatch(/^27% of players \(2,609 of 9,557\) are too new to evaluate\.$/);
+    expect(x.context[1]!.statement).toBe("Social Ads has a different pass mix: 55% on Free against 76% overall.");
+    expect(x.context[2]!.statement).toMatch(/^Podcast has only \d+ players measured, so it is shown but not ranked\.$/);
     expect(x.context[3]!.statement).toMatch(/do not establish/);
     for (const c of x.context) {
       expect(c.statement.length).toBeGreaterThan(20);
@@ -552,7 +624,7 @@ describe("AC-53..60 executive-first presentation", () => {
     expect(brief.establishes.length).toBeGreaterThan(0);
     expect(brief.doesNotEstablish.length).toBeGreaterThan(0);
     expect(brief.evidenceNeeded).toEqual(x.strengthen);
-    expect(x.strengthen.join(" ")).toMatch(/cost per acquired member/i);
+    expect(x.strengthen.join(" ")).toMatch(/cost per acquired player/i);
   });
   it("handles n/a, single totals, counts and time cuts honestly", () => {
     const na = exec(spec({ metrics: ["retention_d90"], filters: [{ dimension: "signup_month", values: ["2025-12"] }] })).x;
@@ -568,32 +640,32 @@ describe("AC-53..60 executive-first presentation", () => {
     expect(counts.indicators.find((i) => i.id === "measurement")!.value).toBe("Exact counts");
     expect(counts.indicators.find((i) => i.id === "readiness")!.value).toBe("Reporting");
     const time = exec(spec({ metrics: ["retention_d90"], dimensions: ["signup_month"] })).x;
-    expect(time.ranking.map((r) => r.label)).toEqual(registry.dimensions.signup_month!.values);
-    expect(time.ranking.filter((r) => r.thin).map((r) => r.label)).toEqual(["2025-11", "2025-12"]);
+    expect(time.ranking.map((r) => r.label)).toEqual(registry.dimensions.signup_month!.values.map(say));
+    expect(time.ranking.filter((r) => r.thin).map((r) => r.label)).toEqual(["November 2025", "December 2025"]);
   });
   it("shows a comparison as people out of ten, with the exact rate beside them (AC-63)", () => {
     const { x, out } = exec(hero);
     expect(x.people).toHaveLength(2);
-    const lead = out.result!.rows.find((r) => r.dims.channel === "Referral")!;
-    expect(x.people[0]!.label).toBe("Referral");
+    const lead = out.result!.rows.find((r) => r.dims.channel === "TV Show")!;
+    expect(x.people[0]!.label).toBe("TV Show");
     expect(x.people[0]!.outOfTen).toBe(Math.round((lead.values.retention_d90 as number) * 10));
     expect(x.people[0]!.percent).toBe(Math.round((lead.values.retention_d90 as number) * 100) + "%");
     expect(x.people[0]!.lead).toBe(true);
-    expect(x.perTen).toMatch(/^Out of every 10 people who joined, here is how many were still active 90 days later\.$/);
+    expect(x.perTen).toMatch(/^Out of every 10 people who joined, here is how many were still playing 90 days later\.$/);
   });
   it("tells the story as and / but / so, and says whether the gap survives within the same plan (AC-64)", () => {
     const { x } = exec(hero);
-    expect(x.story).toEqual({ and: "it holds inside the same plan", but: "we do not know what each member cost to win", so: "check cost before moving any budget" });
-    const lead = rows.filter((r) => r.channel === "Referral" && r.plan === "Annual" && r.mature_d90 === 1);
-    const lag = rows.filter((r) => r.channel === "Paid Social" && r.plan === "Annual" && r.mature_d90 === 1);
+    expect(x.story).toEqual({ and: "Free and Season Pass players both show it", but: "we do not know what it cost to bring each player in", so: "find out the cost before moving any money" });
+    const lead = rows.filter((r) => r.channel === "TV Show" && r.plan === "Season Pass" && r.mature_d90 === 1);
+    const lag = rows.filter((r) => r.channel === "Social Ads" && r.plan === "Season Pass" && r.mature_d90 === 1);
     const rate = (set: typeof rows) => Math.round((set.filter((r) => r.active_d90 === 1).length / set.length) * 100);
-    expect(x.keep!.proofs.find((p) => p.label === "Annual plan")!.value).toBe(`${rate(lead)}% vs ${rate(lag)}%`);
-    expect(x.keep!.lead).toMatch(/not just who picked which plan/);
+    expect(x.keep!.proofs.find((p) => p.label === "Season Pass players")!.value).toBe(`${rate(lead)}% vs ${rate(lag)}%`);
+    expect(x.keep!.lead).toMatch(/not just about who bought a pass/);
   });
   it("keeps the next steps in proportion to the evidence: economics first, never a budget test (AC-65)", () => {
     const { x } = exec(hero);
-    expect(x.steps.map((s) => s.title)).toEqual(["Add acquisition economics", "Refresh the cohort", "Evaluate the opportunity"]);
-    expect(x.steps[0]!.detail).toMatch(/cost per acquired member and payback/);
+    expect(x.steps.map((s) => s.title)).toEqual(["Find out what each player cost", "Look again when they are old enough", "Then decide"]);
+    expect(x.steps[0]!.detail).toMatch(/cost per acquired player and payback/);
     expect(x.steps[1]!.detail).toMatch(/^2,609 recent sign-ups \(27%\) are too new to measure/);
     expect(x.steps[2]!.detail).toMatch(/before proposing a controlled budget test/);
     expect(x.steps.map((s) => s.title + s.detail).join(" ")).not.toMatch(/test a small shift|move .* spend/i);
@@ -626,7 +698,7 @@ describe("AC-53..60 executive-first presentation", () => {
     expect(counts.frame.steps[0]!.title).toBe("Check retention");
   });
   it("gives causal, blocked and refused answers the same frame (AC-69)", () => {
-    const c = analyzeCausal({ metricId: "members_signed_up", event: "2025-11", filters: [{ dimension: "channel", values: ["Paid Social"] }] }, rows, registry);
+    const c = analyzeCausal({ metricId: "players_signed_up", event: "2025-11", filters: [{ dimension: "channel", values: ["Social Ads"] }] }, rows, registry);
     expect(c.frame.and).toBe("the change is real in this data");
     expect(c.frame.but).toBe("nothing here shows what produced it");
     expect(c.frame.left.title).toBe("What we know");
@@ -639,10 +711,10 @@ describe("AC-53..60 executive-first presentation", () => {
     expect(out.result).toBeUndefined();
     const b = blockedFrame(blockedSpec, out.checks, registry);
     expect(b.and).toBe("Day-90 paid retention is a certified metric");
-    expect(b.but).toMatch(/^annual members prepay/);
-    expect(b.so).toBe("run it without plan");
-    expect(b.right.lead).toMatch(/Comparing plans on payment status would mislead/);
-    expect(b.left.lead).toBe("Day-90 paid retention can be cut by channel, platform, sign-up month and sign-up quarter.");
+    expect(b.but).toMatch(/^Season Pass players pay up front/);
+    expect(b.so).toBe("run it without player type");
+    expect(b.right.lead).toMatch(/Comparing player types on who paid would mislead/);
+    expect(b.left.lead).toBe("Day-90 paid retention can be cut by channel, platform, month joined and quarter joined.");
     expect(b.steps).toHaveLength(3);
     for (const st of b.steps) expect(st.title + st.detail).not.toMatch(/[{}]|\(\)/);
 
@@ -651,45 +723,45 @@ describe("AC-53..60 executive-first presentation", () => {
     expect(d.but).toMatch(/is a draft, so it has no certified definition/);
     expect(d.steps).toHaveLength(3);
 
-    const r = refusedFrame('"lifetime value" is not defined in the metric registry, so I won\'t guess a calculation for it.', ["Day-90 retention (active)", "Members signed up"]);
+    const r = refusedFrame('"lifetime value" is not defined in the metric registry, so I won\'t guess a calculation for it.', ["Day-90 retention (active)", "Players signed up"]);
     expect(r.but).toMatch(/^"lifetime value" is not defined/);
-    expect(r.left.lead).toBe("Day-90 retention (active), Members signed up.");
+    expect(r.left.lead).toBe("Day-90 retention (active), Players signed up.");
     expect(r.steps.map((x) => x.title)).toEqual(["Name an owner", "Write the formula", "Add it to the registry"]);
   });
   it("says a causal change is real only when it leaves the range earlier months covered (AC-72)", () => {
-    const at = (event: string, ch: string) => analyzeCausal({ metricId: "members_signed_up", event, filters: [{ dimension: "channel", values: [ch] }] }, rows, registry);
-    expect(at("2025-11", "Paid Social").frame.and).toBe("the change is real in this data");
-    const quiet = at("2025-11", "Referral");
+    const at = (event: string, ch: string) => analyzeCausal({ metricId: "players_signed_up", event, filters: [{ dimension: "channel", values: [ch] }] }, rows, registry);
+    expect(at("2025-11", "Social Ads").frame.and).toBe("the change is real in this data");
+    const quiet = at("2025-11", "TV Show");
     expect(quiet.frame.and).not.toMatch(/real/);
     expect(quiet.canExamine.map((e) => e.detail).join(" ")).toMatch(/inside the range/);
     expect(quiet.canExamine.map((e) => e.detail).join(" ")).toMatch(/larger move was in the other channels/);
-    expect(quiet.canExamine.map((e) => e.detail).join(" ")).toMatch(/plan mix barely moved/);
-    expect(at("2025-01", "Referral").frame.but).toMatch(/no earlier month/);
-    expect(JSON.stringify(at("2025-03", "Referral"))).toMatch(/also old enough to measure at day 90/);
-    expect(JSON.stringify(at("2025-11", "Paid Social"))).toMatch(/Day 90 cannot be measured for all November 2025/);
+    expect(quiet.canExamine.map((e) => e.detail).join(" ")).toMatch(/pass mix barely moved/);
+    expect(at("2025-01", "TV Show").frame.but).toMatch(/no earlier month/);
+    expect(JSON.stringify(at("2025-03", "TV Show"))).toMatch(/also old enough to measure at day 90/);
+    expect(JSON.stringify(at("2025-11", "Social Ads"))).toMatch(/Day 90 cannot be measured for all November 2025/);
   });
-  it("does not name a leading month, or blame plan mix, when the ranges overlap (AC-73)", () => {
+  it("does not name a leading month, or blame pass mix, when the ranges overlap (AC-73)", () => {
     const month = exec(spec({ metrics: ["retention_d90"], dimensions: ["signup_month"] })).x;
-    expect(month.headline).toBe("Day-90 retention does not clearly differ by sign-up month.");
+    expect(month.headline).toBe("Day-90 retention does not clearly differ by month joined.");
     expect(month.frame.and).toMatch(/overlap/);
     expect(month.leader).toBeUndefined();
-    expect(exec(spec({ dimensions: ["signup_month"] })).x.leader).toBe("2025-11");
+    expect(exec(spec({ dimensions: ["signup_month"] })).x.leader).toBe("November 2025");
     expect(exec(spec({ dimensions: ["signup_month"] })).x.headline).toMatch(/brought the most sign-ups\.$/);
     const platform = exec(spec({ metrics: ["retention_d90"], dimensions: ["platform"] })).x;
     expect(JSON.stringify(platform.frame)).not.toMatch(/comes down to plan/);
-    expect(platform.frame.and).toMatch(/within sampling noise/);
+    expect(platform.frame.and).toMatch(/small enough to be luck/);
     expect(platform.frame.right.lead).not.toMatch(/better buy/);
     const some = exec(spec({ dimensions: ["platform"], filters: [{ dimension: "platform", values: ["iOS", "Android"] }] })).x;
     expect(some.frame.and).toMatch(/of the sign-ups shown$/);
   });
-  it("does not headline a rate from a handful of members, and never names a missing leader (AC-73)", () => {
+  it("does not headline a rate from a handful of players, and never names a missing leader (AC-73)", () => {
     const pod = exec(spec({ metrics: ["retention_d90"], filters: [{ dimension: "channel", values: ["Podcast"] }] })).x;
-    expect(pod.headline).toBe("Only 18 members measured: too few to rely on.");
+    expect(pod.headline).toBe("Only 18 players measured: too few to rely on.");
     expect(pod.people).toEqual([]);
     for (const metric of ["retention_d30", "retention_d90", "paid_retention_d90"]) expect(JSON.stringify(exec(spec({ metrics: [metric] })).x.frame)).not.toMatch(/Is (Total|the leader)/);
   });
   it("frames each kind of refusal truthfully (AC-70)", () => {
-    const none = refusedFrame("I couldn't match your question to any governed metric.", ["Members signed up"], "unmatched");
+    const none = refusedFrame("I couldn't match your question to any governed metric.", ["Players signed up"], "unmatched");
     expect(none.and).not.toMatch(/understood/);
     expect(none.but).toMatch(/^I /);
     const scope = refusedFrame('This data cannot be split by "country".', [], "scope", ["channel", "plan"]);
@@ -716,22 +788,22 @@ describe("AC-53..60 executive-first presentation", () => {
     }
     expect(exec(hero).x.headline).toMatch(/far more likely/);
   });
-  it("describes cohort composition from the members actually measured (AC-59)", () => {
+  it("describes cohort composition from the players actually measured (AC-59)", () => {
     const tables = cohortComposition(hero, rows, registry);
     expect(tables.map((t) => t.covariate)).toEqual(["signup_quarter", "plan"]);
     const plan = tables.find((t) => t.covariate === "plan")!;
-    const ps = plan.groups.find((g) => g.group === "Paid Social")!;
-    const measured = rows.filter((r) => r.channel === "Paid Social" && r.mature_d90 === 1);
+    const ps = plan.groups.find((g) => g.group === "Social Ads")!;
+    const measured = rows.filter((r) => r.channel === "Social Ads" && r.mature_d90 === 1);
     expect(ps.n).toBe(measured.length);
-    expect(ps.shares.Monthly).toBeCloseTo(measured.filter((r) => r.plan === "Monthly").length / measured.length, 6);
+    expect(ps.shares.Free).toBeCloseTo(measured.filter((r) => r.plan === "Free").length / measured.length, 6);
     for (const g of plan.groups) expect(Object.values(g.shares).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 6);
     expect(cohortComposition(spec({ metrics: ["retention_d90"], dimensions: ["plan"] }), rows, registry).map((t) => t.covariate)).toEqual(["signup_quarter"]);
     expect(cohortComposition(spec({ metrics: ["retention_d90"] }), rows, registry)).toEqual([]);
   });
   it("gives causal questions a headline summary from the data and leaves the audit replayable (AC-60)", () => {
-    const r = analyzeCausal({ metricId: "members_signed_up", event: "2025-11", filters: [{ dimension: "channel", values: ["Paid Social"] }] }, rows, registry);
-    const nov = rows.filter((x) => x.channel === "Paid Social" && x.signup_month === "2025-11").length;
-    const oct = rows.filter((x) => x.channel === "Paid Social" && x.signup_month === "2025-10").length;
+    const r = analyzeCausal({ metricId: "players_signed_up", event: "2025-11", filters: [{ dimension: "channel", values: ["Social Ads"] }] }, rows, registry);
+    const nov = rows.filter((x) => x.channel === "Social Ads" && x.signup_month === "2025-11").length;
+    const oct = rows.filter((x) => x.channel === "Social Ads" && x.signup_month === "2025-10").length;
     expect(r.summary.event.value).toBe(nov.toLocaleString("en-US"));
     expect(r.summary.previous!.value).toBe(oct.toLocaleString("en-US"));
     expect(r.summary.change).toMatch(/^\+\d+%$/);
@@ -745,5 +817,5 @@ function buildResultAuditForHero() {
   if (p.status !== "clarify") throw new Error("expected clarify");
   const r = RuleBasedPlanner.resolve(p.draft, p.clarification, "retention_d90", registry);
   if (r.status !== "ok") throw new Error("expected ok");
-  return buildResultAudit({ question: "q", plan: r, spec: r.spec, rows: generateMembers().length })!;
+  return buildResultAudit({ question: "q", plan: r, spec: r.spec, rows: generatePlayers().length })!;
 }

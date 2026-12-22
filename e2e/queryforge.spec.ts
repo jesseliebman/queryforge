@@ -44,8 +44,8 @@ test.describe("the complete visitor journey (AC-46)", () => {
     for (const radio of await clarify.getByRole("radio").all()) await expect(radio).not.toBeChecked();
     await expect(page.getByRole("button", { name: "Use this definition" })).toBeDisabled();
     await expect(results(page).locator("table")).toHaveCount(0);
-    await expect(clarify).toContainText(/Still using the product 90 days/);
-    await expect(clarify).toContainText(/Still paying 90 days after signing up/);
+    await expect(clarify).toContainText(/Still playing 90 days/);
+    await expect(clarify).toContainText(/Still a paying player 90 days after joining/);
 
     // 3. Choose "active at day 90".
     await clarify.getByRole("radio", { name: /Day-90 retention \(active\)/ }).check();
@@ -58,7 +58,7 @@ test.describe("the complete visitor journey (AC-46)", () => {
     const answer = page.locator("#answer");
     await expect(page.locator("#dig")).not.toHaveAttribute("open", "");
     await expect(page.locator("#context")).toBeHidden(); // nothing but the answer until asked
-    await expect(answer.getByRole("heading", { level: 2 })).toHaveText("Referral members are far more likely to stick around than Paid Social members.");
+    await expect(answer.getByRole("heading", { level: 2 })).toHaveText("TV Show players are far more likely to stick around than Social Ads players.");
     // The comparison is people out of ten, with the exact rate beside it.
     await expect(answer.locator(".pp-row.lead svg.on")).toHaveCount(6);
     await expect(answer.locator(".pp-row.lag svg.on")).toHaveCount(3);
@@ -66,16 +66,16 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await expect(answer.locator(".pp-row.lag")).toContainText("34%");
     await expect(answer).toContainText("Result with caution");
     // The story: and / but / so.
-    await expect(answer.locator(".abt")).toHaveText("And it holds inside the same plan. But we do not know what each member cost to win. So check cost before moving any budget.");
+    await expect(answer.locator(".abt")).toHaveText("And Free and Season Pass players both show it. But we do not know what it cost to bring each player in. So find out the cost before moving any money.");
     await expect(answer).not.toContainText(/high confidence/i);
     // Two takeaways and three proportionate steps, visible without opening anything.
     const bands = page.locator(".bands");
     await expect(bands.getByRole("region", { name: "What holds up" })).toContainText(/63% vs 35%/);
     await expect(bands.getByRole("region", { name: "What holds up" })).toContainText(/60% vs 34%/);
-    await expect(bands.getByRole("region", { name: "What is still open" })).toContainText(/the better buy, or just the better crowd/);
+    await expect(bands.getByRole("region", { name: "What is still open" })).toContainText(/worth more money, or did it just reach people/);
     const steps = page.locator(".steps3 .stepc");
     await expect(steps).toHaveCount(3);
-    await expect(steps.nth(0)).toContainText("Add acquisition economics");
+    await expect(steps.nth(0)).toContainText("Find out what each player cost");
     await expect(steps.nth(1)).toContainText(/2,609 recent sign-ups \(27%\)/);
     await expect(steps.nth(2)).toContainText(/before proposing a controlled budget test/);
     await expect(page.locator(".steps3")).not.toContainText(/small shift/i);
@@ -87,11 +87,11 @@ test.describe("the complete visitor journey (AC-46)", () => {
 
     // 5. Level 2: every caution is visible as a line; the reason is behind an expander.
     const context = page.locator("#context");
-    await expect(context).toContainText(/27% of members \(2,609 of 9,557\) are too new to evaluate/);
-    await expect(context).toContainText(/Paid Social has a different plan mix/);
-    await expect(context).toContainText(/Podcast has only \d+ members measured/);
+    await expect(context).toContainText(/27% of players \(2,609 of 9,557\) are too new to evaluate/);
+    await expect(context).toContainText(/Social Ads has a different pass mix/);
+    await expect(context).toContainText(/Podcast has only \d+ players measured/);
     await expect(context).toContainText(/Observed differences do not establish/);
-    await expect(context).toContainText(/cost per acquired member/);
+    await expect(context).toContainText(/cost per acquired player/);
     const why = context.getByText("Why this matters").first();
     await expect(why).toBeVisible();
     await why.click();
@@ -103,7 +103,7 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await expect(page.locator("#evidence")).toHaveAttribute("open", "");
     const table = page.locator("#evidence table").first();
     await expect(table).toBeVisible();
-    await expect(page.locator("#evidence")).toContainText(/Recent members not counted/);
+    await expect(page.locator("#evidence")).toContainText(/Recent players not counted/);
     await expect(page.locator("#evidence")).toContainText(/Wilson score/);
     await expect(page.locator("#evidence")).toContainText(/Cohort composition/);
 
@@ -197,7 +197,7 @@ test.describe("keyboard use", () => {
 
   test("typing a plain question and pressing Enter runs it", async ({ page }) => {
     await page.getByLabel("Ask a question about the data").click();
-    await page.keyboard.type("How many members signed up by platform?");
+    await page.keyboard.type("How many players signed up by platform?");
     await page.keyboard.press("Enter");
     await expect(status(page)).toHaveText(/^Trusted result: all \d+ checks passed\. 3 rows returned\./);
     await expect(page.locator("#answer")).toBeVisible();
@@ -292,7 +292,7 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
   });
   test("a blocked cut explains the governed reason", async ({ page }) => {
     await example(page, EXAMPLES[5]!.question).click();
-    await expect(results(page)).toContainText(/prepay/);
+    await expect(results(page)).toContainText(/pay up front/);
   });
 
   test("a causal question never claims a cause and the examinations use real numbers", async ({ page }) => {
@@ -300,10 +300,10 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
     await page.locator("#dig > summary").click();
     const text = await results(page).innerText();
     expect(text).not.toMatch(/(was|were|is) caused by|proves/i);
-    expect(text).toMatch(/Paid Social\) was [\d,]+ in November 2025, against [\d,]+ in October 2025/);
-    expect(text).toMatch(/Annual plans were \d+% of Paid Social sign-ups in October 2025 and \d+% in November 2025/);
+    expect(text).toMatch(/Social Ads\) was [\d,]+ in November 2025, against [\d,]+ in October 2025/);
+    expect(text).toMatch(/Season Passes were \d+% of Social Ads sign-ups in October 2025 and \d+% in November 2025/);
     await results(page).getByText("Query behind this").first().click();
-    await expect(results(page).locator("pre.sql").first()).toContainText("FROM members");
+    await expect(results(page).locator("pre.sql").first()).toContainText("FROM players");
   });
 
   test("choosing an example from the lower list brings the result into view", async ({ page }) => {
@@ -447,7 +447,7 @@ test.describe("privacy and safety (AC-50)", () => {
   });
 
   test("the page states plainly that the company and data are fictional and the planner is rule-based", async ({ page }) => {
-    await expect(page.locator("header")).toContainText("Fictional company: Quillbright");
+    await expect(page.locator("header")).toContainText("Fictional company: Moosetail Media");
     await expect(page.locator("footer")).toContainText(/rule-based, not an LLM/);
     await expect(page.locator("footer")).toContainText(/synthetic/i);
   });

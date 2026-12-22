@@ -2,7 +2,7 @@ export type MetricStatus = "certified" | "draft";
 export type MetricFormat = "currency" | "integer" | "percent";
 
 export type Cell = string | number;
-/** One synthetic member. Flags are 0/1 so they can be summed and counted by definition. */
+/** One synthetic player. Flags are 0/1 so they can be summed and counted by definition. */
 export type Row = Record<string, Cell>;
 
 export type Term = { column: string; sign: 1 | -1 };
@@ -27,9 +27,9 @@ export interface RawMetric {
   synonyms: string[];
   caveats: string[];
   format: MetricFormat;
-  /** Leaf metric whose group total is the number of members actually measured (the effective sample). */
+  /** Leaf metric whose group total is the number of players actually measured (the effective sample). */
   sampleBase?: string;
-  /** Members must be at least `days` old at the as-of date; `column` is the 0/1 maturity flag. */
+  /** Players must be at least `days` old at the as-of date; `column` is the 0/1 maturity flag. */
   maturity?: { column: string; days: number };
   /** Short lower-case name used in headlines, for example "day-90 retention". */
   shortLabel?: string;
@@ -54,6 +54,8 @@ export interface RawDimension {
   column: string;
   values: string[];
   synonyms: string[];
+  /** Other everyday names for a value, for example "cartoon" for the TV show. */
+  valueSynonyms?: Record<string, string[]>;
 }
 
 export interface RawConceptOption {
@@ -82,7 +84,7 @@ export interface RawDataset {
 
 export interface RawComparability {
   covariates: string[];
-  /** Largest allowed gap, in share of members, between a group's mix and the overall mix. */
+  /** Largest allowed gap, in share of players, between a group's mix and the overall mix. */
   maxShareGap: number;
 }
 
@@ -107,6 +109,8 @@ export interface QuerySpec {
   metrics: string[];
   dimensions: string[];
   filters: Filter[];
+  /** Set when the question asks for the low end, so the answer leads with the lowest group. */
+  rank?: "lowest";
   /** Explicit override: allow draft (uncertified) metrics. Always adds a warning. */
   allowDraft?: boolean;
 }
@@ -135,7 +139,7 @@ export interface Calculation {
 export interface ResultRow {
   dims: Record<string, string>;
   values: Record<string, number | null>;
-  /** Members measured in this cell (the effective sample), not rows scanned. */
+  /** Players measured in this cell (the effective sample), not rows scanned. */
   n: number;
   /** 95% Wilson range for ratio-of-counts metrics. */
   ranges: Record<string, [number, number]>;

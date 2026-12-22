@@ -1,5 +1,5 @@
 import type { DecisionBrief } from "./brief";
-import { fmt, fmtRange } from "./format";
+import { fmt, fmtRange, say } from "./format";
 import { MIN_SAMPLE } from "./validate";
 import { runQuery } from "./execute";
 import { AS_OF } from "./data";
@@ -97,8 +97,8 @@ export interface ExecutiveSummary {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const short = (m: RawMetric) => m.shortLabel ?? m.label.toLowerCase();
-const label = (r: ResultRow, dims: string[]) => dims.map((d) => r.dims[d]).join(" · ") || "Total";
-const COVARIATE_WORDS: Record<string, string> = { plan: "plan mix", signup_quarter: "sign-up timing" };
+const label = (r: ResultRow, dims: string[]) => dims.map((d) => say(r.dims[d])).join(" · ") || "Total";
+const COVARIATE_WORDS: Record<string, string> = { plan: "pass mix", signup_quarter: "sign-up timing" };
 
 /** Turns the V202 message into plain sentences, one per group that stands out. */
 function comparabilityStatement(message: string): string {
@@ -109,7 +109,7 @@ function comparabilityStatement(message: string): string {
       const m = seg.match(/^(.+?): (\d+)% (.+?) against (\d+)% overall \((.+)\)$/);
       if (!m) return seg;
       const [, g, a, v, b, cov] = m;
-      return cov === "plan" ? `${g} has a different plan mix: ${a}% on ${v} against ${b}% overall.` : `${g} joined at a different time: ${a}% in ${v} against ${b}% overall.`;
+      return cov === "player type" ? `${g} has a different pass mix: ${a}% on ${v} against ${b}% overall.` : `${g} joined at a different time: ${a}% in ${v} against ${b}% overall.`;
     })
     .join(" ");
 }
@@ -125,18 +125,22 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   const v201 = checks.find((c) => c.code === "V201");
   const noOneOld = checks.find((c) => c.code === "V201" && c.status === "warn");
 
-  const measured = (r: ResultRow) => r.values[m.id] !== null && r.values[m.id] !== undefined && r.n >= MIN_SAMPLE;
+  const measured = (r: ResultRow) => r.values[m.id] !== null && r.values[m.id] !== undefined && (m.additive || r.n >= MIN_SAMPLE);
   const ranked = result.rows.filter(measured);
   const thin = result.rows.filter((r) => !measured(r));
   const sorted = [...ranked].sort((a, b) => (b.values[m.id] as number) - (a.values[m.id] as number));
   const top = sorted[0];
   const bottom = sorted[sorted.length - 1];
+  /** The question can ask for the low end. The answer then leads with the lowest group, never the highest. */
+  const low = spec.rank === "lowest";
+  const lead = low ? bottom : top;
+  const other = low ? top : bottom;
   const val = (r: ResultRow) => fmt(r.values[m.id] ?? null, m.format);
   const rangeText = (r: ResultRow) => (r.ranges[m.id] ? `95% range ${fmtRange(r.ranges[m.id]!)}` : "");
 
   // ---- chart rows: measured rows (ranked, or chronological for time) then thin rows, which are never ranked ----
   const toRow = (r: ResultRow, isThin: boolean): RankRow => ({ label: label(r, dims), value: r.values[m.id] ?? null, text: val(r), range: r.ranges[m.id], n: r.n, thin: isThin });
-  const ordered = isTime ? result.rows.map((r) => toRow(r, !measured(r))) : [...sorted.map((r) => toRow(r, false)), ...thin.map((r) => toRow(r, true))];
+  const ordered = isTime ? result.rows.map((r) => toRow(r, !measured(r))) : [...(low ? [...sorted].reverse() : sorted).map((r) => toRow(r, false)), ...thin.map((r) => toRow(r, true))];
   const ranking = dims.length ? ordered : [];
   const peak = Math.max(0, ...ordered.map((r) => r.range?.[1] ?? r.value ?? 0));
   const scaleMax = isPercent ? Math.min(1, Math.ceil(peak * 10) / 10 || 1) : peak || 1;
@@ -157,9 +161,10 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   } else if (top && bottom && top !== bottom) {
     const timeDim = dims.find((d) => d === "signup_month" || d === "signup_quarter")!;
     const timeWord = timeDim ? reg.dimensions[timeDim]!.label.toLowerCase() : "";
-    headline = isTime ? (m.additive ? `${label(top, dims)} brought the most ${short(m)}.` : clearLead(top, bottom) ? `${cap(short(m))} is highest for ${label(top, dims)}.` : `${cap(short(m))} does not clearly differ by ${timeWord}.`) : m.additive ? `${label(top, dims)} brings the most ${short(m)}.` : `${label(top, dims)} leads on ${short(m)}.`;
-    facts.push({ label: label(top, dims), value: val(top), note: `${top.n.toLocaleString("en-US")} ${unit}${rangeText(top) ? " · " + rangeText(top) : ""}` });
-    facts.push({ label: label(bottom, dims), value: val(bottom), note: `${bottom.n.toLocaleString("en-US")} ${unit}${rangeText(bottom) ? " · " + rangeText(bottom) : ""}` });
+    const [first, second] = low ? [bottom, top] : [top, bottom];
+    const name = label(first, dims);
+    headline = isTime ? (m.additive ? `${name} brought the ${low ? "fewest" : "most"} ${short(m)}.` : clearLead(top, bottom) ? `${cap(short(m))} is ${low ? "lowest" : "highest"} for ${name}.` : `${cap(short(m))} does not clearly differ by ${timeWord}.`) : m.additive ? `${name} brings the ${low ? "fewest" : "most"} ${short(m)}.` : `${name} ${low ? "is lowest" : "leads"} on ${short(m)}.`;
+    for (const r of [first, second]) facts.push({ label: label(r, dims), value: val(r), note: `${r.n.toLocaleString("en-US")} ${unit}${rangeText(r) ? " · " + rangeText(r) : ""}` });
   } else if (top) {
     headline = `Only ${label(top, dims)} has enough ${unit} to report.`;
     facts.push({ label: label(top, dims), value: val(top), note: `${top.n.toLocaleString("en-US")} ${unit} measured` });
@@ -186,16 +191,16 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
     lead,
   });
   let people: PersonRow[] = [];
-  if (kind === "compare") people = [person(top!, true), person(bottom!, false)];
+  if (kind === "compare") people = [person(lead!, true), person(other!, false)];
   else if (kind === "single" && isPercent && result.rows[0]?.values[m.id] != null && result.rows[0].n >= MIN_SAMPLE) people = [person(result.rows[0]!, true)];
   if (kind === "compare" && m.story?.headline) {
     const ratio = (top!.values[m.id] as number) / ((bottom!.values[m.id] as number) || 1);
-    const more = separate && ratio >= 1.5 ? "far more" : "more";
-    headline = separate ? m.story!.headline!.replace("{top}", label(top!, dims)).replace("{bottom}", label(bottom!, dims)).replace("{more}", more) : `${label(top!, dims)} and ${label(bottom!, dims)} are too close to call.`;
+    const more = `${separate && ratio >= 1.5 ? "far " : ""}${low ? "less" : "more"}`;
+    headline = separate ? m.story!.headline!.replace("{top}", label(lead!, dims)).replace("{bottom}", label(other!, dims)).replace("{more}", more) : `${label(top!, dims)} and ${label(bottom!, dims)} are too close to call.`;
   }
   const perTen = m.story?.perTen ?? "";
 
-  // ---- does the gap survive when the same kind of member is compared? (symphony: channel x plan) ----
+  // ---- does the gap survive when the same kind of player is compared? (symphony: channel x plan) ----
   let keep: ExecutiveSummary["keep"];
   let andLine = "";
   if (kind === "compare" && m.story && rows) {
@@ -213,7 +218,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
         const a = within?.rows.find((r) => r.dims[spec.dimensions[0]!] === top!.dims[spec.dimensions[0]!] && r.dims[covId] === v);
         const b = within?.rows.find((r) => r.dims[spec.dimensions[0]!] === bottom!.dims[spec.dimensions[0]!] && r.dims[covId] === v);
         if (!a || !b || a.n < MIN_SAMPLE || b.n < MIN_SAMPLE || a.values[m.id] == null || b.values[m.id] == null) { holds = false; thinCell = true; continue; }
-        proofs.push({ value: `${pct0(a.values[m.id] as number)} vs ${pct0(b.values[m.id] as number)}`, label: `${v} ${cov.label.toLowerCase()}` });
+        proofs.push({ value: `${pct0(a.values[m.id] as number)} vs ${pct0(b.values[m.id] as number)}`, label: `${v} players` });
         if (!clearLead(a, b)) holds = false;
       }
       if (proofs.length) {
@@ -221,16 +226,16 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
         const names = `${label(top!, dims)} and ${label(bottom!, dims)}`;
         // Say only what was tested. An overlap inside one plan is not evidence that plan explains the gap.
         keep = !separate
-          ? { lead: "The gap is within sampling noise.", proofs, note: `Holding ${covWord} fixed does not change that: treat ${names} as level.` }
+          ? { lead: "The gap is small enough to be luck.", proofs, note: `Holding ${covWord} fixed does not change that: treat ${names} as level.` }
           : holds
-          ? { lead: `The gap is not just who picked which ${covWord}.`, proofs, note: `${label(top!, dims)} first. Same ${covWord}, same gap, so ${covWord} mix does not explain it.` }
-          : { lead: "The overall gap is larger than sampling noise.", proofs, note: thinCell ? `Too few ${unit} to test it inside every ${covWord}, so ${covWord} mix could still explain part of it.` : `It is not clear inside every ${covWord}, so ${covWord} mix could explain part of it.` };
-        andLine = !separate ? "the gap is within sampling noise" : holds ? `it holds inside the same ${covWord}` : thinCell ? `the gap is larger than sampling noise, though too few ${unit} to test inside every ${covWord}` : `the gap is larger than sampling noise, though not inside every ${covWord}`;
+          ? { lead: "The gap is not just about who bought a pass.", proofs, note: `${label(top!, dims)} first. Free or Season Pass, the gap is about the same, so passes do not explain it.` }
+          : { lead: "The overall gap is too big to be luck.", proofs, note: thinCell ? `Too few ${unit} to test it inside every ${covWord}, so ${covWord} mix could still explain part of it.` : `It is not clear inside every ${covWord}, so ${covWord} mix could explain part of it.` };
+        andLine = !separate ? "the gap is small enough to be luck" : holds ? `${cov.values.join(" and ")} players both show it` : thinCell ? `the gap is too big to be luck, though too few ${unit} to test inside every ${covWord}` : `the gap is too big to be luck, though not inside every ${covWord}`;
       }
     }
     if (!keep) {
-      keep = { lead: separate ? "The gap is larger than sampling noise." : "The gap is within sampling noise.", proofs: [{ value: `${pct0(top!.values[m.id] as number)} vs ${pct0(bottom!.values[m.id] as number)}`, label: short(m) }], note: "Whether the same gap holds inside each plan could not be checked for this cut." };
-      andLine = separate ? "the gap is larger than sampling noise" : "the gap is within sampling noise";
+      keep = { lead: separate ? "The gap is too big to be luck." : "The gap is small enough to be luck.", proofs: [{ value: `${pct0(top!.values[m.id] as number)} vs ${pct0(bottom!.values[m.id] as number)}`, label: short(m) }], note: "Whether the same gap holds inside each player type could not be checked for this cut." };
+      andLine = separate ? "the gap is too big to be luck" : "the gap is small enough to be luck";
     }
   }
   const story = kind === "compare" && m.story && andLine ? { and: andLine, but: m.story.but, so: m.story.so } : undefined;
@@ -252,7 +257,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   const half = halfWidths.length ? Math.max(...halfWidths) : null;
   const measurement: Indicator =
     half === null
-      ? { id: "measurement", title: "Measurement", value: m.additive ? "Exact counts" : "Not measured", level: m.additive ? "good" : "open", detail: m.additive ? "These are counts of members, not estimates." : "Too few members measured to say how precise this is." }
+      ? { id: "measurement", title: "Measurement", value: m.additive ? "Exact counts" : "Not measured", level: m.additive ? "good" : "open", detail: m.additive ? "These are counts of players, not estimates." : "Too few players measured to say how precise this is." }
       : { id: "measurement", title: "Measurement", value: half <= 0.04 ? "Precise" : half <= 0.08 ? "Moderate" : "Loose", level: half <= 0.04 ? "good" : "caution", detail: `The leading rates are estimated to within about ±${(half * 100).toFixed(1)} points.` };
   const comparability: Indicator = !dims.length
     ? { id: "comparability", title: "Comparability", value: "One group", level: "good", detail: "There is nothing to compare." }
@@ -260,7 +265,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
       ? { id: "comparability", title: "Comparability", value: "Not measurable", level: "open", detail: "No one is old enough to measure." }
       : v202
         ? { id: "comparability", title: "Comparability", value: "Not like for like", level: "caution", detail: "Groups differ in who joined, so part of any gap may not be the grouping." }
-        : { id: "comparability", title: "Comparability", value: "Comparable", level: "good", detail: "No group's plan or timing mix stands out from the overall mix." };
+        : { id: "comparability", title: "Comparability", value: "Comparable", level: "good", detail: "No group's pass or timing mix stands out from the overall mix." };
   const readiness: Indicator = m.decisionCaution
     ? { id: "readiness", title: "Decision readiness", value: "Not yet", level: "open", detail: "This describes what happened. Acting on it needs more evidence." }
     : { id: "readiness", title: "Decision readiness", value: "Reporting", level: "good", detail: "Descriptive; no decision is attached to this metric." };
@@ -272,17 +277,17 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   else if (top && bottom && top !== bottom && m.decisionCaution) {
     const reasons: string[] = [];
     if (v202) {
-      const words = [...new Set(Object.values(COVARIATE_WORDS).filter((w) => v202.message.toLowerCase().includes(w === "plan mix" ? "(plan)" : "(sign-up quarter)")))];
+      const words = [...new Set(Object.values(COVARIATE_WORDS).filter((w) => v202.message.toLowerCase().includes(w === "pass mix" ? "(player type)" : "(quarter joined)")))];
       reasons.push(`differences in ${words.length ? words.join(" and ") : "who joined"}`);
     }
     reasons.push("missing acquisition costs");
-    const shortWords = v202 ? [...new Set(Object.values(COVARIATE_WORDS).filter((w) => v202.message.toLowerCase().includes(w === "plan mix" ? "(plan)" : "(sign-up quarter)")))] : [];
+    const shortWords = v202 ? [...new Set(Object.values(COVARIATE_WORDS).filter((w) => v202.message.toLowerCase().includes(w === "pass mix" ? "(player type)" : "(quarter joined)")))] : [];
     shortCaveat = `Not yet a ${/budget/i.test(m.decisionCaution) ? "budget call" : "decision"}: ${shortWords.length ? shortWords.join(" and ") + " differs, " : ""}costs are missing.`;
-    keyCaveat = `${label(top, dims)}'s observed ${short(m)} is higher, but ${reasons.join(" and ")} mean this is not yet a ${/budget/i.test(m.decisionCaution) ? "budget recommendation" : "recommendation to act"}.`;
+    keyCaveat = `${label(top, dims)} is higher on ${short(m)}, but ${reasons.join(" and ")} mean this is not yet a ${/budget/i.test(m.decisionCaution) ? "budget recommendation" : "recommendation to act"}.`;
   } else keyCaveat = (m.limits ?? [])[0] ?? brief.doesNotEstablish[0] ?? "This is a description of this data, not a conclusion about causes.";
 
   if (!shortCaveat) shortCaveat = keyCaveat;
-  const matMsg = checks.find((c) => c.code === "V201" && c.status === "pass")?.message.match(/^(\d[\d,]*) of [\d,]+ matched members \((\d+%)\)/);
+  const matMsg = checks.find((c) => c.code === "V201" && c.status === "pass")?.message.match(/^(\d[\d,]*) of [\d,]+ matched players \((\d+%)\)/);
   const steps: Step[] = (m.nextSteps ?? [])
     .filter((st) => matMsg || !/\{tooNew/.test(st.detail))
     .map((st) => ({ title: st.title, detail: st.detail.replace("{tooNewPct}", matMsg?.[2] ?? "").replace("{tooNew}", matMsg?.[1] ?? "") }))
@@ -290,13 +295,13 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
 
   // ---- Level 2: each caution visible as one line, the reason behind an expander ----
   const context: ContextItem[] = [];
-  const matNote = checks.find((c) => c.code === "V201" && (c.title === "Recent members not counted" || c.status === "warn"));
+  const matNote = checks.find((c) => c.code === "V201" && (c.title === "Recent players not counted" || c.status === "warn"));
   if (matNote)
     context.push({
       id: "maturity",
       title: "Cohort maturity",
-      statement: matNote.status === "warn" ? matNote.message : matNote.message.replace(/^(\d[\d,]* of \d[\d,]*) matched members \((\d+%)\).*$/, "$2 of members ($1) are too new to evaluate."),
-      why: "A member who joined last month has not had time to stay or leave. Counting them as dropouts would make every group look worse than it is, so they are left out until they are old enough.",
+      statement: matNote.status === "warn" ? matNote.message : matNote.message.replace(/^(\d[\d,]* of \d[\d,]*) matched players \((\d+%)\).*$/, "$2 of players ($1) are too new to evaluate."),
+      why: "A player who joined last month has not had time to stay or leave. Counting them as dropouts would make every group look worse than it is, so they are left out until they are old enough.",
       level: matNote.status === "warn" ? "open" : "good",
     });
   if (v202)
@@ -304,7 +309,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
       id: "comparability",
       title: "Comparability",
       statement: comparabilityStatement(v202.message),
-      why: "If one group joined mostly on a different plan or at a different time, its numbers can differ for reasons that have nothing to do with the group itself. Treat the gap as a lead to examine, not a verdict.",
+      why: "If one group bought more passes or joined at a different time, its numbers can differ for reasons that have nothing to do with the group itself. Treat the gap as a lead to examine, not a verdict.",
       level: "caution",
     });
   if (thin.length)
@@ -312,7 +317,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
       id: "sample",
       title: "Sample size",
       statement: `${thin.map((r) => `${label(r, dims)} has only ${r.n} ${unit} measured`).join("; ")}, so ${thin.length > 1 ? "they are" : "it is"} shown but not ranked.`,
-      why: "A rate from a few dozen people swings widely. It could easily be many points higher or lower with a different handful of members, so it should not be compared with the larger groups.",
+      why: "A rate from a few dozen people swings widely. It could easily be many points higher or lower with a different handful of players, so it should not be compared with the larger groups.",
       level: "caution",
     });
   if (dims.length)
@@ -328,7 +333,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
       id: "readiness",
       title: "Decision readiness",
       statement: m.decisionCaution,
-      why: "Retention is only one side of the trade. A group can keep members well and still cost too much to acquire, or the reverse. The cost side is not in this data.",
+      why: "Retention is only one side of the trade. A group can keep players well and still cost too much to acquire, or the reverse. The cost side is not in this data.",
       level: "open",
     });
 
@@ -337,8 +342,8 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   const openFromMetric = (lead?: string): { lead: string; note: string } => ({ lead: lead ?? m.limits?.[0] ?? brief.doesNotEstablish[0] ?? "This describes the data, not the causes.", note: brief.doesNotEstablish[1] ?? "" });
   const fill = (list: Step[]): Step[] => {
     const generic: Step[] = [
-      { title: "Add acquisition economics", detail: "Bring in cost per acquired member and payback by channel." },
-      { title: "Refresh as the data matures", detail: "Re-run once more members reach the measured age." },
+      { title: "Find out what each player cost", detail: "Bring in cost per acquired player and payback by channel." },
+      { title: "Refresh as the data matures", detail: "Re-run once more players reach the measured age." },
       { title: "Evaluate before acting", detail: "Judge whether the finding changes a decision before proposing a change." },
     ];
     return [...list, ...generic.filter((g) => !list.some((l) => l.title === g.title))].slice(0, 3);
@@ -361,10 +366,10 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
       ],
     };
   } else {
-    const lead = top ?? result.rows[0];
-    const proofs = kind === "single" && lead ? [{ value: val(lead), label: `${lead.n.toLocaleString("en-US")} ${unit} measured` }] : [top, bottom].filter((r): r is ResultRow => !!r && (kind !== "sparse" || r === top)).map((r) => ({ value: val(r), label: label(r, dims) }));
-    const share = kind === "count" && top && sumAll ? Math.round(((top.values[m.id] as number) / sumAll) * 100) : null;
-    const andText = kind === "count" && top ? `${label(top, dims)} brings ${share}% of ${spec.filters.length ? "the" : "all"} ${short(m)}${spec.filters.length ? " shown" : ""}` : kind === "time" && top ? (m.additive || separate ? `${label(top, dims)} is highest at ${val(top)}` : `the highest and lowest 95% ranges overlap`) : kind === "single" && lead ? `it is measured on ${lead.n.toLocaleString("en-US")} ${unit}` : top ? `${label(top, dims)} is the only group with enough ${unit}` : `no group has enough ${unit} yet`;
+    const main = lead ?? result.rows[0];
+    const proofs = kind === "single" && main ? [{ value: val(main), label: `${main.n.toLocaleString("en-US")} ${unit} measured` }] : [lead, other].filter((r): r is ResultRow => !!r && (kind !== "sparse" || r === lead)).map((r) => ({ value: val(r), label: label(r, dims) }));
+    const share = kind === "count" && lead && sumAll ? Math.round(((lead.values[m.id] as number) / sumAll) * 100) : null;
+    const andText = kind === "count" && lead ? `${label(lead, dims)} brings ${share === 0 ? "less than 1" : share}% of ${spec.filters.length ? "the" : "all"} ${short(m)}${spec.filters.length ? " shown" : ""}` : kind === "time" && lead ? (m.additive || separate ? `${label(lead, dims)} is ${low ? "lowest" : "highest"} at ${val(lead)}` : `the highest and lowest 95% ranges overlap`) : kind === "single" && main ? `it is measured on ${main.n.toLocaleString("en-US")} ${unit}` : top ? `${label(top, dims)} is the only group with enough ${unit}` : `no group has enough ${unit} yet`;
     const butText = kind === "time" && thin.length ? `${thin.map((r) => label(r, dims)).join(" and ")} ${thin.length > 1 ? "are" : "is"} too new to read` : (m.story?.but ?? lowerFirst(openFromMetric().lead));
     const o = m.story?.open;
     frame = {
@@ -382,15 +387,15 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
     return { lead: first!, note: rest.join(" ") };
   }
   function lowerFirst(t: string) {
-    return t.startsWith('"') ? t : t.charAt(0).toLowerCase() + t.slice(1);
+    return /^("|[A-Z][a-z]+ [A-Z])/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1);
   }
 
   return {
-    definition: `${m.label}${dims.length ? " · by " + dims.map((d) => reg.dimensions[d]!.label.toLowerCase()).join(" and ") : ""}${spec.filters.length ? " · " + spec.filters.map((f) => f.values.join(" or ")).join(", ") : ""}`,
+    definition: `${m.label}${dims.length ? " · by " + dims.map((d) => reg.dimensions[d]!.label.toLowerCase()).join(" and ") : ""}${spec.filters.length ? " · " + spec.filters.map((f) => f.values.map(say).join(" or ")).join(", ") : ""}`,
     headline,
     facts,
     ranking,
-    leader: top && (!isTime || m.additive || separate) ? label(top, dims) : undefined,
+    leader: lead && (!isTime || m.additive || separate) ? label(lead, dims) : undefined,
     scaleMax,
     isPercent,
     statusLabel: checks.some((c) => c.status === "warn") ? "Result with caution" : "Trusted result",
@@ -420,7 +425,7 @@ export interface CompositionTable {
   groups: { group: string; n: number; shares: Record<string, number> }[];
 }
 
-/** Mix of each comparability covariate within each group, over the members actually measured. For the evidence level. */
+/** Mix of each comparability covariate within each group, over the players actually measured. For the evidence level. */
 export function cohortComposition(spec: QuerySpec, rows: Row[], reg: Registry): CompositionTable[] {
   const dims = spec.dimensions.filter((d) => d !== "signup_month" && d !== "signup_quarter");
   if (!dims.length) return [];
@@ -441,7 +446,7 @@ export function cohortComposition(spec: QuerySpec, rows: Row[], reg: Registry): 
     }
     out.push({
       covariate: cov,
-      title: `${def.label} mix of members measured`,
+      title: `${def.label} mix of players measured`,
       values: def.values,
       groups: [...groups.entries()].map(([group, set]) => ({ group, n: set.length, shares: Object.fromEntries(def.values.map((v) => [v, set.filter((r) => r[cov] === v).length / set.length])) })),
     });

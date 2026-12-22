@@ -1,6 +1,6 @@
 import type { CausalResponse } from "./causal";
 import { analyzeCausal } from "./causal";
-import { AS_OF, DEFAULT_SEED, GENERATOR_VERSION, generateMembers } from "./data";
+import { AS_OF, DEFAULT_SEED, GENERATOR_VERSION, generatePlayers } from "./data";
 import type { DecisionBrief } from "./brief";
 import { buildBrief } from "./brief";
 import { runQuery } from "./execute";
@@ -50,7 +50,7 @@ function provenance(reg: Registry, rows: number): AuditRecord["provenance"] {
 }
 
 export function buildResultAudit(input: { question: string; plan: Extract<PlanResult, { status: "ok" }>; spec: QuerySpec; rows: number }, reg: Registry = registry): AuditRecord | undefined {
-  const data = generateMembers();
+  const data = generatePlayers();
   const out = runQuery(input.spec, data, reg);
   if (!out.result) return undefined;
   return {
@@ -74,7 +74,7 @@ export function buildResultAudit(input: { question: string; plan: Extract<PlanRe
 }
 
 export function buildCausalAudit(input: { question: string } & CausalInput & { assumptions: string[]; rows: number }, reg: Registry = registry): AuditRecord {
-  const response = analyzeCausal(input, generateMembers(), reg);
+  const response = analyzeCausal(input, generatePlayers(), reg);
   return {
     auditVersion: AUDIT_VERSION,
     kind: "causal",
@@ -92,7 +92,7 @@ export function buildCausalAudit(input: { question: string } & CausalInput & { a
 export function replayAudit(rec: AuditRecord, reg: Registry = registry): { ok: boolean; problems: string[] } {
   const problems: string[] = [];
   if (rec.auditVersion !== AUDIT_VERSION) problems.push(`Unsupported audit version ${rec.auditVersion}.`);
-  const data = generateMembers(rec.provenance.seed);
+  const data = generatePlayers(rec.provenance.seed);
   if (data.length !== rec.provenance.rows) problems.push(`Row count differs: record ${rec.provenance.rows}, regenerated ${data.length}.`);
   if (rec.provenance.registryFingerprint !== registryFingerprint(reg)) problems.push("The metric registry has changed since this record was made.");
   if (rec.kind === "result" && rec.spec) {
