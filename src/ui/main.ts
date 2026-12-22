@@ -289,6 +289,10 @@ function rankChart(x: ExecutiveSummary): HTMLElement | null {
 }
 
 /** A disclosure whose open state survives re-rendering. */
+/** The three questions a first-time visitor is walked through, in order. */
+const PATH = [EXAMPLES[0]!, EXAMPLES[4]!, EXAMPLES[8]!];
+const PORTFOLIO = "https://jesseliebman.github.io/jesse-liebman-portfolio/";
+
 function remembered(kind: "dig" | "evidence", props: Record<string, string>, ...kids: Child[]): HTMLDetailsElement {
   const d = el("details", { ...props, open: kind === "dig" ? state.digOpen : state.evidenceOpen }, ...kids);
   d.addEventListener("toggle", () => { if (kind === "dig") state.digOpen = d.open; else state.evidenceOpen = d.open; });
@@ -518,23 +522,21 @@ function renderRefusedExec(reason: string, suggestions: string[], why: RefusalKi
 
 function renderClarification(p: { draft: Draft; clarification: Clarification }): HTMLElement {
   const c = p.clarification;
-  const go = el("button", { class: "btn", type: "button", id: "use-definition", disabled: true }, "Use this definition");
-  let picked = "";
-  const options = c.options.map((o, i) => {
-    const m = registry.byId.get(o.metricId)!;
-    const radio = el("input", { type: "radio", name: "definition", value: o.metricId, id: `def-${i}`, onchange: () => { picked = o.metricId; go.disabled = false; } });
-    return el("label", { class: "option", for: `def-${i}` }, radio, el("span", {}, el("strong", {}, o.label), el("span", { class: "plain-def" }, o.plain), el("span", { class: "caveat" }, m.caveats[0] ?? "")));
+  const options = c.options.map((o) => {
+    const [first = "", ...rest] = o.plain.split(/(?<=\.) /);
+    return el("button", { class: "option", type: "button", "data-metric": o.metricId, onclick: () => choose(o.metricId) }, el("strong", {}, first), el("span", { class: "plain-def" }, [...rest, registry.byId.get(o.metricId)!.caveats[0] ?? "", `(${o.label})`].filter(Boolean).join(" ")));
   });
-  go.addEventListener("click", () => picked && choose(picked));
   statusEl.textContent = `This question needs a definition. ${c.prompt}`;
-  return el(
-    "div",
-    { class: "card", id: "clarify" },
-    el("div", { class: "banner info" }, el("span", { "aria-hidden": "true" }, "?"), el("span", { class: "grow" }, "I need you to choose a definition before I analyze anything.")),
-    el("fieldset", { class: "choices" }, el("legend", {}, c.prompt), ...options),
-    el("p", { class: "hint" }, "Each option is a governed metric: defined once in the registry, with an owner. Your choice is recorded in the audit record."),
-    go,
-  );
+  return el("div", { class: "card", id: "clarify" }, el("h2", { id: "clarify-h" }, c.prompt), el("p", {}, "The answer changes depending on which one you mean, so pick one and I'll run it."), el("div", { class: "choices", role: "group", "aria-labelledby": "clarify-h" }, ...options));
+}
+
+/** Ends every answer with one thing to do next, so nobody has to go back up the page. */
+function renderNext(): HTMLElement {
+  const at = PATH.findIndex((ex) => ex.question === state.question);
+  const next = PATH[at + 1];
+  return next
+    ? el("div", { class: "nextq" }, el("p", {}, at < 0 ? "Try this one:" : "Now try this one:"), el("button", { class: "btn lead", type: "button", id: "next-question", onclick: () => ask(next.question) }, next.question))
+    : el("div", { class: "nextq" }, el("p", {}, "That's the tour. Ask your own question in the box, or"), el("a", { class: "btn lead", href: PORTFOLIO }, "see how it was built"));
 }
 
 function renderResults() {
@@ -543,7 +545,7 @@ function renderResults() {
   const { plan, outcome, spec } = state;
 
   if (!plan) {
-    resultsHost.append(el("div", { class: "card empty" }, "Start with the first question. It is deliberately vague, and QueryForge will ask what you mean before it answers."));
+    resultsHost.append(el("div", { class: "card empty" }, "Press the yellow question. It's vague on purpose, so I'll ask what you mean before I answer."));
     return;
   }
 
@@ -555,7 +557,7 @@ function renderResults() {
   if (plan.status === "causal") {
     if (state.causal) {
       statusEl.textContent = "Causal question. This is what we know, what we don't, what would establish causality, and what we can examine now.";
-      if (state.view === "exec") resultsHost.append(...renderCausalExecutive(state.causal));
+      if (state.view === "exec") resultsHost.append(...renderCausalExecutive(state.causal), renderNext());
       else resultsHost.append(viewBar(), renderCausal(state.causal));
     } else {
       statusEl.textContent = "Not answered: " + plan.reason;
@@ -567,7 +569,7 @@ function renderResults() {
   if (plan.status === "refused") {
     statusEl.textContent = "Not answered: " + plan.reason;
     if (state.view === "exec") {
-      resultsHost.append(...renderRefusedExec(plan.reason, plan.suggestions, plan.why));
+      resultsHost.append(...renderRefusedExec(plan.reason, plan.suggestions, plan.why), renderNext());
       return;
     }
     resultsHost.append(
@@ -599,7 +601,7 @@ function renderResults() {
 
   statusEl.textContent = outcome.result ? `${summary}. ${outcome.result.rows.length} row${outcome.result.rows.length === 1 ? "" : "s"} returned.` : summary;
   if (exec) {
-    resultsHost.append(...(outcome.result ? renderExecutive(plan, spec, outcome, state.brief!) : renderBlockedExec(spec, outcome)));
+    resultsHost.append(...(outcome.result ? renderExecutive(plan, spec, outcome, state.brief!) : renderBlockedExec(spec, outcome)), renderNext());
     return;
   }
   const banner = el("div", { class: `banner ${level}` }, el("span", { "aria-hidden": "true" }, ICON[level]), el("span", { class: "grow" }, summary));
@@ -642,19 +644,19 @@ function renderResults() {
 }
 
 /* ---------- sidebar: examples, manual builder, registry ---------- */
-const FEATURED = 3;
 function exampleButton(ex: (typeof EXAMPLES)[number], chip: boolean): HTMLElement {
   return el("button", { class: chip ? "example chip" : "example", type: "button", onclick: () => ask(ex.question) }, el("span", { class: "q" }, ex.question), chip ? null : el("span", { class: "n" }, ex.note));
 }
 function buildChips(): HTMLElement {
-  const featured = [EXAMPLES[0]!, EXAMPLES[4]!, EXAMPLES[8]!].slice(0, FEATURED);
-  return el("div", { class: "chips" }, el("span", { class: "chips-l" }, "Try"), ...featured.map((ex) => exampleButton(ex, true)));
+  const [first, ...others] = PATH.map((ex) => exampleButton(ex, true));
+  first!.classList.add("lead");
+  return el("div", { class: "chips" }, el("span", { class: "chips-l" }, "Start here"), first!, el("span", { class: "chips-l" }, "or"), ...others);
 }
 function buildMore(): HTMLElement {
   return el(
     "details",
-    { class: "more" },
-    el("summary", {}, "More questions, manual builder, metric registry"),
+    { class: "more", ontoggle: (e) => { const d = e.currentTarget as HTMLDetailsElement; if (d.open) d.scrollIntoView?.({ block: "start" }); } },
+    el("summary", {}, "More questions, and what's underneath"),
     el("div", { class: "more-body" }, el("ul", { class: "examples" }, ...EXAMPLES.map((ex) => el("li", {}, exampleButton(ex, false)))), buildManual(), buildRegistry()),
   );
 }
@@ -733,7 +735,7 @@ function buildRegistry(): HTMLElement {
 /* ---------- boot ---------- */
 function mount() {
   input = el("input", { type: "text", id: "q", placeholder: "e.g. Which channels bring us players who stick around?", "aria-label": "Ask a question about the data", autocomplete: "off", maxlength: "200" });
-  const form = el("form", { class: "ask", onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) ask(input.value.trim()); } }, input, el("button", { class: "btn", type: "submit" }, "Ask"));
+  const form = el("form", { class: "ask", onsubmit: (e) => { e.preventDefault(); ask(input.value.trim() || PATH[0]!.question); } }, input, el("button", { class: "btn", type: "submit" }, "Ask"));
 
   const header = el(
     "header",
@@ -742,7 +744,7 @@ function mount() {
       "div",
       { class: "top-inner" },
       el("div", { class: "brand" }, el("h1", {}, "QueryForge"), el("p", {}, "Ask a business question. Get an answer you can trust.")),
-      el("div", { class: "pills" }, el("span", { class: "pill" }, "Fictional company: Moosetail Media · synthetic data")),
+      el("p", { class: "made-up" }, "Moosetail Media and its numbers are made up."), el("a", { href: PORTFOLIO }, "By Jesse Liebman"),
     ),
   );
 

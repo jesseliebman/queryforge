@@ -56,8 +56,7 @@ describe("axe audit of every UI state", () => {
     click(exampleButtons()[0]);
     expect(document.getElementById("clarify")).not.toBeNull();
     await audit("clarification");
-    click(document.querySelector('input[name="definition"][value="retention_d90"]'));
-    click(document.getElementById("use-definition"));
+    click(document.querySelector('.option[data-metric="retention_d90"]'));
     await wait();
     expect(document.getElementById("answer")).not.toBeNull();
     expect(document.getElementById("context")).not.toBeNull();
@@ -115,14 +114,12 @@ describe("screen-reader announcements and focus", () => {
   it("announces that a definition is needed, and keeps the choice unselected", () => {
     click(exampleButtons()[0]);
     expect(status().textContent).toMatch(/needs a definition/);
-    expect(document.querySelectorAll<HTMLInputElement>('input[name="definition"]')).toHaveLength(3);
-    expect([...document.querySelectorAll<HTMLInputElement>('input[name="definition"]')].some((r) => r.checked)).toBe(false);
-    expect(document.getElementById("use-definition")!.hasAttribute("disabled")).toBe(true);
-    expect(document.querySelector("fieldset.choices legend")?.textContent).toMatch(/Which one do you mean/);
+    expect(document.querySelectorAll("#clarify .option")).toHaveLength(3);
+    expect(document.getElementById("answer")).toBeNull();
+    expect(document.getElementById("clarify-h")?.textContent).toMatch(/Which one do you mean/);
   });
   it("moves focus to the results region after a definition is chosen and announces a concise summary", () => {
-    click(document.querySelector('input[name="definition"][value="retention_d90"]'));
-    click(document.getElementById("use-definition"));
+    click(document.querySelector('.option[data-metric="retention_d90"]'));
     expect(document.activeElement).toBe(document.querySelector('section[aria-label="Results"]'));
     expect(status().textContent).toMatch(/^Result with caution: \d+ passed, \d+ warnings?\. 6 rows returned\./);
     expect(document.querySelector('section[aria-label="Results"] [aria-live]')).toBeNull();

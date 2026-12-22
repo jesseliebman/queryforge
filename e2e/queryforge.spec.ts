@@ -40,16 +40,13 @@ test.describe("the complete visitor journey (AC-46)", () => {
     const clarify = page.locator("#clarify");
     await expect(clarify).toBeVisible();
     await expect(status(page)).toHaveText(/needs a definition/);
-    await expect(clarify.getByRole("radio")).toHaveCount(3);
-    for (const radio of await clarify.getByRole("radio").all()) await expect(radio).not.toBeChecked();
-    await expect(page.getByRole("button", { name: "Use this definition" })).toBeDisabled();
+    await expect(clarify.getByRole("button")).toHaveCount(3);
     await expect(results(page).locator("table")).toHaveCount(0);
     await expect(clarify).toContainText(/Still playing 90 days/);
     await expect(clarify).toContainText(/Still a paying player 90 days after joining/);
 
     // 3. Choose "active at day 90".
-    await clarify.getByRole("radio", { name: /Day-90 retention \(active\)/ }).check();
-    await page.getByRole("button", { name: "Use this definition" }).click();
+    await clarify.getByRole("button", { name: /Day-90 retention \(active\)/ }).click();
     await expect(results(page)).toBeFocused();
     await expect(status(page)).toHaveText(/^Result with caution:/);
     await expect(results(page)).toContainText(/you chose this definition/i);
@@ -152,11 +149,8 @@ test.describe("the complete visitor journey (AC-46)", () => {
 
     // From the question box: Ask button, the three question chips, then the first definition.
     for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
-    await expect(page.getByRole("radio").first()).toBeFocused();
-    await page.keyboard.press("ArrowDown"); // day 90 active
-    await expect(page.getByRole("radio", { name: /Day-90 retention \(active\)/ })).toBeChecked();
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Use this definition" })).toBeFocused();
+    await page.keyboard.press("Tab"); // the second one, day 90 active
+    await expect(page.getByRole("button", { name: /Day-90 retention \(active\)/ })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(results(page)).toBeFocused();
     await expect(page.locator("#answer")).toBeVisible();
@@ -340,8 +334,7 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
     for (const ex of EXAMPLES) {
       await example(page, ex.question).click();
       if (ex.expect === "clarify") {
-        await page.getByRole("radio", { name: /Day-90 retention \(active\)/ }).check();
-        await page.getByRole("button", { name: "Use this definition" }).click();
+        await page.getByRole("button", { name: /Day-90 retention \(active\)/ }).click();
       }
       const where = `${ex.expect}: ${ex.question}`;
       const answer = page.locator("#answer");
@@ -378,9 +371,8 @@ test.describe("accessibility in a real browser, including colour contrast (AC-48
       await expect(status(page)).not.toHaveText("");
       await audit(page);
       if (ex.expect === "clarify") {
-        await page.getByRole("radio", { name: /Day-90 retention \(active\)/ }).check();
+        await page.getByRole("button", { name: /Day-90 retention \(active\)/ }).click();
         await audit(page); // radio checked, button enabled
-        await page.getByRole("button", { name: "Use this definition" }).click();
         await audit(page);
         await openEvidence(page);
         await page.locator("#context summary").evaluateAll((l) => l.forEach((x) => x.parentElement?.setAttribute("open", "")));
@@ -412,8 +404,7 @@ test.describe("reflow (AC-49)", () => {
         await example(page, ex.question).click();
         await check(ex.question);
         if (ex.expect === "clarify") {
-          await page.getByRole("radio", { name: /Day-90 retention \(active\)/ }).check();
-          await page.getByRole("button", { name: "Use this definition" }).click();
+          await page.getByRole("button", { name: /Day-90 retention \(active\)/ }).click();
           await check("chosen result");
           await openEvidence(page);
           await check("chosen result with the evidence open");
@@ -447,8 +438,33 @@ test.describe("privacy and safety (AC-50)", () => {
   });
 
   test("the page states plainly that the company and data are fictional and the planner is rule-based", async ({ page }) => {
-    await expect(page.locator("header")).toContainText("Fictional company: Moosetail Media");
+    await expect(page.locator("header")).toContainText("Moosetail Media and its numbers are made up.");
     await expect(page.locator("footer")).toContainText(/rule-based, not an LLM/);
     await expect(page.locator("footer")).toContainText(/synthetic/i);
+  });
+});
+
+test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", () => {
+  for (const [width, height] of [[1280, 720], [390, 760]] as const)
+    test(`the tour runs on yellow buttons alone, and every press shows its result, at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("./");
+      const lead = page.locator(".example.lead");
+      await expect(lead).toBeInViewport({ ratio: 1 });
+      await lead.click();
+      await expect(page.locator("#clarify h2")).toBeInViewport({ ratio: 1 });
+      await expect(page.locator("#clarify button").first()).toBeInViewport({ ratio: 1 });
+      await page.getByRole("button", { name: /Day-90 retention \(active\)/ }).click();
+      await expect(page.locator("#answer h2")).toBeInViewport({ ratio: 1 });
+      for (let i = 0; i < 2; i++) { await page.locator("#next-question").click(); await expect(page.locator("#answer h2")).toBeInViewport({ ratio: 1 }); }
+      await expect(page.getByRole("link", { name: "see how it was built" })).toBeVisible();
+    });
+
+  test("Ask works with an empty box, and opening More brings it into view", async ({ page }) => {
+    await page.goto("./");
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await expect(page.locator("#clarify")).toBeVisible();
+    await page.locator("details.more > summary").click();
+    await expect(page.locator(".more-body button").first()).toBeInViewport({ ratio: 1 });
   });
 });
