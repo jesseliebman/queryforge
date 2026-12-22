@@ -45,7 +45,10 @@ const state: {
   view: "exec" | "classic";
   /** Set while the visitor is choosing a definition. */
   pending?: { draft: Draft; clarification: Clarification };
-} = { question: "", view: new URLSearchParams(location.search).get("view") === "classic" ? "classic" : "exec" };
+  /** Whether "Dig in" and the evidence section are open, kept across re-renders and the reading-view toggle. */
+  digOpen: boolean;
+  evidenceOpen: boolean;
+} = { digOpen: false, evidenceOpen: false, question: "", view: new URLSearchParams(location.search).get("view") === "classic" ? "classic" : "exec" };
 
 const resultsHost = el("section", { "aria-label": "Results", tabindex: "-1" });
 const statusEl = el("div", { class: "sr", role: "status", "aria-live": "polite" });
@@ -59,6 +62,8 @@ function execute(spec: QuerySpec) {
 }
 
 function reset() {
+  state.digOpen = false;
+  state.evidenceOpen = false;
   state.spec = undefined;
   state.outcome = undefined;
   state.brief = undefined;
@@ -66,7 +71,19 @@ function reset() {
   state.pending = undefined;
 }
 
+/** Results render above the long tail of examples and the manual builder, so bring them into view when they would be off screen. */
+function reveal() {
+  if (typeof resultsHost.scrollIntoView !== "function") return;
+  const top = resultsHost.getBoundingClientRect().top;
+  if (top < 0 || top > window.innerHeight * 0.6) resultsHost.scrollIntoView({ block: "start" });
+}
+
 function ask(question: string) {
+  askInner(question);
+  reveal();
+}
+
+function askInner(question: string) {
   state.question = question;
   input.value = question;
   reset();
@@ -244,6 +261,8 @@ function renderCausal(c: CausalResponse): HTMLElement {
 const LEVEL_WORD: Record<string, string> = { good: "OK", caution: "Caution", open: "Open" };
 
 function setView(v: "exec" | "classic") {
+  // The full-detail layout shows everything at once, so coming back to the executive view keeps everything open.
+  if (v === "exec" && state.view === "classic") { state.digOpen = true; state.evidenceOpen = true; }
   state.view = v;
   renderResults();
   (document.getElementById(v === "exec" ? "view-exec" : "view-classic") as HTMLElement | null)?.focus();
@@ -266,6 +285,13 @@ function rankChart(x: ExecutiveSummary): HTMLElement | null {
   });
   const axis = x.isPercent ? `0% to ${Math.round(x.scaleMax * 100)}%` : `0 to ${Math.round(x.scaleMax).toLocaleString("en-US")}`;
   return el("div", { class: "rank" }, el("ol", { class: "rk" }, ...items), el("p", { class: "rk-axis" }, `Scale ${axis}. Lines show the 95% range where one applies.`));
+}
+
+/** A disclosure whose open state survives re-rendering. */
+function remembered(kind: "dig" | "evidence", props: Record<string, string>, ...kids: Child[]): HTMLDetailsElement {
+  const d = el("details", { ...props, open: kind === "dig" ? state.digOpen : state.evidenceOpen }, ...kids);
+  d.addEventListener("toggle", () => { if (kind === "dig") state.digOpen = d.open; else state.evidenceOpen = d.open; });
+  return d;
 }
 
 /* ---------- question-specific presentations ---------- */
@@ -405,8 +431,8 @@ function renderEvidence(plan: Extract<PlanResult, { status: "ok" }>, spec: Query
       ),
     ),
   );
-  return el(
-    "details",
+  return remembered(
+    "evidence",
     { class: "card evidence", id: "evidence" },
     el("summary", {}, "Show the evidence", el("span", { class: "sum-sub" }, " table, definitions, method, checks, SQL, audit record")),
     el("div", { class: "evidence-body" },
@@ -432,7 +458,7 @@ function renderEvidence(plan: Extract<PlanResult, { status: "ok" }>, spec: Query
 function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: QuerySpec, outcome: ExecutionOutcome, brief: DecisionBrief): HTMLElement[] {
   const r = outcome.result!;
   const x = buildExecutive(spec, r, brief, registry, rows);
-  const dig = el("details", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " what to know before acting, and the evidence")), el("div", { class: "dig-body" }, viewBar(), renderIndicators(x), renderContext(x, x.strengthen), renderEvidence(plan, spec, r, outcome)));
+  const dig = remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " what to know before acting, and the evidence")), el("div", { class: "dig-body" }, viewBar(), renderIndicators(x), renderContext(x, x.strengthen), renderEvidence(plan, spec, r, outcome)));
   return [renderAnswer(x), ...renderBands(x), dig];
 }
 
@@ -454,8 +480,8 @@ function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
   const col = (cls: string, title: string, items: string[]) => el("section", { class: `band ${cls}`, "aria-label": title }, el("h3", {}, title), el("p", { class: "band-lead" }, items[0] ?? ""), items.length > 1 ? el("p", { class: "band-note" }, `${items.length - 1} more under Dig in.`) : null);
   const bands = el("div", { class: "bands three-bands" }, col("keep", "What we know", c.know), col("test", "What we don't know", c.dontKnow), col("settle", "What would settle it", c.wouldEstablish));
   const section = (id: string, title: string, body: HTMLElement) => el("section", { class: "card context", id }, el("h2", {}, title), body);
-  const dig = el(
-    "details",
+  const dig = remembered(
+    "dig",
     { class: "dig", id: "dig" },
     el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " everything we know, what we don't, and the evidence")),
     el(
@@ -491,7 +517,7 @@ function renderBlockedExec(spec: QuerySpec, outcome: ExecutionOutcome): HTMLElem
       draftOnly ? el("p", { class: "abt" }, "A draft metric has no certified definition yet. If you run it anyway, the result is labelled as uncertified.") : null,
       actions.length ? el("div", { class: "actions" }, ...actions) : null,
     ),
-    el("details", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " the checks that ran")), el("div", { class: "dig-body" }, renderChecks(outcome.checks))),
+    remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " the checks that ran")), el("div", { class: "dig-body" }, renderChecks(outcome.checks))),
   ];
 }
 
@@ -683,6 +709,7 @@ function buildManual(): HTMLElement {
         reset();
         state.plan = { status: "ok", spec: { metrics, dimensions, filters }, interpretation: ["Built manually with the query builder"], assumptions: ["Manual queries pass through the same validation as questions."] };
         execute({ metrics, dimensions, filters });
+        reveal();
       },
     },
     "Run query",

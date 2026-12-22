@@ -297,12 +297,44 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
     await expect(results(page).locator("pre.sql").first()).toContainText("FROM members");
   });
 
+  test("choosing an example from the lower list brings the result into view", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 420 });
+    const lower = page.locator("details.more button.example", { hasText: "What was our customer lifetime value by channel?" });
+    await lower.scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(300); // we really are far below the results
+    await lower.click();
+    await expect(page.locator("#answer")).toBeInViewport();
+  });
+
+  test("Dig in keeps its state when the reading view is toggled, and opens when coming back from full detail", async ({ page }) => {
+    await example(page, EXAMPLES[1]!.question).click();
+    // Open Dig in and the evidence, go to the full-detail layout and back: still open.
+    await page.locator("#dig > summary").click();
+    await page.locator("#evidence > summary").click();
+    await page.getByRole("button", { name: /Full detail/ }).click();
+    await page.getByRole("button", { name: "Executive" }).click();
+    await expect(page.locator("#dig")).toHaveAttribute("open", "");
+    await expect(page.locator("#evidence")).toHaveAttribute("open", "");
+    // Full detail shows everything, so coming back from it must not hide that detail: open Dig in only, then round-trip.
+    await page.locator("#evidence > summary").click();
+    await expect(page.locator("#evidence")).not.toHaveAttribute("open", "");
+    await page.getByRole("button", { name: /Full detail/ }).click();
+    await page.getByRole("button", { name: "Executive" }).click();
+    await expect(page.locator("#dig")).toHaveAttribute("open", "");
+    await expect(page.locator("#evidence")).toHaveAttribute("open", "");
+    // A new question starts closed again.
+    await example(page, EXAMPLES[3]!.question).click();
+    await expect(page.locator("#dig")).not.toHaveAttribute("open", "");
+  });
+
   test("the manual builder produces a checked result", async ({ page }) => {
     await page.getByText(/Build a query manually/i).first().click();
     await page.getByLabel("Group by (first)").selectOption("channel");
     await page.getByRole("checkbox", { name: /Day-30 retention/i }).check();
     await page.getByRole("button", { name: "Run query" }).click();
     await expect(status(page)).toHaveText(/^(Trusted result|Result with caution):/);
+    // The builder sits below the results, so the result must be brought into view, not left off screen.
+    await expect(page.locator("#answer")).toBeInViewport();
   });
 });
 

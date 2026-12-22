@@ -295,3 +295,5 @@ p.next { margin: 0 0 16px; }
 }
 .kind-refused .steps-h { margin-top: 22px; }
 .three-bands .band-lead { font-size: 0.98rem; font-weight: 500; }
+
+[aria-label="Results"] { scroll-margin-top: 12px; }
