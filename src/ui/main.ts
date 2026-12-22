@@ -14,6 +14,7 @@ import { metricSql } from "../core/sql";
 import { MIN_SAMPLE } from "../core/validate";
 import type { Check, ExecutionOutcome, QueryResult, QuerySpec } from "../core/types";
 import { EXAMPLES } from "./examples";
+import { createIntro } from "./intro";
 
 const rows = generatePlayers();
 const planner: Planner = RuleBasedPlanner;
@@ -369,7 +370,7 @@ function answerCard(cls: string, eyebrow: string, pill: HTMLElement, headline: s
 
 function renderAnswer(x: ExecutiveSummary): HTMLElement {
   let visual: (HTMLElement | null)[];
-  if ((x.kind === "compare" || x.kind === "single") && x.people.length) visual = [el("p", { class: "pp-sub" }, x.perTen), peopleRows(x)];
+  if ((x.kind === "compare" || x.kind === "single") && x.people.length) visual = [el("p", { class: "pp-sub" }, x.perTen), peopleRows(x), x.people.some((p) => p.range) ? el("p", { class: "pp-key" }, "The big number is the answer. The small numbers beside it are the range the real one is probably in.") : null];
   else if (x.kind === "early") visual = [earlyVisual(x)];
   else visual = [el("div", { class: "facts" }, ...x.facts.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.value), el("span", { class: "fact-l" }, f.label), el("span", { class: "fact-n" }, f.note)))), rankChart(x)];
   return answerCard(`kind-${x.kind}`, x.definition, statusPill(x), x.headline, visual, x.frame);
@@ -732,6 +733,23 @@ function buildRegistry(): HTMLElement {
   );
 }
 
+/* ---------- the walkthrough ---------- */
+/** Shows a finished answer so there is something to point at, then puts the page back to the start. */
+const showSample = () => { ask(PATH[0]!.question); choose("retention_d90"); };
+const intro = createIntro({
+  product: "QueryForge",
+  question: "Which players stay?",
+  about: "A made-up company gets players from a TV show, a movie and ads. This app tells you which ones are still playing later, and it tells you when it can't.",
+  doing: ["Ask a question.", "Say what you mean, if it asks.", "Read the answer, then see how sure it is."],
+  stops: [
+    { at: ".example.lead", title: "Start here", text: "Press the yellow question. You can also type your own in the box above it." },
+    { at: ".pp", title: "This is the answer", text: "Each little person is 1 out of 10 players. The dark ones are still playing. The headline above says the same thing in words.", before: showSample },
+    { at: ".bands .keep", title: "Then check how sure it is", text: "\"What holds up\" is what the numbers back up. \"What is still open\" is what nobody knows yet." },
+    { at: ".nextq", title: "Then keep going", text: "Every answer ends with a yellow button. It's always the next thing to press." },
+  ],
+  reset: () => { reset(); state.plan = undefined; state.question = ""; input.value = ""; renderResults(); },
+});
+
 /* ---------- boot ---------- */
 function mount() {
   input = el("input", { type: "text", id: "q", placeholder: "e.g. Which channels bring us players who stick around?", "aria-label": "Ask a question about the data", autocomplete: "off", maxlength: "200" });
@@ -744,7 +762,7 @@ function mount() {
       "div",
       { class: "top-inner" },
       el("div", { class: "brand" }, el("h1", {}, "QueryForge"), el("p", {}, "Ask a business question. Get an answer you can trust.")),
-      el("p", { class: "made-up" }, "Moosetail Media and its numbers are made up."), el("a", { href: PORTFOLIO }, "By Jesse Liebman"),
+      el("p", { class: "made-up" }, "Moosetail Media and its numbers are made up."), intro.replay, el("a", { href: PORTFOLIO }, "By Jesse Liebman"),
     ),
   );
 
@@ -758,3 +776,4 @@ function mount() {
 
 const app = document.getElementById("app") as HTMLElement;
 mount();
+intro.start();

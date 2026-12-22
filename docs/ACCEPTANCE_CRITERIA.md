@@ -151,6 +151,7 @@ Found by asking about 40 questions outside the advertised examples. Each one use
 | AC-77 | Exclusions, shares of a count, month and quarter together, and "the lowest" with nothing to rank are refused with what would work instead | U |
 | AC-78 | A first-time visitor can finish the three-question tour by pressing one yellow button at a time, without scrolling back up | E |
 | AC-79 | Pressing any control on the opening screen changes something visible where it was pressed. Ask with an empty box runs the example shown in it | E |
+| AC-80 | Opening the page says what the app answers, then offers a walkthrough that points at the real controls. Skip works at every step, and "Show me around" brings it back. Nothing is stored | E |
 
 ## Out of scope for this phase
 LLM planner, backend or API keys, multiple datasets, joins, user-written SQL, authentication, saved dashboards, cost/payback metrics, real statistical causal inference.

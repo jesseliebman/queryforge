@@ -19,8 +19,11 @@ async function audit(page: Page) {
   expect(r.violations.map((x) => `${x.id}: ${x.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }
 
+/** Loads the page and skips the intro, which has tests of its own. */
+async function visit(page: Page) { await page.goto("/"); await page.locator("#intro-skip").click(); }
+
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await visit(page);
   // The long tail of examples lives under "More questions"; keep it open so every example is reachable.
   await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>("details.more").forEach((d) => (d.open = true)));
 });
@@ -276,7 +279,7 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
   });
 
   test("a cut the data does not have is refused by name, with no number shown (AC-70)", async ({ page }) => {
-    await page.goto("/");
+    await visit(page);
     await page.getByRole("textbox").first().fill("Day 90 retention by country");
     await page.keyboard.press("Enter");
     const results = page.getByRole("region", { name: "Results" });
@@ -392,7 +395,7 @@ test.describe("reflow (AC-49)", () => {
   for (const width of [320, 375]) {
     test(`no horizontal page scroll at ${width}px, including the widest result`, async ({ page }) => {
       await page.setViewportSize({ width, height: 700 });
-      await page.goto("/");
+      await visit(page);
       await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>("details.more").forEach((d) => (d.open = true)));
       const check = async (label: string) => {
         const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
@@ -423,7 +426,7 @@ test.describe("privacy and safety (AC-50)", () => {
       const u = new URL(r.url());
       if (u.hostname !== "127.0.0.1" && u.protocol.startsWith("http")) external.push(r.url());
     });
-    await page.goto("/");
+    await visit(page);
     await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>("details.more").forEach((d) => (d.open = true)));
     for (const ex of EXAMPLES) await example(page, ex.question).click();
     expect(external).toEqual([]);
@@ -448,7 +451,7 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
   for (const [width, height] of [[1280, 720], [390, 760]] as const)
     test(`the tour runs on yellow buttons alone, and every press shows its result, at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      await page.goto("./");
+      await visit(page);
       const lead = page.locator(".example.lead");
       await expect(lead).toBeInViewport({ ratio: 1 });
       await lead.click();
@@ -461,7 +464,7 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
     });
 
   test("Ask works with an empty box, and opening More brings it into view", async ({ page }) => {
-    await page.goto("./");
+    await visit(page);
     await page.getByRole("button", { name: "Ask", exact: true }).click();
     await expect(page.locator("#clarify")).toBeVisible();
     await page.locator("details.more > summary").click();
