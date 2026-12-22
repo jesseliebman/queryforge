@@ -8,7 +8,7 @@ Date: 2026-12-21 · Build: v0.2.0 (subscription rebuild, branch `feat/subscripti
 | Gate | Result |
 |---|---|
 | `npm test` | 86 tests passing: 65 core, audit and executive summary (`tests/core.test.ts`) and 21 accessibility (`tests/a11y.test.ts`, axe over every UI state in both views) |
-| `npm run e2e` | 25 real-browser tests (Playwright driving Chrome against the production build) passing locally |
+| `npm run e2e` | 28 real-browser tests (Playwright driving Chrome against the production build) passing locally |
 | `npm run typecheck` | clean (`strict`, `noUncheckedIndexedAccess`) |
 | `npm run build` | succeeds |
 | Mutation check | Lightening the muted text colour made the contrast E2E fail (`color-contrast` on three elements); reverted |
