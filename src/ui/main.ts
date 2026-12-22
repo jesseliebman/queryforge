@@ -277,9 +277,9 @@ function viewBar(): HTMLElement {
 function rankChart(x: ExecutiveSummary): HTMLElement | null {
   if (!x.ranking.length) return null;
   const pct = (v: number) => `${Math.max(0, Math.min(100, (v / x.scaleMax) * 100)).toFixed(2)}%`;
-  const items = x.ranking.map((r, i) => {
+  const items = x.ranking.map((r) => {
     const track = el("div", { class: "rk-track", "aria-hidden": "true" });
-    if (r.value !== null) track.append(el("div", { class: `rk-bar${r.thin ? " thin" : i === 0 ? " lead" : ""}`, style: `width:${pct(r.value)}` }));
+    if (r.value !== null) track.append(el("div", { class: `rk-bar${r.thin ? " thin" : r.label === x.leader ? " lead" : ""}`, style: `width:${pct(r.value)}` }));
     if (r.range && !r.thin) track.append(el("div", { class: "rk-range", style: `left:${pct(r.range[0])};width:${(((r.range[1] - r.range[0]) / x.scaleMax) * 100).toFixed(2)}%` }));
     const text = r.value === null ? "n/a" : r.text;
     return el("li", { class: `rk-row${r.thin ? " thin" : ""}` }, el("span", { class: "rk-label" }, r.label), track, el("span", { class: "rk-val" }, text, r.thin && el("span", { class: "rk-note" }, `n=${r.n}, not ranked`)));

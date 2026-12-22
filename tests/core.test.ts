@@ -672,6 +672,8 @@ describe("AC-53..60 executive-first presentation", () => {
     const month = exec(spec({ metrics: ["retention_d90"], dimensions: ["signup_month"] })).x;
     expect(month.headline).toBe("Day-90 retention does not clearly differ by sign-up month.");
     expect(month.frame.and).toMatch(/overlap/);
+    expect(month.leader).toBeUndefined();
+    expect(exec(spec({ dimensions: ["signup_month"] })).x.leader).toBe("2025-11");
     expect(exec(spec({ dimensions: ["signup_month"] })).x.headline).toMatch(/brought the most sign-ups\.$/);
     const platform = exec(spec({ metrics: ["retention_d90"], dimensions: ["platform"] })).x;
     expect(JSON.stringify(platform.frame)).not.toMatch(/comes down to plan/);

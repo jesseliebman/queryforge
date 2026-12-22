@@ -63,6 +63,8 @@ export interface ExecutiveSummary {
   headline: string;
   facts: Fact[];
   ranking: RankRow[];
+  /** The row to highlight, when one is clearly ahead. */
+  leader?: string;
   /** Upper end of the chart scale (a rate between 0 and 1, or a count). */
   scaleMax: number;
   isPercent: boolean;
@@ -388,6 +390,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
     headline,
     facts,
     ranking,
+    leader: top && (!isTime || m.additive || separate) ? label(top, dims) : undefined,
     scaleMax,
     isPercent,
     statusLabel: checks.some((c) => c.status === "warn") ? "Result with caution" : "Trusted result",
