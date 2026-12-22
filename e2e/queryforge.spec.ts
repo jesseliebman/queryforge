@@ -327,6 +327,27 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
     await expect(page.locator("#dig")).not.toHaveAttribute("open", "");
   });
 
+  test("every kind of question has the same frame: finding, story, two takeaways, three steps, Dig in (AC-69)", async ({ page }) => {
+    for (const ex of EXAMPLES) {
+      await example(page, ex.question).click();
+      if (ex.expect === "clarify") {
+        await page.getByRole("radio", { name: /Day-90 retention \(active\)/ }).check();
+        await page.getByRole("button", { name: "Use this definition" }).click();
+      }
+      const where = `${ex.expect}: ${ex.question}`;
+      const answer = page.locator("#answer");
+      await expect(answer.getByRole("heading", { level: 2 }), where).not.toBeEmpty();
+      await expect(answer.locator(".abt"), where).toContainText(/^And .+But .+So .+/);
+      await expect(page.locator(".bands > section"), where).toHaveCount(2);
+      await expect(page.locator(".steps3 .stepc"), where).toHaveCount(3);
+      await expect(page.locator("#dig > summary"), where).toHaveText(/^Dig in/);
+      // Same order on the page: answer, takeaways, steps, Dig in.
+      const order = await page.evaluate(() => ["#answer", ".bands", ".steps-wrap", "#dig"].map((q) => document.querySelector(q)!.getBoundingClientRect().top));
+      expect(order, where).toEqual([...order].sort((a, b) => a - b));
+      for (const el of await page.locator(".stepc").allInnerTexts()) expect(el, where).not.toMatch(/\{|\(\)|undefined/);
+    }
+  });
+
   test("the manual builder produces a checked result", async ({ page }) => {
     await page.getByText(/Build a query manually/i).first().click();
     await page.getByLabel("Group by (first)").selectOption("channel");

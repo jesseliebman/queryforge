@@ -44,7 +44,7 @@ export interface RawMetric {
   /** Shown whenever this metric is used: why it is not enough on its own. */
   decisionCaution?: string;
   /** Plain-language story for a comparison between groups. Placeholders: {top} {bottom} {more}. */
-  story?: { headline: string; perTen: string; but: string; so: string; open: { question: string; note: string } };
+  story?: { headline?: string; perTen?: string; but: string; so: string; open: { question: string; note: string } };
   /** Next steps in proportion to the evidence. Placeholders: {tooNew} {tooNewPct}. */
   nextSteps?: { title: string; detail: string }[];
 }

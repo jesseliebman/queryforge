@@ -3,7 +3,8 @@ import { AuditRecord, auditToMarkdown, buildCausalAudit, buildResultAudit } from
 import type { DecisionBrief } from "../core/brief";
 import { buildBrief } from "../core/brief";
 import { analyzeCausal, type CausalResponse } from "../core/causal";
-import { buildExecutive, cohortComposition, type ContextItem, type ExecutiveSummary } from "../core/executive";
+import { buildExecutive, cohortComposition, type ContextItem, type ExecutiveSummary, type Frame } from "../core/executive";
+import { blockedFrame, refusedFrame } from "../core/frame";
 import { generateMembers } from "../core/data";
 import { runQuery } from "../core/execute";
 import { fmt, fmtRange } from "../core/format";
@@ -342,7 +343,6 @@ function earlyVisual(x: ExecutiveSummary): HTMLElement {
     "div",
     { class: "early" },
     el("div", { class: "early-n" }, "n/a", el("small", {}, " not 0%")),
-    el("p", { class: "pp-sub" }, `These ${e.n.toLocaleString("en-US")} members joined too recently to have reached day ${e.days}. Counting them now would only count the days they have not lived yet.`),
     el(
       "ol",
       { class: "tl", "aria-label": "When this can be measured" },
@@ -353,39 +353,32 @@ function earlyVisual(x: ExecutiveSummary): HTMLElement {
   );
 }
 
-function renderAnswer(x: ExecutiveSummary): HTMLElement {
-  const body: (HTMLElement | null)[] = [];
-  if (x.kind === "compare") {
-    body.push(el("p", { class: "pp-sub" }, x.perTen), peopleRows(x));
-    if (x.story) body.push(el("p", { class: "abt" }, el("span", {}, "And "), `${x.story.and}. `, el("span", {}, "But "), `${x.story.but}. `, el("span", {}, "So "), `${x.story.so}.`));
-  } else if (x.kind === "single" && x.people.length) {
-    body.push(el("p", { class: "pp-sub" }, x.perTen), peopleRows(x), el("p", { class: "abt" }, x.shortCaveat));
-  } else if (x.kind === "early") {
-    body.push(earlyVisual(x));
-  } else {
-    body.push(
-      el("div", { class: "facts" }, ...x.facts.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.value), el("span", { class: "fact-l" }, f.label), el("span", { class: "fact-n" }, f.note)))),
-      rankChart(x),
-      el("p", { class: "abt" }, x.shortCaveat),
-    );
-  }
-  return el("article", { class: `answer kind-${x.kind}`, id: "answer", "aria-labelledby": "answer-h" }, el("p", { class: "eyebrow" }, x.definition, statusPill(x)), el("h2", { class: "finding", id: "answer-h" }, x.headline), ...body);
+const sentence = (t: string) => t.replace(/\.$/, "") + ". ";
+function storyLine(f: Frame): HTMLElement {
+  return el("p", { class: "abt" }, el("span", {}, "And "), sentence(f.and), el("span", {}, "But "), sentence(f.but), el("span", {}, "So "), sentence(f.so).trim());
 }
 
-/** The two takeaways and the next steps, only for a comparison between groups. */
-function renderBands(x: ExecutiveSummary): HTMLElement[] {
-  if (x.kind !== "compare" || !x.keep || !x.open) return x.kind === "early" ? [] : [el("p", { class: "next" }, el("strong", {}, "Next. "), x.nextDecision)];
-  const out: HTMLElement[] = [
-    el(
-      "div",
-      { class: "bands" },
-      el("section", { class: "band keep", "aria-label": "What holds up" }, el("h3", {}, "What holds up"), el("p", { class: "band-lead" }, x.keep.lead), el("div", { class: "proof" }, ...x.keep.proofs.map((p) => el("div", {}, el("b", {}, p.value), p.label))), el("p", { class: "band-note" }, x.keep.note)),
-      el("section", { class: "band test", "aria-label": "What is still open" }, el("h3", {}, "What is still open"), el("p", { class: "band-lead" }, x.open.lead), el("p", { class: "band-note" }, x.open.note)),
-    ),
+/** The one card every result uses: eyebrow and status, the finding, a visual that fits the question, then the story. */
+function answerCard(cls: string, eyebrow: string, pill: HTMLElement, headline: string, visual: (HTMLElement | null)[], frame: Frame): HTMLElement {
+  return el("article", { class: `answer ${cls}`, id: "answer", "aria-labelledby": "answer-h" }, el("p", { class: "eyebrow" }, eyebrow, pill), el("h2", { class: "finding", id: "answer-h" }, headline), ...visual, storyLine(frame));
+}
+
+function renderAnswer(x: ExecutiveSummary): HTMLElement {
+  let visual: (HTMLElement | null)[];
+  if ((x.kind === "compare" || x.kind === "single") && x.people.length) visual = [el("p", { class: "pp-sub" }, x.perTen), peopleRows(x)];
+  else if (x.kind === "early") visual = [earlyVisual(x)];
+  else visual = [el("div", { class: "facts" }, ...x.facts.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.value), el("span", { class: "fact-l" }, f.label), el("span", { class: "fact-n" }, f.note)))), rankChart(x)];
+  return answerCard(`kind-${x.kind}`, x.definition, statusPill(x), x.headline, visual, x.frame);
+}
+
+/** Two takeaways and three steps. The same for every question. */
+function renderFrame(f: Frame): HTMLElement[] {
+  const card = (c: Frame["left"], cls: string) =>
+    el("section", { class: `band ${cls}`, "aria-label": c.title }, el("h3", {}, c.title), el("p", { class: "band-lead" }, c.lead), c.proofs?.length ? el("div", { class: "proof" }, ...c.proofs.map((p) => el("div", {}, el("b", {}, p.value), p.label))) : null, c.note ? el("p", { class: "band-note" }, c.note) : null);
+  return [
+    el("div", { class: "bands" }, card(f.left, "keep"), card(f.right, "test")),
+    el("div", { class: "steps-wrap" }, el("h3", { class: "steps-h" }, "What to do next"), el("ol", { class: "steps3" }, ...f.steps.map((s) => el("li", { class: "stepc" }, el("b", {}, s.title), el("span", {}, s.detail))))),
   ];
-  if (x.steps.length)
-    out.push(el("div", { class: "steps-wrap" }, el("h3", { class: "steps-h" }, "What to do next"), el("ol", { class: "steps3" }, ...x.steps.map((s) => el("li", { class: "stepc" }, el("b", {}, s.title), el("span", {}, s.detail))))));
-  return out;
 }
 
 function renderIndicators(x: ExecutiveSummary): HTMLElement {
@@ -459,7 +452,7 @@ function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: Quer
   const r = outcome.result!;
   const x = buildExecutive(spec, r, brief, registry, rows);
   const dig = remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " what to know before acting, and the evidence")), el("div", { class: "dig-body" }, viewBar(), renderIndicators(x), renderContext(x, x.strengthen), renderEvidence(plan, spec, r, outcome)));
-  return [renderAnswer(x), ...renderBands(x), dig];
+  return [renderAnswer(x), ...renderFrame(x.frame), dig];
 }
 
 function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
@@ -469,16 +462,8 @@ function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
     ...(s.previous ? [{ v: s.previous.value, l: s.previous.label, n: "for comparison" }] : []),
     ...(s.change ? [{ v: s.change, l: "Change", n: `${s.previous?.label ?? "earlier"} to ${s.event.label}` }] : []),
   ];
-  const answer = el(
-    "article",
-    { class: "answer kind-causal", id: "answer", "aria-labelledby": "answer-h" },
-    el("p", { class: "eyebrow" }, `Causal question · ${s.metricLabel} · ${s.scope}`, el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "?"), "Cause not established")),
-    el("h2", { class: "finding", id: "answer-h" }, "The data shows what changed, not why."),
-    el("div", { class: "facts" }, ...numbers.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.v), el("span", { class: "fact-l" }, f.l), el("span", { class: "fact-n" }, f.n)))),
-    el("p", { class: "abt" }, el("span", {}, "And "), "the change is real in this data. ", el("span", {}, "But "), "nothing here shows what produced it. ", el("span", {}, "So "), "settle the cause before repeating the offer."),
-  );
-  const col = (cls: string, title: string, items: string[]) => el("section", { class: `band ${cls}`, "aria-label": title }, el("h3", {}, title), el("p", { class: "band-lead" }, items[0] ?? ""), items.length > 1 ? el("p", { class: "band-note" }, `${items.length - 1} more under Dig in.`) : null);
-  const bands = el("div", { class: "bands three-bands" }, col("keep", "What we know", c.know), col("test", "What we don't know", c.dontKnow), col("settle", "What would settle it", c.wouldEstablish));
+  const pill = el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "?"), "Cause not established");
+  const answer = answerCard("kind-causal", `Causal question · ${s.metricLabel} · ${s.scope}`, pill, "The data shows what changed, not why.", [el("div", { class: "facts" }, ...numbers.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.v), el("span", { class: "fact-l" }, f.l), el("span", { class: "fact-n" }, f.n))))], c.frame);
   const section = (id: string, title: string, body: HTMLElement) => el("section", { class: "card context", id }, el("h2", {}, title), body);
   const dig = remembered(
     "dig",
@@ -493,10 +478,10 @@ function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
       auditCard(),
     ),
   );
-  return [answer, bands, dig];
+  return [answer, ...renderFrame(c.frame), dig];
 }
 
-/** A blocked cut: say what is wrong in plain words, then offer the nearest thing that can run. */
+/** A blocked cut: say what is wrong in plain words, offer the nearest cut that can run, and keep the same frame. */
 function renderBlockedExec(spec: QuerySpec, outcome: ExecutionOutcome): HTMLElement[] {
   const fails = outcome.checks.filter((c) => c.status === "fail");
   const draftOnly = fails.length === 1 && fails[0]!.code === "V007";
@@ -507,32 +492,25 @@ function renderBlockedExec(spec: QuerySpec, outcome: ExecutionOutcome): HTMLElem
   if (draftOnly) actions.push(el("button", { class: "btn secondary small", type: "button", onclick: () => { execute({ ...spec, allowDraft: true }); resultsHost.focus(); } }, "Run anyway with draft metric"));
   if (blockedDims.length)
     actions.push(el("button", { class: "btn secondary small", type: "button", onclick: () => { execute({ ...spec, dimensions: spec.dimensions.filter((d) => !blockedDims.includes(d)) }); resultsHost.focus(); } }, `Run it without ${blockedDims.map((d) => registry.dimensions[d]!.label.toLowerCase()).join(" and ")}`));
+  const cut = `${metric?.label ?? "Query"}${spec.dimensions.length ? " · by " + spec.dimensions.map((d) => registry.dimensions[d]?.label.toLowerCase()).join(" and ") : ""}`;
+  const visual = [el("div", { class: "cutchip" }, el("span", { "aria-hidden": "true" }, "✕"), cut), actions.length ? el("div", { class: "actions" }, ...actions) : null];
+  const pill = el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "✕"), "Not calculated");
+  const frame = blockedFrame(spec, outcome.checks, registry);
   return [
-    el(
-      "article",
-      { class: "answer kind-blocked", id: "answer", "aria-labelledby": "answer-h" },
-      el("p", { class: "eyebrow" }, "Blocked by the registry", el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "✕"), "Not calculated")),
-      el("h2", { class: "finding", id: "answer-h" }, headline),
-      ...fails.map((f) => el("p", { class: "pp-sub" }, `${f.title}. ${f.message}`)),
-      draftOnly ? el("p", { class: "abt" }, "A draft metric has no certified definition yet. If you run it anyway, the result is labelled as uncertified.") : null,
-      actions.length ? el("div", { class: "actions" }, ...actions) : null,
-    ),
+    answerCard("kind-blocked", "Blocked by the registry", pill, headline, visual, frame),
+    ...renderFrame(frame),
     remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " the checks that ran")), el("div", { class: "dig-body" }, renderChecks(outcome.checks))),
   ];
 }
 
 function renderRefusedExec(reason: string, suggestions: string[]): HTMLElement[] {
+  const term = reason.match(/"([^"]+)"/)?.[1];
+  const pill = el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "✕"), "No guess made");
+  const frame = refusedFrame(reason, suggestions);
   return [
-    el(
-      "article",
-      { class: "answer kind-refused", id: "answer", "aria-labelledby": "answer-h" },
-      el("p", { class: "eyebrow" }, "Not answered", el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "✕"), "No guess made")),
-      el("h2", { class: "finding", id: "answer-h" }, "I can't answer that one yet."),
-      el("p", { class: "pp-sub" }, reason),
-      el("p", { class: "abt" }, el("span", {}, "To make it answerable: "), "define it once in the metric registry, with an owner and a formula, and it can be asked like any other."),
-      el("h3", { class: "steps-h" }, "What I can answer today"),
-      el("ul", { class: "plain" }, ...suggestions.map((t) => el("li", {}, t))),
-    ),
+    answerCard("kind-refused", "Not answered", pill, "I can't answer that one yet.", [el("div", { class: "cutchip" }, el("span", { "aria-hidden": "true" }, "?"), term ? `“${term}” has no governed definition` : "No governed definition")], frame),
+    ...renderFrame(frame),
+    remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " the metrics I can answer with")), el("div", { class: "dig-body" }, buildRegistry())),
   ];
 }
 

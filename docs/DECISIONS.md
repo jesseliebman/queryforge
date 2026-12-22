@@ -78,6 +78,7 @@
 - `buildExecutive` classifies each result (`compare`, `single`, `count`, `time`, `early`, plus causal, blocked and refused in the UI) and each kind has its own form. A comparison uses people out of ten, a story line, a keep/open pair and three steps. A too-early result shows a timeline to the first valid date. A blocked cut says why and offers the nearest cut that can run. Counts get a plain chart and no story.
 - **Symphony:** the "what holds up" card is computed by re-running the same governed query across plan (channel x plan), not asserted.
 - **Proportionate steps** live in the registry (`nextSteps`, `story`) beside each metric, so wording is governed with the metric. No step proposes a budget test before acquisition economics exist.
+- **One frame, one visual that varies.** A first version let the whole layout vary by question, so the second and third questions felt like different products. Every result now shares one frame: finding, visual, And / But / So, two takeaway cards, three steps, Dig in. Only the visual changes. Causal, blocked and refused answers have their own frame content (`causal.ts`, `frame.ts`), written in the same voice.
 - Rates are rounded on the answer and exact in the table and the audit record.
 - **Cost:** presentation logic grows by one form per kind. The shared machinery (metrics, validation, calculations, audit) is unchanged.
 

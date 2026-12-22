@@ -1,3 +1,4 @@
+import type { Frame } from "./frame";
 import { runQuery } from "./execute";
 import { fmt } from "./format";
 import type { Filter, QueryResult, QuerySpec, Registry, Row } from "./types";
@@ -20,6 +21,8 @@ export interface CausalSummary {
 
 export interface CausalResponse {
   summary: CausalSummary;
+  /** The shared frame: And / But / So, two takeaways, three steps. */
+  frame: Frame;
   metricId: string;
   event: string;
   eventLabel: string;
@@ -141,18 +144,33 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
     change: ev && pv && ev.v !== null && pv.v !== null && pctChange(pv.v, ev.v) !== null ? signed(pctChange(pv.v, ev.v) as number) : undefined,
   };
 
+  const dontKnow = [
+    `Whether anything in particular, such as an offer or campaign, produced the change in ${eventLabel}. Nothing in this data records who saw or received an offer, or what else changed that month.`,
+    "What the change would have been without it. There is no comparison group that was held back.",
+    "Whether the extra members are worth what they cost. Cost and revenue per member are not in this data.",
+  ];
+  const frame: Frame = {
+    and: "the change is real in this data",
+    but: "nothing here shows what produced it",
+    so: "settle the cause before repeating the offer",
+    left: { title: "What we know", lead: know[0] ?? "The change is visible in the data.", note: know.length > 1 ? `${know.length - 1} more under Dig in.` : undefined },
+    right: { title: "What we do not know", lead: dontKnow[0]!, note: `${dontKnow.length - 1} more under Dig in.` },
+    steps: [
+      { title: "Record who saw the offer", detail: "Capture exposure for each member, so a comparison is possible next time." },
+      { title: "Compare like with like", detail: "Other channels, plan mix and day-30 retention for the same months are under Dig in." },
+      { title: "Hold a group out", detail: "Withhold the next offer from a random share of the audience and compare." },
+    ],
+  };
+
   return {
     summary,
+    frame,
     metricId,
     event,
     eventLabel,
     scope,
     know,
-    dontKnow: [
-      `Whether anything in particular, such as an offer or campaign, produced the change in ${eventLabel}. Nothing in this data records who saw or received an offer, or what else changed that month.`,
-      "What the change would have been without it. There is no comparison group that was held back.",
-      "Whether the extra members are worth what they cost. Cost and revenue per member are not in this data.",
-    ],
+    dontKnow,
     wouldEstablish: [
       "A randomized holdout: withhold the offer from a random share of the audience and compare sign-ups, plan mix and day-30 retention against those who received it.",
       "A staged rollout with start dates chosen in advance, so some groups act as a comparison for others.",

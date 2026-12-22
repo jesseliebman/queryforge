@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AUDIT_VERSION, auditToMarkdown, buildCausalAudit, buildResultAudit, replayAudit } from "../src/core/audit";
 import { buildBrief } from "../src/core/brief";
 import { buildExecutive, cohortComposition } from "../src/core/executive";
+import { blockedFrame, refusedFrame } from "../src/core/frame";
 import { analyzeCausal } from "../src/core/causal";
 import { AS_OF, DEFAULT_SEED, daysUntilAsOf, generateMembers } from "../src/core/data";
 import { runQuery, wilson } from "../src/core/execute";
@@ -569,16 +570,63 @@ describe("AC-53..60 executive-first presentation", () => {
     expect(x.steps[2]!.detail).toMatch(/before proposing a controlled budget test/);
     expect(x.steps.map((s) => s.title + s.detail).join(" ")).not.toMatch(/test a small shift|move .* spend/i);
   });
-  it("chooses the presentation from the question, not one template for everything (AC-66)", () => {
-    expect(exec(hero).x.kind).toBe("compare");
-    expect(exec(spec({ metrics: ["retention_d90"] })).x.kind).toBe("single");
-    expect(exec(spec({ dimensions: ["platform"] })).x.kind).toBe("count");
-    expect(exec(spec({ metrics: ["retention_d90"], dimensions: ["signup_month"] })).x.kind).toBe("time");
-    expect(exec(spec({ metrics: ["retention_d90"], filters: [{ dimension: "signup_month", values: ["2025-12"] }] })).x.kind).toBe("early");
+  it("chooses the visual from the question, but every result shares one frame (AC-66, AC-69)", () => {
+    const cases: [string, QuerySpec][] = [
+      ["compare", hero],
+      ["single", spec({ metrics: ["retention_d90"] })],
+      ["count", spec({ dimensions: ["platform"] })],
+      ["time", spec({ metrics: ["retention_d90"], dimensions: ["signup_month"] })],
+      ["early", spec({ metrics: ["retention_d90"], filters: [{ dimension: "signup_month", values: ["2025-12"] }] })],
+    ];
+    for (const [kind, sp] of cases) {
+      const { x } = exec(sp);
+      expect(x.kind, kind).toBe(kind);
+      const f = x.frame;
+      for (const t of [f.and, f.but, f.so, f.left.title, f.left.lead, f.right.title, f.right.lead]) expect(t.length, `${kind}: ${t}`).toBeGreaterThan(3);
+      expect(f.steps, kind).toHaveLength(3);
+      for (const st of f.steps) {
+        expect(st.title.length).toBeGreaterThan(3);
+        expect(st.detail, kind).not.toMatch(/\{|\(\)|undefined/);
+      }
+      expect(JSON.stringify(f), kind).not.toMatch(/test a small shift/i);
+    }
+    // Only the visual differs: counts get no people and no compare-only story, yet still get the frame.
     const counts = exec(spec({ dimensions: ["platform"] })).x;
     expect(counts.people).toEqual([]);
     expect(counts.story).toBeUndefined();
-    expect(counts.steps).toEqual([]);
+    expect(counts.frame.and).toMatch(/brings \d+% of all sign-ups$/);
+    expect(counts.frame.steps[0]!.title).toBe("Check retention");
+  });
+  it("gives causal, blocked and refused answers the same frame (AC-69)", () => {
+    const c = analyzeCausal({ metricId: "members_signed_up", event: "2025-11", filters: [{ dimension: "channel", values: ["Paid Social"] }] }, rows, registry);
+    expect(c.frame.and).toBe("the change is real in this data");
+    expect(c.frame.but).toBe("nothing here shows what produced it");
+    expect(c.frame.left.title).toBe("What we know");
+    expect(c.frame.right.title).toBe("What we do not know");
+    expect(c.frame.steps).toHaveLength(3);
+    expect(JSON.stringify(c.frame)).not.toMatch(/caused by|proves/i);
+
+    const blockedSpec = spec({ metrics: ["paid_retention_d90"], dimensions: ["plan"] });
+    const out = runQuery(blockedSpec, rows, registry);
+    expect(out.result).toBeUndefined();
+    const b = blockedFrame(blockedSpec, out.checks, registry);
+    expect(b.and).toBe("Day-90 paid retention is a certified metric");
+    expect(b.but).toMatch(/^annual members prepay/);
+    expect(b.so).toBe("run it without plan");
+    expect(b.right.lead).toMatch(/Comparing plans on payment status would mislead/);
+    expect(b.left.lead).toBe("Day-90 paid retention can be cut by channel, platform, sign-up month and sign-up quarter.");
+    expect(b.steps).toHaveLength(3);
+    for (const st of b.steps) expect(st.title + st.detail).not.toMatch(/[{}]|\(\)/);
+
+    const draftSpec = spec({ metrics: ["activity_rate_d90_all"], dimensions: ["channel"] });
+    const d = blockedFrame(draftSpec, runQuery(draftSpec, rows, registry).checks, registry);
+    expect(d.but).toMatch(/is a draft, so it has no certified definition/);
+    expect(d.steps).toHaveLength(3);
+
+    const r = refusedFrame('"lifetime value" is not defined in the metric registry, so I won\'t guess a calculation for it.', ["Day-90 retention (active)", "Members signed up"]);
+    expect(r.but).toMatch(/^"lifetime value" is not defined/);
+    expect(r.left.lead).toBe("Day-90 retention (active), Members signed up.");
+    expect(r.steps.map((x) => x.title)).toEqual(["Name an owner", "Write the formula", "Add it to the registry"]);
   });
   it("says when a too-early result can first be measured (AC-67)", () => {
     const { x } = exec(spec({ metrics: ["retention_d90"], filters: [{ dimension: "signup_month", values: ["2025-12"] }] }));

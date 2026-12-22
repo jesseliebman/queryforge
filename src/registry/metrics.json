@@ -183,7 +183,29 @@
         "Cost per acquired member by channel."
       ],
       "shortLabel": "sign-ups",
-      "nextDecision": "Check whether the groups that bring the most sign-ups also keep them: ask for day-90 retention by the same cut."
+      "nextDecision": "Check whether the groups that bring the most sign-ups also keep them: ask for day-90 retention by the same cut.",
+      "story": {
+        "but": "volume says nothing about whether those members stayed or paid",
+        "so": "check retention for the same groups before treating volume as quality",
+        "open": {
+          "question": "Do the groups that bring the most sign-ups also keep them?",
+          "note": "Volume and retention can point in opposite directions."
+        }
+      },
+      "nextSteps": [
+        {
+          "title": "Check retention",
+          "detail": "Run day-90 retention by the same grouping."
+        },
+        {
+          "title": "Add acquisition economics",
+          "detail": "Bring in cost per acquired member by channel."
+        },
+        {
+          "title": "Re-run as members join",
+          "detail": "Sign-up counts keep changing until the period closes."
+        }
+      ]
     },
     {
       "id": "eligible_d30",

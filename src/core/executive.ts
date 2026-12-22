@@ -3,6 +3,8 @@ import { fmt, fmtRange } from "./format";
 import { MIN_SAMPLE } from "./validate";
 import { runQuery } from "./execute";
 import { AS_OF } from "./data";
+import type { Frame, Step } from "./frame";
+export type { Frame, Step } from "./frame";
 import type { QueryResult, QuerySpec, RawMetric, Registry, ResultRow, Row } from "./types";
 
 export type Level = "good" | "caution" | "open";
@@ -38,11 +40,6 @@ export interface RankRow {
 
 /** The shape of the answer decides how it is presented. One design philosophy, different presentations. */
 export type ResultKind = "compare" | "single" | "count" | "time" | "early" | "sparse";
-
-export interface Step {
-  title: string;
-  detail: string;
-}
 
 export interface PersonRow {
   label: string;
@@ -87,6 +84,8 @@ export interface ExecutiveSummary {
   open?: { lead: string; note: string };
   /** Next steps in proportion to the evidence. */
   steps: Step[];
+  /** The frame every result shares: And / But / So, two takeaways, three steps. */
+  frame: Frame;
   /** When nothing can be measured yet: when it can. */
   early?: { first: string; all: string; days: number; asOf: string; n: number };
   nextDecision: string;
@@ -184,10 +183,10 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   let people: PersonRow[] = [];
   if (kind === "compare") people = [person(top!, true), person(bottom!, false)];
   else if (kind === "single" && isPercent && result.rows[0]?.values[m.id] != null) people = [person(result.rows[0]!, true)];
-  if (kind === "compare" && m.story) {
+  if (kind === "compare" && m.story?.headline) {
     const ratio = (top!.values[m.id] as number) / ((bottom!.values[m.id] as number) || 1);
     const more = separate && ratio >= 1.5 ? "far more" : "more";
-    headline = separate ? m.story.headline.replace("{top}", label(top!, dims)).replace("{bottom}", label(bottom!, dims)).replace("{more}", more) : `${label(top!, dims)} and ${label(bottom!, dims)} are too close to call.`;
+    headline = separate ? m.story!.headline!.replace("{top}", label(top!, dims)).replace("{bottom}", label(bottom!, dims)).replace("{more}", more) : `${label(top!, dims)} and ${label(bottom!, dims)} are too close to call.`;
   }
   const perTen = m.story?.perTen ?? "";
 
@@ -323,6 +322,54 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
       level: "open",
     });
 
+  // ---- the shared frame: the same shape for every kind; only the content differs ----
+  const sumAll = result.rows.reduce((a, r) => a + (typeof r.values[m.id] === "number" ? (r.values[m.id] as number) : 0), 0);
+  const openFromMetric = (lead?: string): { lead: string; note: string } => ({ lead: lead ?? m.limits?.[0] ?? brief.doesNotEstablish[0] ?? "This describes the data, not the causes.", note: brief.doesNotEstablish[1] ?? "" });
+  const fill = (list: Step[]): Step[] => {
+    const generic: Step[] = [
+      { title: "Add acquisition economics", detail: "Bring in cost per acquired member and payback by channel." },
+      { title: "Refresh as the data matures", detail: "Re-run once more members reach the measured age." },
+      { title: "Evaluate before acting", detail: "Judge whether the finding changes a decision before proposing a change." },
+    ];
+    return [...list, ...generic.filter((g) => !list.some((l) => l.title === g.title))].slice(0, 3);
+  };
+  let frame: Frame;
+  if (kind === "compare" && story && keep && open) {
+    frame = { and: story.and, but: story.but, so: story.so, left: { title: "What holds up", ...keep }, right: { title: "What is still open", ...open }, steps: fill(steps) };
+  } else if (kind === "early") {
+    const e = early;
+    frame = {
+      and: `${e ? e.n.toLocaleString("en-US") : "these"} ${unit} joined too recently to have reached day ${m.maturity?.days ?? ""}`.trim(),
+      but: "counting them now would only count days they have not lived yet",
+      so: e ? `come back on ${new Date(e.first + "T00:00:00Z").toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })}` : "come back once they are old enough",
+      left: { title: "What we can say", lead: e ? `${e.n.toLocaleString("en-US")} ${unit} signed up in this period.` : `Some ${unit} signed up in this period.`, note: "Sign-up counts are exact; only the later outcome is not yet measurable." },
+      right: { title: "What we cannot say yet", lead: `How many will still be active at day ${m.maturity?.days ?? ""}.`.replace("day .", "the measured day."), note: "A value now would look like 0% and be wrong." },
+      steps: [
+        { title: "Re-run when the first reach the age", detail: e ? `The earliest sign-ups can be measured on ${e.first}.` : "As soon as anyone is old enough." },
+        { title: "Re-run when everyone has", detail: e ? `All of them can be measured by ${e.all}.` : "When the whole period has matured." },
+        { title: "Compare an earlier cohort", detail: "Read how an older month looked at the same age." },
+      ],
+    };
+  } else {
+    const lead = top ?? result.rows[0];
+    const proofs = kind === "single" && lead ? [{ value: val(lead), label: `${lead.n.toLocaleString("en-US")} ${unit} measured` }] : [top, bottom].filter((r): r is ResultRow => !!r && (kind !== "sparse" || r === top)).map((r) => ({ value: val(r), label: label(r, dims) }));
+    const share = kind === "count" && top && sumAll ? Math.round(((top.values[m.id] as number) / sumAll) * 100) : null;
+    const andText = kind === "count" && top ? `${label(top, dims)} brings ${share}% of all ${short(m)}` : kind === "time" && top ? `${label(top, dims)} is highest at ${val(top)}` : kind === "single" && lead ? `it is measured on ${lead.n.toLocaleString("en-US")} ${unit}` : top ? `${label(top, dims)} is the only group with enough ${unit}` : `no group has enough ${unit} yet`;
+    const butText = kind === "time" && thin.length ? `${thin.map((r) => label(r, dims)).join(" and ")} ${thin.length > 1 ? "are" : "is"} too new to read` : (m.story?.but ?? lowerFirst(openFromMetric().lead));
+    const o = m.story?.open;
+    frame = {
+      and: andText,
+      but: butText,
+      so: m.story?.so ?? lowerFirst(m.nextDecision ?? brief.informs),
+      left: { title: "What the data shows", lead: headline, proofs, note: facts[0]?.note },
+      right: { title: "What is still open", ...(o ? { lead: o.question.replace("{top}", top ? label(top, dims) : "the leader"), note: o.note } : openFromMetric()) },
+      steps: fill(steps),
+    };
+  }
+  function lowerFirst(t: string) {
+    return t.startsWith('"') ? t : t.charAt(0).toLowerCase() + t.slice(1);
+  }
+
   return {
     definition: `${m.label}${dims.length ? " · by " + dims.map((d) => reg.dimensions[d]!.label.toLowerCase()).join(" and ") : ""}${spec.filters.length ? " · " + spec.filters.map((f) => f.values.join(" or ")).join(", ") : ""}`,
     headline,
@@ -342,7 +389,8 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
     keep,
     open,
     early,
-    steps,
+    steps: frame.steps,
+    frame,
     nextDecision: m.nextDecision ?? brief.informs,
     context,
     strengthen: brief.evidenceNeeded,

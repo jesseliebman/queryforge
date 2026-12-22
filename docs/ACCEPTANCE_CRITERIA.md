@@ -126,8 +126,9 @@ Principle: the amount of detail follows the reader's intent. Level 1 is the answ
 | AC-63 | A comparison between two groups is shown as people out of ten with the exact rounded rate beside them | U/E |
 | AC-64 | The comparison is told as And / But / So, and states whether the gap survives within the same plan, computed through the governed engine | U/E |
 | AC-65 | Next steps are in proportion to the evidence: economics, then cohort refresh, then an evaluation; no budget test is proposed before economics | U/E |
-| AC-66 | The presentation follows the question: comparison, single value, count, time cut, too early, causal, blocked and refused each have their own form; counts have no people or story | U/E |
+| AC-66 | The visual in the middle follows the question (people, bars over time, timeline, numbers, blocked cut); counts get no people and no compare-only story | U/E |
 | AC-67 | A too-early result says when it can first and fully be measured, and is n/a, not 0% | U/E |
+| AC-69 | Every question, including causal, blocked and refused, uses the same frame in the same order: finding, visual, And / But / So, two takeaway cards, three steps, Dig in | U/E |
 | AC-68 | A gap inside sampling noise is called too close to call, not a leader | U |
 
 ## Out of scope for this phase
