@@ -139,6 +139,9 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   const peak = Math.max(0, ...ordered.map((r) => r.range?.[1] ?? r.value ?? 0));
   const scaleMax = isPercent ? Math.min(1, Math.ceil(peak * 10) / 10 || 1) : peak || 1;
 
+  /** True only when the two 95% ranges do not overlap. */
+  const clearLead = (a: ResultRow, b: ResultRow) => !!a.ranges[m.id] && !!b.ranges[m.id] && a.ranges[m.id]![0] > b.ranges[m.id]![1];
+
   // ---- headline and the facts under it ----
   let headline: string;
   const facts: Fact[] = [];
@@ -147,10 +150,12 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
     facts.push({ label: m.label, value: "n/a", note: "No one matched is old enough yet. This is not 0%." });
   } else if (!dims.length) {
     const r = result.rows[0]!;
-    headline = m.additive || !isPercent ? `${val(r)} ${short(m)}.` : `${cap(short(m))} is ${val(r)}.`;
+    headline = isPercent && r.n < MIN_SAMPLE ? `Only ${r.n} ${unit} measured: too few to rely on.` : m.additive || !isPercent ? `${val(r)} ${short(m)}.` : `${cap(short(m))} is ${val(r)}.`;
     facts.push({ label: m.label, value: val(r), note: `${r.n.toLocaleString("en-US")} ${unit} measured${rangeText(r) ? " · " + rangeText(r) : ""}` });
   } else if (top && bottom && top !== bottom) {
-    headline = isTime ? `${cap(short(m))} is highest for ${top.dims[dims[0]!]}.` : m.additive ? `${label(top, dims)} brings the most ${short(m)}.` : `${label(top, dims)} leads on ${short(m)}.`;
+    const timeDim = dims.find((d) => d === "signup_month" || d === "signup_quarter")!;
+    const timeWord = timeDim ? reg.dimensions[timeDim]!.label.toLowerCase() : "";
+    headline = isTime ? (m.additive ? `${label(top, dims)} brought the most ${short(m)}.` : clearLead(top, bottom) ? `${cap(short(m))} is highest for ${label(top, dims)}.` : `${cap(short(m))} does not clearly differ by ${timeWord}.`) : m.additive ? `${label(top, dims)} brings the most ${short(m)}.` : `${label(top, dims)} leads on ${short(m)}.`;
     facts.push({ label: label(top, dims), value: val(top), note: `${top.n.toLocaleString("en-US")} ${unit}${rangeText(top) ? " · " + rangeText(top) : ""}` });
     facts.push({ label: label(bottom, dims), value: val(bottom), note: `${bottom.n.toLocaleString("en-US")} ${unit}${rangeText(bottom) ? " · " + rangeText(bottom) : ""}` });
   } else if (top) {
@@ -162,9 +167,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   }
 
   // ---- what kind of answer is this? The kind decides how it is shown. ----
-  const lo = (r: ResultRow) => r.ranges[m.id]?.[0];
-  const hi = (r: ResultRow) => r.ranges[m.id]?.[1];
-  const separate = !!(top && bottom && lo(top) !== undefined && hi(bottom) !== undefined && lo(top)! > hi(bottom)!);
+  const separate = !!(top && bottom && clearLead(top, bottom));
   let kind: ResultKind;
   if (noOneOld && ranked.length === 0) kind = "early";
   else if (!dims.length) kind = "single";
@@ -182,7 +185,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   });
   let people: PersonRow[] = [];
   if (kind === "compare") people = [person(top!, true), person(bottom!, false)];
-  else if (kind === "single" && isPercent && result.rows[0]?.values[m.id] != null) people = [person(result.rows[0]!, true)];
+  else if (kind === "single" && isPercent && result.rows[0]?.values[m.id] != null && result.rows[0].n >= MIN_SAMPLE) people = [person(result.rows[0]!, true)];
   if (kind === "compare" && m.story?.headline) {
     const ratio = (top!.values[m.id] as number) / ((bottom!.values[m.id] as number) || 1);
     const more = separate && ratio >= 1.5 ? "far more" : "more";
@@ -203,19 +206,24 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
       const within = runQuery({ ...spec, dimensions: [spec.dimensions[0]!, covId] }, rows, reg).result;
       const proofs: { value: string; label: string }[] = [];
       let holds = !!within;
+      let thinCell = false;
       for (const v of cov.values) {
         const a = within?.rows.find((r) => r.dims[spec.dimensions[0]!] === top!.dims[spec.dimensions[0]!] && r.dims[covId] === v);
         const b = within?.rows.find((r) => r.dims[spec.dimensions[0]!] === bottom!.dims[spec.dimensions[0]!] && r.dims[covId] === v);
-        if (!a || !b || a.n < MIN_SAMPLE || b.n < MIN_SAMPLE || a.values[m.id] == null || b.values[m.id] == null) { holds = false; continue; }
+        if (!a || !b || a.n < MIN_SAMPLE || b.n < MIN_SAMPLE || a.values[m.id] == null || b.values[m.id] == null) { holds = false; thinCell = true; continue; }
         proofs.push({ value: `${pct0(a.values[m.id] as number)} vs ${pct0(b.values[m.id] as number)}`, label: `${v} ${cov.label.toLowerCase()}` });
-        if (!(lo(a)! > hi(b)!)) holds = false;
+        if (!clearLead(a, b)) holds = false;
       }
       if (proofs.length) {
         const covWord = cov.label.toLowerCase();
-        keep = holds
+        const names = `${label(top!, dims)} and ${label(bottom!, dims)}`;
+        // Say only what was tested. An overlap inside one plan is not evidence that plan explains the gap.
+        keep = !separate
+          ? { lead: "The gap is within sampling noise.", proofs, note: `Holding ${covWord} fixed does not change that: treat ${names} as level.` }
+          : holds
           ? { lead: `The gap is not just who picked which ${covWord}.`, proofs, note: `${label(top!, dims)} first. Same ${covWord}, same gap, so ${covWord} mix does not explain it.` }
-          : { lead: `The gap changes once ${covWord} is held fixed.`, proofs, note: `Part of the difference between ${label(top!, dims)} and ${label(bottom!, dims)} comes down to ${covWord}.` };
-        andLine = holds ? `it holds inside the same ${covWord}` : `it does not hold inside every ${covWord}`;
+          : { lead: "The overall gap is larger than sampling noise.", proofs, note: thinCell ? `Too few ${unit} to test it inside every ${covWord}, so ${covWord} mix could still explain part of it.` : `It is not clear inside every ${covWord}, so ${covWord} mix could explain part of it.` };
+        andLine = !separate ? "the gap is within sampling noise" : holds ? `it holds inside the same ${covWord}` : thinCell ? `the gap is larger than sampling noise, though too few ${unit} to test inside every ${covWord}` : `the gap is larger than sampling noise, though not inside every ${covWord}`;
       }
     }
     if (!keep) {
@@ -224,7 +232,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
     }
   }
   const story = kind === "compare" && m.story && andLine ? { and: andLine, but: m.story.but, so: m.story.so } : undefined;
-  const open = kind === "compare" && m.story ? { lead: m.story.open.question.replace("{top}", label(top!, dims)), note: m.story.open.note } : undefined;
+  const open = kind === "compare" && m.story ? !separate ? splitNote(m.story.open.note) : { lead: m.story.open.question.replace("{top}", label(top!, dims)), note: m.story.open.note } : undefined;
 
   // ---- too early to tell: when can it be measured? ----
   let early: ExecutiveSummary["early"];
@@ -354,7 +362,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
     const lead = top ?? result.rows[0];
     const proofs = kind === "single" && lead ? [{ value: val(lead), label: `${lead.n.toLocaleString("en-US")} ${unit} measured` }] : [top, bottom].filter((r): r is ResultRow => !!r && (kind !== "sparse" || r === top)).map((r) => ({ value: val(r), label: label(r, dims) }));
     const share = kind === "count" && top && sumAll ? Math.round(((top.values[m.id] as number) / sumAll) * 100) : null;
-    const andText = kind === "count" && top ? `${label(top, dims)} brings ${share}% of all ${short(m)}` : kind === "time" && top ? `${label(top, dims)} is highest at ${val(top)}` : kind === "single" && lead ? `it is measured on ${lead.n.toLocaleString("en-US")} ${unit}` : top ? `${label(top, dims)} is the only group with enough ${unit}` : `no group has enough ${unit} yet`;
+    const andText = kind === "count" && top ? `${label(top, dims)} brings ${share}% of ${spec.filters.length ? "the" : "all"} ${short(m)}${spec.filters.length ? " shown" : ""}` : kind === "time" && top ? (m.additive || separate ? `${label(top, dims)} is highest at ${val(top)}` : `the highest and lowest 95% ranges overlap`) : kind === "single" && lead ? `it is measured on ${lead.n.toLocaleString("en-US")} ${unit}` : top ? `${label(top, dims)} is the only group with enough ${unit}` : `no group has enough ${unit} yet`;
     const butText = kind === "time" && thin.length ? `${thin.map((r) => label(r, dims)).join(" and ")} ${thin.length > 1 ? "are" : "is"} too new to read` : (m.story?.but ?? lowerFirst(openFromMetric().lead));
     const o = m.story?.open;
     frame = {
@@ -362,9 +370,14 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
       but: butText,
       so: m.story?.so ?? lowerFirst(m.nextDecision ?? brief.informs),
       left: { title: "What the data shows", lead: headline, proofs, note: facts[0]?.note },
-      right: { title: "What is still open", ...(o ? { lead: o.question.replace("{top}", top ? label(top, dims) : "the leader"), note: o.note } : openFromMetric()) },
+      right: { title: "What is still open", ...(!o ? openFromMetric() : /\{top\}/.test(o.question) ? splitNote(o.note) : { lead: o.question, note: o.note }) },
       steps: fill(steps),
     };
+  }
+  /** "Is {top} the better buy?" needs a leading group. Without one, lead with the limitation itself. */
+  function splitNote(t: string): { lead: string; note: string } {
+    const [first, ...rest] = t.split(/(?<=\.)\s/);
+    return { lead: first!, note: rest.join(" ") };
   }
   function lowerFirst(t: string) {
     return t.startsWith('"') ? t : t.charAt(0).toLowerCase() + t.slice(1);

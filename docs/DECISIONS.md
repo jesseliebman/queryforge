@@ -82,5 +82,10 @@
 - Rates are rounded on the answer and exact in the table and the audit record.
 - **Cost:** presentation logic grows by one form per kind. The shared machinery (metrics, validation, calculations, audit) is unchanged.
 
+## ADR-021: Refuse what was asked for and is not there
+- The planner matched the words it knew and ignored the rest, so "retention by country" returned the overall rate with a "Trusted result" label. A right number for the wrong question is the failure this product exists to prevent.
+- After matching, the planner looks for an unrecognized word after "by", "for", "in" and similar, for a short list of cuts the data lacks, and for years other than 2025. If it finds one it refuses and names the word.
+- **Tradeoff:** it will sometimes refuse a harmless phrasing. That costs a rewording; the alternative costs a wrong decision.
+
 ## Later list
 LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; Firefox and Safari E2E; user-defined metrics.

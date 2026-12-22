@@ -7,8 +7,8 @@ Date: 2026-12-21 · Build: v0.2.0 (subscription rebuild, branch `feat/subscripti
 ## Automated
 | Gate | Result |
 |---|---|
-| `npm test` | 86 tests passing: 65 core, audit and executive summary (`tests/core.test.ts`) and 21 accessibility (`tests/a11y.test.ts`, axe over every UI state in both views) |
-| `npm run e2e` | 28 real-browser tests (Playwright driving Chrome against the production build) passing locally |
+| `npm test` | 93 tests passing: 72 core, audit and executive summary (`tests/core.test.ts`) and 21 accessibility (`tests/a11y.test.ts`, axe over every UI state in both views) |
+| `npm run e2e` | 29 real-browser tests (Playwright driving Chrome against the production build) passing locally |
 | `npm run typecheck` | clean (`strict`, `noUncheckedIndexedAccess`) |
 | `npm run build` | succeeds |
 | Mutation check | Lightening the muted text colour made the contrast E2E fail (`color-contrast` on three elements); reverted |
@@ -35,6 +35,7 @@ A second test completes the same journey with the keyboard alone (Tab, Arrow, En
 | AC-49 | Met | E2E: no horizontal page scroll at 320 and 375 px across every example, including the chosen result |
 | AC-50 | Met | E2E: no external requests, nothing stored; `<img onerror>` typed into the box renders as text |
 | AC-53..69 | Met | executive summary unit tests; E2E journey asserts the headline, numbers, caution sentence, indicators, visible Level 2 lines, closed evidence, the previous layout's four-part brief, and the audit matching the screen; axe with contrast in both views with everything open; reflow at 320 px with evidence open |
+| AC-70..73 | Met | unit tests for each unscripted-question defect, plus an E2E check that "retention by country" is refused by name with no number shown |
 | AC-51 | Met locally | typecheck, unit, build, E2E pass; CI to confirm on the pull request |
 | AC-52 | Met | README, ARCHITECTURE, DECISIONS (ADR-012..018) and this log updated |
 
@@ -44,7 +45,12 @@ Product acceptance by the owner, and an unprompted run-through by Jean (can they
 ## What is real and what is not
 Real and tested: the registry, validation, reconciliation, maturity and mix checks, Wilson ranges, decision brief, causal examinations, audit export and replay. Not real: the language understanding is a rule-based planner with a fixed vocabulary (no LLM); the SQL is generated for display and the engine runs in memory; the data is synthetic; causal questions are examined descriptively, not estimated.
 
+## Release review (2026-12-22)
+About 40 questions outside the advertised examples were run through the planner and engine. Several returned a confident answer to a different question, and are fixed: unknown cuts, filters and years were silently dropped ("by country" returned the overall rate, marked trusted); two named groups were pooled into one number; "why did" questions were answered as counts; ordinary months were called a real change; plan mix was blamed without evidence; a month was named the leader on 47 members with overlapping ranges.
+
 ## Known gaps
+- "Which channel has the lowest..." is answered with the highest first; the lowest is shown beside it but not headlined.
+- A cut named in words the planner does not recognize, without "by", "for" or "in", may still be ignored. "How I read your question" under Dig in always shows what was used.
 - E2E runs in Chrome only, not Firefox or Safari, and at two phone widths rather than on real devices.
 - No testing with a real screen reader (NVDA, JAWS, VoiceOver); announcements are verified as DOM text in a live region and by focus behaviour.
 - The planner understands a fixed set of phrasings; a differently worded question may be refused. Where a question names two things at once, clarification replaces the metric list with the chosen definition.

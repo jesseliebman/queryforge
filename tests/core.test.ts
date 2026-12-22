@@ -435,6 +435,34 @@ describe("AC-40..45 planner and examples", () => {
       if (p.status === "refused") expect(p.suggestions.length).toBeGreaterThan(0);
     }
   });
+  it("refuses a cut, filter or year the data does not have, instead of dropping it (AC-70)", () => {
+    const cases: [string, string][] = [
+      ["Day 90 retention by country", "country"],
+      ["Day 90 retention by region", "region"],
+      ["How many members signed up in Germany?", "germany"],
+      ["How many sign-ups in 2024?", "2024"],
+      ["Did the March promotion cause the jump in Email sign-ups?", "email"],
+      ["Which campaign brought the most sign-ups?", "campaign"],
+      ["Who sticks around by age?", "age"],
+    ];
+    for (const [q, word] of cases) {
+      const p = plan(q);
+      expect(p.status, q).toBe("refused");
+      if (p.status === "refused") { expect(p.why, q).toBe("scope"); expect(p.reason.toLowerCase(), q).toContain(`"${word}"`); }
+    }
+    for (const q of ["Day 90 retention by channel for annual plans", "How many sign-ups in 2025?", "Day 30 retention for new members in the last quarter", "How many people joined by platform in June?".replace("joined", "signed up"), "Compare day 90 retention across channels", "Show me sign-ups per month for iOS"]) expect(plan(q).status, q).toBe("ok");
+  });
+  it("compares named groups instead of pooling them, and does not group by a value already fixed (AC-71)", () => {
+    const two = ok(plan("Compare day 90 retention for Referral and Paid Social"));
+    expect(two.spec.dimensions).toEqual(["channel"]);
+    expect(two.assumptions.join(" ")).toMatch(/compared them instead of combining/);
+    expect(ok(plan("Day 90 retention by channel for annual plans")).spec.dimensions).toEqual(["channel"]);
+  });
+  it("treats a why question as causal (AC-72)", () => {
+    const p = plan("Why did sign-ups drop in February?");
+    expect(p.status).toBe("causal");
+    if (p.status === "causal") expect(p.event).toBe("2025-02");
+  });
   it("sends planner output through validation and never sets the draft override (AC-42/43)", () => {
     const p = ok(plan("Day 90 activity rate including recent sign-ups by channel"));
     expect(p.spec.allowDraft).toBeFalsy();
@@ -627,6 +655,44 @@ describe("AC-53..60 executive-first presentation", () => {
     expect(r.but).toMatch(/^"lifetime value" is not defined/);
     expect(r.left.lead).toBe("Day-90 retention (active), Members signed up.");
     expect(r.steps.map((x) => x.title)).toEqual(["Name an owner", "Write the formula", "Add it to the registry"]);
+  });
+  it("says a causal change is real only when it leaves the range earlier months covered (AC-72)", () => {
+    const at = (event: string, ch: string) => analyzeCausal({ metricId: "members_signed_up", event, filters: [{ dimension: "channel", values: [ch] }] }, rows, registry);
+    expect(at("2025-11", "Paid Social").frame.and).toBe("the change is real in this data");
+    const quiet = at("2025-11", "Referral");
+    expect(quiet.frame.and).not.toMatch(/real/);
+    expect(quiet.canExamine.map((e) => e.detail).join(" ")).toMatch(/inside the range/);
+    expect(quiet.canExamine.map((e) => e.detail).join(" ")).toMatch(/larger move was in the other channels/);
+    expect(quiet.canExamine.map((e) => e.detail).join(" ")).toMatch(/plan mix barely moved/);
+    expect(at("2025-01", "Referral").frame.but).toMatch(/no earlier month/);
+    expect(JSON.stringify(at("2025-03", "Referral"))).toMatch(/also old enough to measure at day 90/);
+    expect(JSON.stringify(at("2025-11", "Paid Social"))).toMatch(/Day 90 cannot be measured for all November 2025/);
+  });
+  it("does not name a leading month, or blame plan mix, when the ranges overlap (AC-73)", () => {
+    const month = exec(spec({ metrics: ["retention_d90"], dimensions: ["signup_month"] })).x;
+    expect(month.headline).toBe("Day-90 retention does not clearly differ by sign-up month.");
+    expect(month.frame.and).toMatch(/overlap/);
+    expect(exec(spec({ dimensions: ["signup_month"] })).x.headline).toMatch(/brought the most sign-ups\.$/);
+    const platform = exec(spec({ metrics: ["retention_d90"], dimensions: ["platform"] })).x;
+    expect(JSON.stringify(platform.frame)).not.toMatch(/comes down to plan/);
+    expect(platform.frame.and).toMatch(/within sampling noise/);
+    expect(platform.frame.right.lead).not.toMatch(/better buy/);
+    const some = exec(spec({ dimensions: ["platform"], filters: [{ dimension: "platform", values: ["iOS", "Android"] }] })).x;
+    expect(some.frame.and).toMatch(/of the sign-ups shown$/);
+  });
+  it("does not headline a rate from a handful of members, and never names a missing leader (AC-73)", () => {
+    const pod = exec(spec({ metrics: ["retention_d90"], filters: [{ dimension: "channel", values: ["Podcast"] }] })).x;
+    expect(pod.headline).toBe("Only 18 members measured: too few to rely on.");
+    expect(pod.people).toEqual([]);
+    for (const metric of ["retention_d30", "retention_d90", "paid_retention_d90"]) expect(JSON.stringify(exec(spec({ metrics: [metric] })).x.frame)).not.toMatch(/Is (Total|the leader)/);
+  });
+  it("frames each kind of refusal truthfully (AC-70)", () => {
+    const none = refusedFrame("I couldn't match your question to any governed metric.", ["Members signed up"], "unmatched");
+    expect(none.and).not.toMatch(/understood/);
+    expect(none.but).toMatch(/^I /);
+    const scope = refusedFrame('This data cannot be split by "country".', [], "scope", ["channel", "plan"]);
+    expect(scope.left.lead).toBe("I can split results by channel and plan.");
+    for (const f of [none, scope]) expect(f.steps).toHaveLength(3);
   });
   it("says when a too-early result can first be measured (AC-67)", () => {
     const { x } = exec(spec({ metrics: ["retention_d90"], filters: [{ dimension: "signup_month", values: ["2025-12"] }] }));

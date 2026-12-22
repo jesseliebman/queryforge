@@ -14,9 +14,12 @@ export interface Clarification {
   chosen?: string;
 }
 
+/** Why a question was refused: a term we know but do not define, nothing recognized, or a cut or period the data does not have. */
+export type RefusalKind = "undefined" | "unmatched" | "scope";
+
 export type PlanResult =
   | ({ status: "ok"; spec: QuerySpec; clarification?: Clarification } & Interpretation)
-  | { status: "refused"; reason: string; suggestions: string[] }
+  | { status: "refused"; reason: string; suggestions: string[]; why?: RefusalKind }
   | { status: "clarify"; clarification: Clarification; draft: Draft }
   | { status: "causal"; metricId: string; dimensions: string[]; filters: Filter[]; event?: string; reason?: string; assumptions: string[] };
 
@@ -39,7 +42,40 @@ export interface Planner {
 /** Business terms we recognize but deliberately do not define. Better to refuse than to guess. */
 const UNSUPPORTED_TERMS = ["profit", "margin", "ltv", "lifetime value", "clv", "churn", "churn rate", "conversion", "conversion rate", "roas", "cac", "cost per acquisition", "customer acquisition cost", "revenue", "arpu", "mrr", "forecast", "predict", "traffic", "sessions"];
 
-const CAUSAL_TRIGGERS = ["cause", "caused", "causes", "causing", "because of", "due to", "led to", "result of", "impact of", "effect of", "responsible for"];
+const CAUSAL_TRIGGERS = ["cause", "caused", "causes", "causing", "because of", "due to", "led to", "result of", "impact of", "effect of", "responsible for", "why did", "why were", "why was", "why are", "why is"];
+
+/** Words that carry no scope of their own, so finding one after "by" or "in" does not mean a cut was missed. */
+const FILLER = new Set(
+  ("a an the our my your their its all any each every both either only just new recent most least best worst highest lowest fewest more less first last next this that these those same different " +
+    "total overall average actually really still not and or versus vs to of on at as with from in by per for across between among within during than then which what who whom whose where when how " +
+    "is are was were be been being do does did has have had can could should would will many much long " +
+    "customer customers member members user users people person subscriber subscribers signup signups sign ups up joined joining joins join company business product app data dataset number numbers count counts rate rates share percent percentage " +
+    "acquisition group groups cohort cohorts type types kind kinds period year calendar time date day days week weeks 30 90 2025 change changes jump increase decrease drop rise fall growth spike lift dip decline " +
+    "me us we you it they them show tell give compare active paid paying stick stay").split(" "),
+);
+
+/** Common cuts this dataset does not have. Named without a preposition ("retention country") they would otherwise vanish. */
+const MISSING_CUTS = ["country", "countries", "region", "regions", "city", "cities", "state", "states", "market", "markets", "language", "languages", "age", "gender", "campaign", "campaigns", "creative", "segment", "segments", "persona", "industry", "week", "weekly", "daily"];
+
+/**
+ * Finds a cut, filter or year the visitor asked for that this data does not have.
+ * Without this the planner would drop the word and return a wider number that looks like the answer.
+ */
+function missingScope(text: string, known: string[]): string | undefined {
+  const year = text.match(/\b(?:19|20)\d\d\b/g)?.find((y) => y !== "2025");
+  if (year) return year;
+  let rest = ` ${text} `;
+  for (const k of [...known].sort((a, b) => b.length - a.length)) rest = rest.replace(new RegExp(`(^|[^a-z0-9])${esc(k)}(?=[^a-z0-9]|$)`, "g"), "$1#");
+  const named = MISSING_CUTS.find((w) => has(rest, w));
+  if (named) return named;
+  for (const m of rest.matchAll(/\b(?:by|per|for|from|in|across|among|between|versus|vs)\s+((?:[a-z0-9#']+\s*){1,3})/g)) {
+    for (const w of m[1]!.trim().split(/\s+/)) {
+      if (w.includes("#")) break;
+      if (!FILLER.has(w)) return w;
+    }
+  }
+  return undefined;
+}
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
@@ -55,6 +91,8 @@ function matchConcept(text: string, reg: Registry): { concept: RawConcept; word:
   }
   return undefined;
 }
+
+const matchedAnything = (metrics: string[], text: string, reg: Registry) => metrics.length > 0 || !!matchConcept(text, reg);
 
 export const RuleBasedPlanner: Planner = {
   name: "Rule-based planner (no LLM)",
@@ -90,6 +128,7 @@ export const RuleBasedPlanner: Planner = {
         status: "refused",
         reason: `"${unsupported.join('", "')}" is not defined in the metric registry, so I won't guess a calculation for it.`,
         suggestions,
+        why: "undefined",
       };
     }
 
@@ -124,12 +163,42 @@ export const RuleBasedPlanner: Planner = {
       if (has(text, name)) addFilter("signup_month", `2025-${String(i + 1).padStart(2, "0")}`);
     });
 
+    // A single value already fixes its dimension, so "by channel for annual plans" groups by channel only.
+    // Two or more values with nothing to group by ("Referral and Paid Social") are a comparison, not one pooled number.
+    for (const f of filters) {
+      const at = useDims.indexOf(f.dimension);
+      if (f.values.length === 1 && at >= 0) useDims.splice(at, 1);
+    }
+    const several = filters.find((f) => f.values.length > 1);
+    if (several && useDims.length === 0) {
+      useDims.push(several.dimension);
+      assumptions.push(`You named ${several.values.join(" and ")}, so I compared them instead of combining them.`);
+    }
+
     const describe = (ms: string[], pre: Interpretation): Interpretation => {
       const interp = [`Metrics: ${ms.map((id) => reg.byId.get(id)!.label).join(", ")}`, ...pre.interpretation];
       for (const f of filters) interp.push(`Filter: ${reg.dimensions[f.dimension]!.label} is ${f.values.join(" or ")}`);
       interp.push(useDims.length ? `Grouped by: ${useDims.map((d) => reg.dimensions[d]!.label).join(", ")}` : "No grouping (single total)");
       return { interpretation: interp, assumptions: [...pre.assumptions, `Data covers ${reg.dataset.period.toLowerCase()}, as of ${reg.dataset.asOf}.`] };
     };
+
+    const known = [
+      ...reg.metrics.flatMap((m) => m.synonyms),
+      ...Object.values(reg.dimensions).flatMap((d) => [...d.synonyms, ...d.values.map((v) => v.toLowerCase())]),
+      ...reg.concepts.flatMap((c) => c.triggers),
+      ...MONTHS,
+      "last quarter", "q1", "q2", "q3", "q4", "promotion", "promo", "offer", "discount", "sale",
+      ...MONTHS.map((x) => `${x} promotion`),
+    ];
+    const missing = matchedAnything(metrics, text, reg) ? missingScope(text, known) : undefined;
+    if (missing) {
+      return {
+        status: "refused",
+        reason: `This data cannot be limited to or split by "${question.match(new RegExp(esc(missing), "i"))?.[0] ?? missing}", so I won't show a wider number as if it answered you.`,
+        suggestions,
+        why: "scope",
+      };
+    }
 
     // Causal questions get a structured four-part response, never an answer to "did X cause Y".
     const causalWord = CAUSAL_TRIGGERS.find((t) => has(text, t));
@@ -166,7 +235,7 @@ export const RuleBasedPlanner: Planner = {
     }
 
     if (metrics.length === 0) {
-      return { status: "refused", reason: "I couldn't match your question to any governed metric.", suggestions };
+      return { status: "refused", reason: "I couldn't match your question to any governed metric.", suggestions, why: "unmatched" };
     }
     const spec: QuerySpec = { metrics, dimensions: useDims, filters };
     return { status: "ok", spec, ...describe(metrics, { interpretation: [], assumptions }) };

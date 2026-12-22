@@ -28,7 +28,7 @@ export interface Frame {
   steps: Step[];
 }
 
-const lowerFirst = (t: string) => (t.startsWith('"') ? t : t.charAt(0).toLowerCase() + t.slice(1));
+const lowerFirst = (t: string) => (/^("|I\b)/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1));
 const firstSentence = (t: string) => t.split(/(?<=\.)\s/)[0]!.replace(/\.$/, "");
 const joinList = (items: string[]) => (items.length <= 2 ? items.join(" and ") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
 const names = (ids: string[], reg: Registry) => joinList(ids.map((d) => reg.dimensions[d]?.label.toLowerCase() ?? d));
@@ -88,7 +88,33 @@ export function blockedFrame(spec: QuerySpec, checks: Check[], reg: Registry): F
 }
 
 /** A question the registry cannot define: no guess, and what would make it answerable. */
-export function refusedFrame(reason: string, suggestions: string[]): Frame {
+export function refusedFrame(reason: string, suggestions: string[], why: "undefined" | "unmatched" | "scope" = "undefined", cuts: string[] = []): Frame {
+  if (why === "scope")
+    return {
+      and: "the metric is one I can calculate",
+      but: lowerFirst(reason),
+      so: "ask again with a cut the data has",
+      left: { title: "What I can answer today", lead: `I can split results by ${joinList(cuts)}.`, note: "The data covers sign-ups in calendar 2025." },
+      right: { title: "What is missing", lead: "That detail was never recorded for these members.", note: "Ignoring it would give a real number for a different question." },
+      steps: [
+        { title: "Ask with a cut the data has", detail: `Try ${joinList(cuts)}.` },
+        { title: "Or leave the detail out", detail: "Then the total is the right answer, and is labelled as one." },
+        { title: "Record it from now on", detail: "Capture it at sign-up, then add it to the registry as a dimension." },
+      ],
+    };
+  if (why === "unmatched")
+    return {
+      and: "I looked for a governed metric",
+      but: lowerFirst(reason),
+      so: "name one of the metrics below, or try an example",
+      left: { title: "What I can answer today", lead: suggestions.slice(0, 4).join(", ") + ".", note: "Each has an owner, a formula and checks." },
+      right: { title: "Why there is no answer", lead: "I match a fixed set of phrasings. I am not an LLM.", note: "A differently worded question may need the metric's name in it." },
+      steps: [
+        { title: "Name a metric", detail: "For example sign-ups, or day-90 retention." },
+        { title: "Add a cut", detail: "For example by channel, or for November." },
+        { title: "Or build it by hand", detail: "The manual builder lists every metric and cut." },
+      ],
+    };
   return {
     and: "the question was understood",
     but: lowerFirst(reason),

@@ -8,7 +8,7 @@ import { blockedFrame, refusedFrame } from "../core/frame";
 import { generateMembers } from "../core/data";
 import { runQuery } from "../core/execute";
 import { fmt, fmtRange } from "../core/format";
-import { RuleBasedPlanner, type Clarification, type Draft, type Planner, type PlanResult } from "../core/planner";
+import { RuleBasedPlanner, type Clarification, type Draft, type Planner, type PlanResult, type RefusalKind } from "../core/planner";
 import { registry } from "../core/registry";
 import { metricSql } from "../core/sql";
 import { MIN_SAMPLE } from "../core/validate";
@@ -503,12 +503,14 @@ function renderBlockedExec(spec: QuerySpec, outcome: ExecutionOutcome): HTMLElem
   ];
 }
 
-function renderRefusedExec(reason: string, suggestions: string[]): HTMLElement[] {
+function renderRefusedExec(reason: string, suggestions: string[], why: RefusalKind = "undefined"): HTMLElement[] {
   const term = reason.match(/"([^"]+)"/)?.[1];
   const pill = el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "✕"), "No guess made");
-  const frame = refusedFrame(reason, suggestions);
+  const cuts = Object.values(registry.dimensions).map((d) => d.label.toLowerCase());
+  const frame = refusedFrame(reason, suggestions, why, cuts);
+  const chip = why === "scope" ? `“${term}” is not in this data` : term ? `“${term}” has no governed definition` : "No governed metric matched";
   return [
-    answerCard("kind-refused", "Not answered", pill, "I can't answer that one yet.", [el("div", { class: "cutchip" }, el("span", { "aria-hidden": "true" }, "?"), term ? `“${term}” has no governed definition` : "No governed definition")], frame),
+    answerCard("kind-refused", "Not answered", pill, "I can't answer that one yet.", [el("div", { class: "cutchip" }, el("span", { "aria-hidden": "true" }, "?"), chip)], frame),
     ...renderFrame(frame),
     remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " the metrics I can answer with")), el("div", { class: "dig-body" }, buildRegistry())),
   ];
@@ -565,7 +567,7 @@ function renderResults() {
   if (plan.status === "refused") {
     statusEl.textContent = "Not answered: " + plan.reason;
     if (state.view === "exec") {
-      resultsHost.append(...renderRefusedExec(plan.reason, plan.suggestions));
+      resultsHost.append(...renderRefusedExec(plan.reason, plan.suggestions, plan.why));
       return;
     }
     resultsHost.append(

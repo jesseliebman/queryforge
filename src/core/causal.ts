@@ -40,6 +40,8 @@ const prevMonth = (ym: string) => {
   return m === 1 ? null : `${ym.slice(0, 4)}-${String(m - 1).padStart(2, "0")}`;
 };
 const pctChange = (from: number, to: number) => (from === 0 ? null : (to - from) / from);
+/** A rise or fall this large in annual-plan share is worth pointing at; less than this is the usual month-to-month wobble. */
+const MIX_SHIFT = 0.1;
 const signed = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(Math.round(x * 100))}%`;
 
 function series(spec: QuerySpec, rows: Row[], reg: Registry): { result?: QueryResult; byMonth: Map<string, { v: number | null; n: number }> } {
@@ -69,6 +71,8 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
   const earlier = [...t.byMonth.entries()].filter(([k]) => k < event).map(([, x]) => x.v).filter((v): v is number => v !== null);
   const baseline = earlier.length ? earlier.reduce((s, v) => s + v, 0) / earlier.length : null;
   const pv = prev ? t.byMonth.get(prev) : undefined;
+  // Is there anything to explain? A month inside the range earlier months already covered may be ordinary movement.
+  const inRange = !!ev && ev.v !== null && earlier.length > 0 && ev.v >= Math.min(...earlier) && ev.v <= Math.max(...earlier);
   if (ev && ev.v !== null) {
     if (pv && pv.v !== null) {
       const ch = pctChange(pv.v, ev.v);
@@ -82,7 +86,7 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
   } else know.push(`There is no ${m.label.toLowerCase()} value for ${scope} in ${eventLabel}.`);
   examine.push({
     title: "Timing and baseline",
-    detail: ev && baseline !== null && ev.v !== null ? `${eventLabel} is ${signed(pctChange(baseline, ev.v) ?? 0)} against the average of the earlier months. A change this size is visible in the data, but timing alone does not say why it happened.` : "Not enough earlier months to set a baseline.",
+    detail: ev && baseline !== null && ev.v !== null ? `${eventLabel} is ${signed(pctChange(baseline, ev.v) ?? 0)} against the average of the earlier months. ${inRange ? "That is inside the range the earlier months already covered, so there may be nothing unusual to explain." : "That is outside the range of every earlier month, but timing alone does not say why it happened."}` : "Not enough earlier months to set a baseline.",
     spec: target,
     sql: runQuery(target, rows, reg).result?.sql ?? "",
   });
@@ -98,7 +102,17 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
     if (a != null && b != null) {
       const ch = pctChange(a, b);
       const ours = ev && pv && ev.v !== null && pv.v !== null ? pctChange(pv.v, ev.v) : null;
-      const verdict = ch !== null && ours !== null && Math.abs(ours) > Math.abs(ch) * 2 ? `The change is concentrated in ${chFilter.values.join(" or ")}: it fits an event aimed at that channel, and it also fits any other change that month.` : "The other channels moved by a similar amount, which would fit a general or seasonal lift.";
+      const names = chFilter.values.join(" or ");
+      const verdict =
+        ch === null || ours === null
+          ? "There is not enough here to compare the two."
+          : Math.abs(ours - ch) <= 0.1
+            ? `${names} and the other channels moved by a similar amount, which would fit a general or seasonal shift.`
+            : Math.abs(ch) > Math.abs(ours)
+              ? `The larger move was in the other channels, not in ${names}.`
+              : Math.sign(ch) === Math.sign(ours) && Math.abs(ours) <= Math.abs(ch) * 2
+                ? `All channels moved the same way, ${names} more so.`
+                : `The change is concentrated in ${chFilter.values.join(" or ")}: it fits an event aimed at that channel, and it also fits any other change that month.`;
       examine.push({ title: "Other channels over the same months", detail: `All other channels together went from ${fmt(a, m.format)} to ${fmt(b, m.format)}${ch === null ? "" : ` (${signed(ch)})`}. ${verdict}`, spec, sql: o.result?.sql ?? "" });
     }
   }
@@ -116,7 +130,7 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
     const s1 = share(prev);
     const s2 = share(event);
     if (s1 !== null && s2 !== null)
-      examine.push({ title: "Who joined: plan mix", detail: `Annual plans were ${Math.round(s1 * 100)}% of ${scope} sign-ups in ${monthName(prev)} and ${Math.round(s2 * 100)}% in ${eventLabel}. A shift this large means the people who joined were not simply more of the same.`, spec, sql: out.result?.sql ?? "" });
+      examine.push({ title: "Who joined: plan mix", detail: `Annual plans were ${Math.round(s1 * 100)}% of ${scope} sign-ups in ${monthName(prev)} and ${Math.round(s2 * 100)}% in ${eventLabel}. ${Math.abs(s2 - s1) >= MIX_SHIFT ? "A shift this large means the people who joined were not simply more of the same." : "The plan mix barely moved."}`, spec, sql: out.result?.sql ?? "" });
   }
 
   // Did the added members behave the same way afterwards? Day-30 retention is the earliest governed read.
@@ -127,10 +141,13 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
     const b = out.result?.rows.find((r) => r.dims.signup_month === event);
     const va = a?.values.retention_d30;
     const vb = b?.values.retention_d30;
+    // Day 90 is measurable for the event month only once its last sign-up is 90 days old.
+    const lastDay = Date.UTC(Number(event.slice(0, 4)), Number(event.slice(5, 7)), 0);
+    const day90Ready = lastDay + 90 * 86400000 <= Date.parse(reg.dataset.asOf + "T00:00:00Z");
     if (a && b && va != null && vb != null)
       examine.push({
         title: "What happened next: day-30 retention",
-        detail: `Day-30 retention was ${fmt(va, "percent")} for the ${monthName(prev)} cohort (n=${a.n}) and ${fmt(vb, "percent")} for the ${eventLabel} cohort (n=${b.n}). Day 90 cannot be measured for ${eventLabel} members until they are old enough.`,
+        detail: `Day-30 retention was ${fmt(va, "percent")} for the ${monthName(prev)} cohort (n=${a.n}) and ${fmt(vb, "percent")} for the ${eventLabel} cohort (n=${b.n}). ${day90Ready ? `${eventLabel} members are also old enough to measure at day 90.` : `Day 90 cannot be measured for all ${eventLabel} members until they are old enough.`}`,
         spec,
         sql: out.result?.sql ?? "",
       });
@@ -150,9 +167,11 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
     "Whether the extra members are worth what they cost. Cost and revenue per member are not in this data.",
   ];
   const frame: Frame = {
-    and: "the change is real in this data",
-    but: "nothing here shows what produced it",
-    so: "settle the cause before repeating the offer",
+    ...(!ev || ev.v === null || baseline === null
+      ? { and: `${eventLabel} is on record`, but: "there is no earlier month to compare it with, so no change can be shown", so: "pick a later month, or bring in the year before" }
+      : inRange
+        ? { and: `the number for ${eventLabel} is on record`, but: "it sits inside the range earlier months already covered", so: "check there is a change worth explaining before looking for its cause" }
+        : { and: "the change is real in this data", but: "nothing here shows what produced it", so: "settle the cause before repeating the offer" }),
     left: { title: "What we know", lead: know[0] ?? "The change is visible in the data.", note: know.length > 1 ? `${know.length - 1} more under Dig in.` : undefined },
     right: { title: "What we do not know", lead: dontKnow[0]!, note: `${dontKnow.length - 1} more under Dig in.` },
     steps: [

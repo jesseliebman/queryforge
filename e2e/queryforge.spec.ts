@@ -281,6 +281,15 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
     await expect(results(page)).not.toContainText("0.0%");
   });
 
+  test("a cut the data does not have is refused by name, with no number shown (AC-70)", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("textbox").first().fill("Day 90 retention by country");
+    await page.keyboard.press("Enter");
+    const results = page.getByRole("region", { name: "Results" });
+    await expect(results).toContainText("“country” is not in this data");
+    await expect(results).not.toContainText("%");
+    await expect(results).not.toContainText("Trusted result");
+  });
   test("a blocked cut explains the governed reason", async ({ page }) => {
     await example(page, EXAMPLES[5]!.question).click();
     await expect(results(page)).toContainText(/prepay/);
