@@ -24,7 +24,7 @@ const click = (el: Element | null | undefined) => {
   if (!el) throw new Error("element not found");
   (el as HTMLElement).click();
 };
-const exampleButtons = () => [...document.querySelectorAll<HTMLButtonElement>("button.example")];
+const exampleButtons = () => [...document.querySelectorAll<HTMLButtonElement>("details.more button.example")];
 
 beforeAll(async () => {
   const html = readFileSync("index.html", "utf8").replace(/<script[\s\S]*?<\/script>/g, "");

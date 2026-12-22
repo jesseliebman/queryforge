@@ -351,8 +351,8 @@ function renderEvidence(plan: Extract<PlanResult, { status: "ok" }>, spec: Query
 function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: QuerySpec, outcome: ExecutionOutcome, brief: DecisionBrief): HTMLElement[] {
   const r = outcome.result!;
   const x = buildExecutive(spec, r, brief, registry);
-  const dig = el("details", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " what to know before acting, and the evidence")), el("div", { class: "dig-body" }, renderIndicators(x), renderContext(x, x.strengthen), renderEvidence(plan, spec, r, outcome)));
-  return [viewBar(), renderAnswer(x), dig];
+  const dig = el("details", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " what to know before acting, and the evidence")), el("div", { class: "dig-body" }, viewBar(), renderIndicators(x), renderContext(x, x.strengthen), renderEvidence(plan, spec, r, outcome)));
+  return [renderAnswer(x), dig];
 }
 
 function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
@@ -373,9 +373,8 @@ function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
   );
   const section = (id: string, title: string, body: HTMLElement) => el("section", { class: "card context", id }, el("h2", {}, title), body);
   return [
-    viewBar(),
     answer,
-    el("details", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " what we know, what we don't, and the evidence")), el("div", { class: "dig-body" },
+    el("details", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " what we know, what we don't, and the evidence")), el("div", { class: "dig-body" }, viewBar(),
     el("div", { class: "card context", id: "causal" },
       el("h2", {}, "What we know"), list(c.know),
       el("h2", {}, "What we don't know"), list(c.dontKnow),
@@ -412,7 +411,7 @@ function renderResults() {
   const { plan, outcome, spec } = state;
 
   if (!plan) {
-    resultsHost.append(el("div", { class: "card empty" }, "Ask a question or pick an example. Start with the first one to see the whole journey."));
+    resultsHost.append(el("div", { class: "card empty" }, "Start with the first question. It is deliberately vague, and QueryForge will ask what you mean before it answers."));
     return;
   }
 
@@ -507,17 +506,20 @@ function renderResults() {
 }
 
 /* ---------- sidebar: examples, manual builder, registry ---------- */
-function buildExamples(): HTMLElement {
+const FEATURED = 3;
+function exampleButton(ex: (typeof EXAMPLES)[number], chip: boolean): HTMLElement {
+  return el("button", { class: chip ? "example chip" : "example", type: "button", onclick: () => ask(ex.question) }, el("span", { class: "q" }, ex.question), chip ? null : el("span", { class: "n" }, ex.note));
+}
+function buildChips(): HTMLElement {
+  const featured = [EXAMPLES[0]!, EXAMPLES[4]!, EXAMPLES[5]!].slice(0, FEATURED);
+  return el("div", { class: "chips" }, el("span", { class: "chips-l" }, "Try"), ...featured.map((ex) => exampleButton(ex, true)));
+}
+function buildMore(): HTMLElement {
   return el(
-    "div",
-    { class: "card" },
-    el("h2", {}, "Try a question"),
-    el("p", { class: "hint" }, `Assistant: ${planner.name}. It maps words to registry metrics, asks you to choose a definition when a word is ambiguous, then every query passes the same validation.`),
-    el(
-      "ul",
-      { class: "examples" },
-      ...EXAMPLES.map((ex) => el("li", {}, el("button", { class: "example", type: "button", onclick: () => ask(ex.question) }, el("span", { class: "q" }, ex.question), el("span", { class: "n" }, ex.note)))),
-    ),
+    "details",
+    { class: "more" },
+    el("summary", {}, "More questions, manual builder, metric registry"),
+    el("div", { class: "more-body" }, el("ul", { class: "examples" }, ...EXAMPLES.map((ex) => el("li", {}, exampleButton(ex, false)))), buildManual(), buildRegistry()),
   );
 }
 
@@ -602,14 +604,13 @@ function mount() {
     el(
       "div",
       { class: "top-inner" },
-      el("div", { class: "brand" }, el("h1", {}, "QueryForge"), el("p", {}, "From an ambiguous question to a governed, decision-ready answer")),
-      el("div", { class: "pills" }, el("span", { class: "pill" }, "Fictional company: Quillbright"), el("span", { class: "pill" }, "Synthetic data"), el("span", { class: "pill" }, "Rule-based planner, no LLM")),
+      el("div", { class: "brand" }, el("h1", {}, "QueryForge"), el("p", {}, "Ask a business question. Get an answer you can trust.")),
+      el("div", { class: "pills" }, el("span", { class: "pill" }, "Fictional company: Quillbright · synthetic data")),
     ),
   );
 
-  const side = el("div", {}, buildExamples(), buildManual(), buildRegistry());
-  const mainCol = el("div", {}, el("div", { class: "card" }, el("h2", {}, `Ask about Quillbright's ${rows.length.toLocaleString("en-US")} members who signed up in 2025`), form), el("div", { style: "height:16px" }), statusEl, resultsHost);
-  const main = el("main", { id: "main", tabindex: "-1" }, side, mainCol);
+  const ask1 = el("div", { class: "askbox" }, el("h2", {}, `Ask about ${rows.length.toLocaleString("en-US")} members of a subscription business`), form, buildChips());
+  const main = el("main", { id: "main", tabindex: "-1", class: "single" }, ask1, statusEl, resultsHost, buildMore());
   const footer = el("footer", {}, "Quillbright is fictional, and all data is synthetic, generated in your browser from a fixed seed. Nothing is sent anywhere. The planner is rule-based, not an LLM, so it understands a fixed set of phrasings. Portfolio project; no employer data or code.");
 
   app.replaceChildren(header, main, footer);

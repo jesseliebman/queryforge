@@ -21,6 +21,8 @@ async function audit(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
+  // The long tail of examples lives under "More questions"; keep it open so every example is reachable.
+  await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>("details.more").forEach((d) => (d.open = true)));
 });
 
 async function openEvidence(page: Page) {
@@ -135,9 +137,8 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await page.keyboard.press("Enter");
     await expect(page.locator("#clarify")).toBeVisible();
 
-    // From the question box: Ask button, then the first definition.
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
+    // From the question box: Ask button, the three question chips, then the first definition.
+    for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
     await expect(page.getByRole("radio").first()).toBeFocused();
     await page.keyboard.press("ArrowDown"); // day 90 active
     await expect(page.getByRole("radio", { name: /Day-90 retention \(active\)/ })).toBeChecked();
@@ -323,6 +324,7 @@ test.describe("reflow (AC-49)", () => {
     test(`no horizontal page scroll at ${width}px, including the widest result`, async ({ page }) => {
       await page.setViewportSize({ width, height: 700 });
       await page.goto("/");
+      await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>("details.more").forEach((d) => (d.open = true)));
       const check = async (label: string) => {
         const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
         const wide = sw <= cw ? [] : await page.evaluate((limit) => [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > limit + 0.5).slice(0, 6).map((e) => `${e.tagName.toLowerCase()}.${e.className} right=${Math.round(e.getBoundingClientRect().right)}`), cw);
@@ -354,6 +356,7 @@ test.describe("privacy and safety (AC-50)", () => {
       if (u.hostname !== "127.0.0.1" && u.protocol.startsWith("http")) external.push(r.url());
     });
     await page.goto("/");
+    await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>("details.more").forEach((d) => (d.open = true)));
     for (const ex of EXAMPLES) await example(page, ex.question).click();
     expect(external).toEqual([]);
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length)).toBe(0);
@@ -368,7 +371,7 @@ test.describe("privacy and safety (AC-50)", () => {
 
   test("the page states plainly that the company and data are fictional and the planner is rule-based", async ({ page }) => {
     await expect(page.locator("header")).toContainText("Fictional company: Quillbright");
-    await expect(page.locator("header")).toContainText("Rule-based planner, no LLM");
+    await expect(page.locator("footer")).toContainText(/rule-based, not an LLM/);
     await expect(page.locator("footer")).toContainText(/synthetic/i);
   });
 });

@@ -212,3 +212,20 @@ details.dig > summary::-webkit-details-marker { display: none; }
 .dig-top { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
 .dig-top .next { margin-top: 0; }
 .dig-body { grid-template-columns: minmax(0, 1fr); } .dig-body > * { min-width: 0; }
+
+/* v5: one column. Ask, answer, dig in. */
+main.single { display: block; max-width: 880px; }
+main.single > * + * { margin-top: 16px; }
+.top-inner { max-width: 880px; }
+.askbox { padding: 4px 0 0; }
+.askbox h2 { margin: 0 0 10px; font-size: 1.25rem; letter-spacing: -0.01em; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.chips-l { color: var(--muted); font-size: 0.85rem; }
+.example.chip { width: auto; padding: 6px 12px; border-radius: 999px; }
+.example.chip .q { font-weight: 500; font-size: 0.88rem; }
+details.more { color: var(--muted); }
+details.more > summary { cursor: pointer; font-size: 0.88rem; padding: 4px 0; }
+.more-body { margin-top: 10px; display: grid; gap: 12px; }
+.card.empty { background: transparent; border-style: dashed; color: var(--muted); }
+.viewbar { margin: 0; }
+.options-note, .option .caveat { font-size: 0.85rem; }
