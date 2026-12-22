@@ -1,6 +1,8 @@
 import type { DecisionBrief } from "./brief";
 import { fmt, fmtRange } from "./format";
 import { MIN_SAMPLE } from "./validate";
+import { runQuery } from "./execute";
+import { AS_OF } from "./data";
 import type { QueryResult, QuerySpec, RawMetric, Registry, ResultRow, Row } from "./types";
 
 export type Level = "good" | "caution" | "open";
@@ -34,6 +36,24 @@ export interface RankRow {
   thin: boolean;
 }
 
+/** The shape of the answer decides how it is presented. One design philosophy, different presentations. */
+export type ResultKind = "compare" | "single" | "count" | "time" | "early" | "sparse";
+
+export interface Step {
+  title: string;
+  detail: string;
+}
+
+export interface PersonRow {
+  label: string;
+  sub: string;
+  /** Out of ten, rounded, for the people icons. */
+  outOfTen: number;
+  percent: string;
+  range: string;
+  lead: boolean;
+}
+
 export interface Fact {
   label: string;
   value: string;
@@ -53,6 +73,22 @@ export interface ExecutiveSummary {
   statusLevel: "pass" | "warn";
   indicators: Indicator[];
   keyCaveat: string;
+  kind: ResultKind;
+  /** One short line for the answer card. The full sentence stays in keyCaveat. */
+  shortCaveat: string;
+  /** Comparison of two groups as people out of ten. */
+  people: PersonRow[];
+  /** One line under the headline saying what the pictures count. */
+  perTen: string;
+  /** And / But / So: the setup, the twist, the outcome. */
+  story?: { and: string; but: string; so: string };
+  /** What holds up, and what is still open. */
+  keep?: { lead: string; proofs: { value: string; label: string }[]; note: string };
+  open?: { lead: string; note: string };
+  /** Next steps in proportion to the evidence. */
+  steps: Step[];
+  /** When nothing can be measured yet: when it can. */
+  early?: { first: string; all: string; days: number; asOf: string; n: number };
   nextDecision: string;
   context: ContextItem[];
   strengthen: string[];
@@ -77,7 +113,7 @@ function comparabilityStatement(message: string): string {
     .join(" ");
 }
 
-export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: DecisionBrief, reg: Registry): ExecutiveSummary {
+export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: DecisionBrief, reg: Registry, rows?: Row[]): ExecutiveSummary {
   const m = reg.byId.get(spec.metrics[0]!)!;
   const unit = reg.dataset.rowLabel;
   const dims = spec.dimensions;
@@ -108,7 +144,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   let headline: string;
   const facts: Fact[] = [];
   if (noOneOld && ranked.length === 0) {
-    headline = "Too early to measure.";
+    headline = "Too early to tell.";
     facts.push({ label: m.label, value: "n/a", note: "No one matched is old enough yet. This is not 0%." });
   } else if (!dims.length) {
     const r = result.rows[0]!;
@@ -124,6 +160,82 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   } else {
     headline = `Too few ${unit} to compare.`;
     facts.push({ label: m.label, value: "n/a", note: `No group has ${MIN_SAMPLE} ${unit} measured.` });
+  }
+
+  // ---- what kind of answer is this? The kind decides how it is shown. ----
+  const lo = (r: ResultRow) => r.ranges[m.id]?.[0];
+  const hi = (r: ResultRow) => r.ranges[m.id]?.[1];
+  const separate = !!(top && bottom && lo(top) !== undefined && hi(bottom) !== undefined && lo(top)! > hi(bottom)!);
+  let kind: ResultKind;
+  if (noOneOld && ranked.length === 0) kind = "early";
+  else if (!dims.length) kind = "single";
+  else if (isTime) kind = "time";
+  else if (top && bottom && top !== bottom) kind = isPercent && !m.additive ? "compare" : "count";
+  else kind = "sparse";
+  const pct0 = (v: number) => `${Math.round(v * 100)}%`;
+  const person = (r: ResultRow, lead: boolean): PersonRow => ({
+    label: label(r, dims),
+    sub: `${r.n.toLocaleString("en-US")} ${unit} measured`,
+    outOfTen: Math.max(0, Math.min(10, Math.round((r.values[m.id] as number) * 10))),
+    percent: pct0(r.values[m.id] as number),
+    range: r.ranges[m.id] ? `${Math.round(r.ranges[m.id]![0] * 100)} to ${Math.round(r.ranges[m.id]![1] * 100)}` : "",
+    lead,
+  });
+  let people: PersonRow[] = [];
+  if (kind === "compare") people = [person(top!, true), person(bottom!, false)];
+  else if (kind === "single" && isPercent && result.rows[0]?.values[m.id] != null) people = [person(result.rows[0]!, true)];
+  if (kind === "compare" && m.story) {
+    const ratio = (top!.values[m.id] as number) / ((bottom!.values[m.id] as number) || 1);
+    const more = separate && ratio >= 1.5 ? "far more" : "more";
+    headline = separate ? m.story.headline.replace("{top}", label(top!, dims)).replace("{bottom}", label(bottom!, dims)).replace("{more}", more) : `${label(top!, dims)} and ${label(bottom!, dims)} are too close to call.`;
+  }
+  const perTen = m.story?.perTen ?? "";
+
+  // ---- does the gap survive when the same kind of member is compared? (symphony: channel x plan) ----
+  let keep: ExecutiveSummary["keep"];
+  let andLine = "";
+  if (kind === "compare" && m.story && rows) {
+    const fixedDims = new Set([...spec.dimensions, ...spec.filters.map((f) => f.dimension)]);
+    const covDim = reg.comparability.covariates
+      .map((col) => Object.entries(reg.dimensions).find(([, d]) => d.column === col))
+      .find((e): e is [string, (typeof reg.dimensions)[string]] => !!e && e[0] !== "signup_quarter" && e[0] !== "signup_month" && !fixedDims.has(e[0]) && spec.dimensions.length === 1);
+    if (covDim) {
+      const [covId, cov] = covDim;
+      const within = runQuery({ ...spec, dimensions: [spec.dimensions[0]!, covId] }, rows, reg).result;
+      const proofs: { value: string; label: string }[] = [];
+      let holds = !!within;
+      for (const v of cov.values) {
+        const a = within?.rows.find((r) => r.dims[spec.dimensions[0]!] === top!.dims[spec.dimensions[0]!] && r.dims[covId] === v);
+        const b = within?.rows.find((r) => r.dims[spec.dimensions[0]!] === bottom!.dims[spec.dimensions[0]!] && r.dims[covId] === v);
+        if (!a || !b || a.n < MIN_SAMPLE || b.n < MIN_SAMPLE || a.values[m.id] == null || b.values[m.id] == null) { holds = false; continue; }
+        proofs.push({ value: `${pct0(a.values[m.id] as number)} vs ${pct0(b.values[m.id] as number)}`, label: `${v} ${cov.label.toLowerCase()}` });
+        if (!(lo(a)! > hi(b)!)) holds = false;
+      }
+      if (proofs.length) {
+        const covWord = cov.label.toLowerCase();
+        keep = holds
+          ? { lead: `The gap is not just who picked which ${covWord}.`, proofs, note: `${label(top!, dims)} first. Same ${covWord}, same gap, so ${covWord} mix does not explain it.` }
+          : { lead: `The gap changes once ${covWord} is held fixed.`, proofs, note: `Part of the difference between ${label(top!, dims)} and ${label(bottom!, dims)} comes down to ${covWord}.` };
+        andLine = holds ? `it holds inside the same ${covWord}` : `it does not hold inside every ${covWord}`;
+      }
+    }
+    if (!keep) {
+      keep = { lead: separate ? "The gap is larger than sampling noise." : "The gap is within sampling noise.", proofs: [{ value: `${pct0(top!.values[m.id] as number)} vs ${pct0(bottom!.values[m.id] as number)}`, label: short(m) }], note: "Whether the same gap holds inside each plan could not be checked for this cut." };
+      andLine = separate ? "the gap is larger than sampling noise" : "the gap is within sampling noise";
+    }
+  }
+  const story = kind === "compare" && m.story && andLine ? { and: andLine, but: m.story.but, so: m.story.so } : undefined;
+  const open = kind === "compare" && m.story ? { lead: m.story.open.question.replace("{top}", label(top!, dims)), note: m.story.open.note } : undefined;
+
+  // ---- too early to tell: when can it be measured? ----
+  let early: ExecutiveSummary["early"];
+  if (kind === "early" && m.maturity && rows) {
+    const inScope = rows.filter((r) => spec.filters.every((f) => f.values.includes(r[reg.dimensions[f.dimension]!.column] as string)));
+    const dates = inScope.map((r) => String(r.signup_date)).sort();
+    if (dates.length) {
+      const add = (d: string, n: number) => new Date(Date.parse(d + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+      early = { first: add(dates[0]!, m.maturity.days), all: add(dates[dates.length - 1]!, m.maturity.days), days: m.maturity.days, asOf: AS_OF, n: inScope.length };
+    }
   }
 
   // ---- three separate indicators instead of one confidence score ----
@@ -146,6 +258,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
 
   // ---- the single most consequential limitation, in one sentence ----
   let keyCaveat: string;
+  let shortCaveat = "";
   if (noOneOld && ranked.length === 0) keyCaveat = noOneOld.message;
   else if (top && bottom && top !== bottom && m.decisionCaution) {
     const reasons: string[] = [];
@@ -154,8 +267,17 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
       reasons.push(`differences in ${words.length ? words.join(" and ") : "who joined"}`);
     }
     reasons.push("missing acquisition costs");
+    const shortWords = v202 ? [...new Set(Object.values(COVARIATE_WORDS).filter((w) => v202.message.toLowerCase().includes(w === "plan mix" ? "(plan)" : "(sign-up quarter)")))] : [];
+    shortCaveat = `Not yet a ${/budget/i.test(m.decisionCaution) ? "budget call" : "decision"}: ${shortWords.length ? shortWords.join(" and ") + " differs, " : ""}costs are missing.`;
     keyCaveat = `${label(top, dims)}'s observed ${short(m)} is higher, but ${reasons.join(" and ")} mean this is not yet a ${/budget/i.test(m.decisionCaution) ? "budget recommendation" : "recommendation to act"}.`;
   } else keyCaveat = (m.limits ?? [])[0] ?? brief.doesNotEstablish[0] ?? "This is a description of this data, not a conclusion about causes.";
+
+  if (!shortCaveat) shortCaveat = keyCaveat;
+  const matMsg = checks.find((c) => c.code === "V201" && c.status === "pass")?.message.match(/^(\d[\d,]*) of [\d,]+ matched members \((\d+%)\)/);
+  const steps: Step[] = (m.nextSteps ?? [])
+    .filter((st) => matMsg || !/\{tooNew/.test(st.detail))
+    .map((st) => ({ title: st.title, detail: st.detail.replace("{tooNewPct}", matMsg?.[2] ?? "").replace("{tooNew}", matMsg?.[1] ?? "") }))
+    .slice(0, 3);
 
   // ---- Level 2: each caution visible as one line, the reason behind an expander ----
   const context: ContextItem[] = [];
@@ -212,6 +334,15 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
     statusLevel: checks.some((c) => c.status === "warn") ? "warn" : "pass",
     indicators: [measurement, comparability, readiness],
     keyCaveat,
+    kind,
+    shortCaveat,
+    people,
+    perTen,
+    story,
+    keep,
+    open,
+    early,
+    steps,
     nextDecision: m.nextDecision ?? brief.informs,
     context,
     strengthen: brief.evidenceNeeded,

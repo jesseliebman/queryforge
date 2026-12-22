@@ -403,7 +403,31 @@
       ],
       "decisionCaution": "Early retention alone does not justify moving acquisition budget. That also needs cost per acquired member and payback, which this dataset does not contain.",
       "shortLabel": "day-30 retention",
-      "nextDecision": "Look at day-90 retention for the same groups before drawing conclusions about who stays."
+      "nextDecision": "Look at day-90 retention for the same groups before drawing conclusions about who stays.",
+      "story": {
+        "headline": "{top} members are {more} likely to stick around than {bottom} members.",
+        "perTen": "Out of every 10 people who joined, here is how many were still active 30 days later.",
+        "but": "we do not know what each member cost to win",
+        "so": "check cost before moving any budget",
+        "open": {
+          "question": "Is {top} the better buy, or just the better crowd?",
+          "note": "This data has no acquisition costs and cannot say why members differ. A group can keep more members and still cost too much to grow."
+        }
+      },
+      "nextSteps": [
+        {
+          "title": "Add acquisition economics",
+          "detail": "Bring in cost per acquired member and payback by channel."
+        },
+        {
+          "title": "Refresh the cohort",
+          "detail": "{tooNew} recent sign-ups ({tooNewPct}) are too new to measure. Reassess as they reach day 30."
+        },
+        {
+          "title": "Evaluate the opportunity",
+          "detail": "Judge whether the retention advantage turns into better economics before proposing a controlled budget test."
+        }
+      ]
     },
     {
       "id": "retention_d90",
@@ -452,7 +476,31 @@
       ],
       "decisionCaution": "Retention alone does not justify reallocating acquisition budget. That also needs cost per acquired member and payback, which this dataset does not contain.",
       "shortLabel": "day-90 retention",
-      "nextDecision": "Investigate whether the leading group's advantage holds after accounting for acquisition economics."
+      "nextDecision": "Investigate whether the leading group's advantage holds after accounting for acquisition economics.",
+      "story": {
+        "headline": "{top} members are {more} likely to stick around than {bottom} members.",
+        "perTen": "Out of every 10 people who joined, here is how many were still active 90 days later.",
+        "but": "we do not know what each member cost to win",
+        "so": "check cost before moving any budget",
+        "open": {
+          "question": "Is {top} the better buy, or just the better crowd?",
+          "note": "This data has no acquisition costs and cannot say why members differ. A group can keep more members and still cost too much to grow."
+        }
+      },
+      "nextSteps": [
+        {
+          "title": "Add acquisition economics",
+          "detail": "Bring in cost per acquired member and payback by channel."
+        },
+        {
+          "title": "Refresh the cohort",
+          "detail": "{tooNew} recent sign-ups ({tooNewPct}) are too new to measure. Reassess as they reach day 90."
+        },
+        {
+          "title": "Evaluate the opportunity",
+          "detail": "Judge whether the retention advantage turns into better economics before proposing a controlled budget test."
+        }
+      ]
     },
     {
       "id": "paid_retention_d90",
@@ -505,7 +553,31 @@
       ],
       "decisionCaution": "Paid retention alone does not justify reallocating acquisition budget. Compare it with activity, and add cost per acquired member and payback.",
       "shortLabel": "day-90 paid retention",
-      "nextDecision": "Compare payment with day-90 activity for the same groups before treating paid status as engagement."
+      "nextDecision": "Compare payment with day-90 activity for the same groups before treating paid status as engagement.",
+      "story": {
+        "headline": "{top} members are {more} likely to still be paying at day 90 than {bottom} members.",
+        "perTen": "Out of every 10 people who joined, here is how many were still paying 90 days later.",
+        "but": "paying is not the same as using, and annual members prepay",
+        "so": "compare it with activity before reading it as engagement",
+        "open": {
+          "question": "Is {top} keeping members, or just selling more annual plans?",
+          "note": "Annual members prepay, so they can be paying and inactive. Payment status alone cannot tell the two apart."
+        }
+      },
+      "nextSteps": [
+        {
+          "title": "Compare with activity",
+          "detail": "Look at day-90 activity for the same groups before treating paid status as engagement."
+        },
+        {
+          "title": "Add acquisition economics",
+          "detail": "Bring in cost per acquired member and payback by channel."
+        },
+        {
+          "title": "Refresh the cohort",
+          "detail": "{tooNew} recent sign-ups ({tooNewPct}) are too new to measure. Reassess as they reach day 90."
+        }
+      ]
     },
     {
       "id": "active_d90_any_members",

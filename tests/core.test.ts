@@ -471,14 +471,15 @@ describe("AC-53..60 executive-first presentation", () => {
   const exec = (s: QuerySpec) => {
     const out = runQuery(s, rows, registry);
     const brief = buildBrief(s, out.result!, registry);
-    return { x: buildExecutive(s, out.result!, brief, registry), out, brief };
+    return { x: buildExecutive(s, out.result!, brief, registry, rows), out, brief };
   };
   const hero = spec({ metrics: ["retention_d90"], dimensions: ["channel"] });
 
   it("leads with one finding, the two numbers that matter, and a caution status (AC-53)", () => {
     const { x, out } = exec(hero);
     const sorted = out.result!.rows.filter((r) => r.n >= 30).sort((a, b) => (b.values.retention_d90 as number) - (a.values.retention_d90 as number));
-    expect(x.headline).toBe(`${sorted[0]!.dims.channel} leads on day-90 retention.`);
+    expect(x.kind).toBe("compare");
+    expect(x.headline).toBe(`${sorted[0]!.dims.channel} members are far more likely to stick around than ${sorted[sorted.length - 1]!.dims.channel} members.`);
     expect(x.facts).toHaveLength(2);
     expect(x.facts[0]!.value).toBe(((sorted[0]!.values.retention_d90 as number) * 100).toFixed(1) + "%");
     expect(x.facts[1]!.label).toBe(sorted[sorted.length - 1]!.dims.channel);
@@ -526,7 +527,8 @@ describe("AC-53..60 executive-first presentation", () => {
   });
   it("handles n/a, single totals, counts and time cuts honestly", () => {
     const na = exec(spec({ metrics: ["retention_d90"], filters: [{ dimension: "signup_month", values: ["2025-12"] }] })).x;
-    expect(na.headline).toBe("Too early to measure.");
+    expect(na.headline).toBe("Too early to tell.");
+    expect(na.kind).toBe("early");
     expect(na.facts[0]!.value).toBe("n/a");
     expect(na.keyCaveat).toMatch(/no value yet/);
     expect(na.indicators.find((i) => i.id === "comparability")!.value).toBe("One group");
@@ -539,6 +541,64 @@ describe("AC-53..60 executive-first presentation", () => {
     const time = exec(spec({ metrics: ["retention_d90"], dimensions: ["signup_month"] })).x;
     expect(time.ranking.map((r) => r.label)).toEqual(registry.dimensions.signup_month!.values);
     expect(time.ranking.filter((r) => r.thin).map((r) => r.label)).toEqual(["2025-11", "2025-12"]);
+  });
+  it("shows a comparison as people out of ten, with the exact rate beside them (AC-63)", () => {
+    const { x, out } = exec(hero);
+    expect(x.people).toHaveLength(2);
+    const lead = out.result!.rows.find((r) => r.dims.channel === "Referral")!;
+    expect(x.people[0]!.label).toBe("Referral");
+    expect(x.people[0]!.outOfTen).toBe(Math.round((lead.values.retention_d90 as number) * 10));
+    expect(x.people[0]!.percent).toBe(Math.round((lead.values.retention_d90 as number) * 100) + "%");
+    expect(x.people[0]!.lead).toBe(true);
+    expect(x.perTen).toMatch(/^Out of every 10 people who joined, here is how many were still active 90 days later\.$/);
+  });
+  it("tells the story as and / but / so, and says whether the gap survives within the same plan (AC-64)", () => {
+    const { x } = exec(hero);
+    expect(x.story).toEqual({ and: "it holds inside the same plan", but: "we do not know what each member cost to win", so: "check cost before moving any budget" });
+    const lead = rows.filter((r) => r.channel === "Referral" && r.plan === "Annual" && r.mature_d90 === 1);
+    const lag = rows.filter((r) => r.channel === "Paid Social" && r.plan === "Annual" && r.mature_d90 === 1);
+    const rate = (set: typeof rows) => Math.round((set.filter((r) => r.active_d90 === 1).length / set.length) * 100);
+    expect(x.keep!.proofs.find((p) => p.label === "Annual plan")!.value).toBe(`${rate(lead)}% vs ${rate(lag)}%`);
+    expect(x.keep!.lead).toMatch(/not just who picked which plan/);
+  });
+  it("keeps the next steps in proportion to the evidence: economics first, never a budget test (AC-65)", () => {
+    const { x } = exec(hero);
+    expect(x.steps.map((s) => s.title)).toEqual(["Add acquisition economics", "Refresh the cohort", "Evaluate the opportunity"]);
+    expect(x.steps[0]!.detail).toMatch(/cost per acquired member and payback/);
+    expect(x.steps[1]!.detail).toMatch(/^2,609 recent sign-ups \(27%\) are too new to measure/);
+    expect(x.steps[2]!.detail).toMatch(/before proposing a controlled budget test/);
+    expect(x.steps.map((s) => s.title + s.detail).join(" ")).not.toMatch(/test a small shift|move .* spend/i);
+  });
+  it("chooses the presentation from the question, not one template for everything (AC-66)", () => {
+    expect(exec(hero).x.kind).toBe("compare");
+    expect(exec(spec({ metrics: ["retention_d90"] })).x.kind).toBe("single");
+    expect(exec(spec({ dimensions: ["platform"] })).x.kind).toBe("count");
+    expect(exec(spec({ metrics: ["retention_d90"], dimensions: ["signup_month"] })).x.kind).toBe("time");
+    expect(exec(spec({ metrics: ["retention_d90"], filters: [{ dimension: "signup_month", values: ["2025-12"] }] })).x.kind).toBe("early");
+    const counts = exec(spec({ dimensions: ["platform"] })).x;
+    expect(counts.people).toEqual([]);
+    expect(counts.story).toBeUndefined();
+    expect(counts.steps).toEqual([]);
+  });
+  it("says when a too-early result can first be measured (AC-67)", () => {
+    const { x } = exec(spec({ metrics: ["retention_d90"], filters: [{ dimension: "signup_month", values: ["2025-12"] }] }));
+    const dec = rows.filter((r) => r.signup_month === "2025-12").map((r) => String(r.signup_date)).sort();
+    const add = (d: string) => new Date(Date.parse(d + "T00:00:00Z") + 90 * 86400000).toISOString().slice(0, 10);
+    expect(x.early).toEqual({ first: add(dec[0]!), all: add(dec[dec.length - 1]!), days: 90, asOf: "2025-12-31", n: dec.length });
+    expect(x.people).toEqual([]);
+  });
+  it("calls a gap within sampling noise too close to call, and a clear gap far more likely (AC-68)", () => {
+    const sp = spec({ metrics: ["retention_d90"], dimensions: ["platform"] });
+    const { x, out } = exec(sp);
+    const ok = out.result!.rows.filter((r) => r.n >= 30).sort((a, b) => (b.values.retention_d90 as number) - (a.values.retention_d90 as number));
+    const separate = ok[0]!.ranges.retention_d90![0] > ok[ok.length - 1]!.ranges.retention_d90![1];
+    expect(x.kind).toBe("compare");
+    if (separate) expect(x.headline).toMatch(/more likely to stick around/);
+    else {
+      expect(x.headline).toMatch(/too close to call\.$/);
+      expect(x.story!.and).not.toMatch(/holds/);
+    }
+    expect(exec(hero).x.headline).toMatch(/far more likely/);
   });
   it("describes cohort composition from the members actually measured (AC-59)", () => {
     const tables = cohortComposition(hero, rows, registry);

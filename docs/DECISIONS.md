@@ -73,5 +73,13 @@
 - The earlier layout is kept as a "Full detail (previous layout)" view, selectable in the UI or with `?view=classic`, so the two can be compared.
 - **Cost:** two layouts to maintain. Intended to be temporary.
 
+## ADR-020: The presentation follows the question
+- The earlier executive layout still read like a diagnostic. Communication principles (one clear thing, two kinds of takeaway, three steps; and / but / so; people before percentages; synthesis across dimensions) now drive the result, but as a discipline, not a template.
+- `buildExecutive` classifies each result (`compare`, `single`, `count`, `time`, `early`, plus causal, blocked and refused in the UI) and each kind has its own form. A comparison uses people out of ten, a story line, a keep/open pair and three steps. A too-early result shows a timeline to the first valid date. A blocked cut says why and offers the nearest cut that can run. Counts get a plain chart and no story.
+- **Symphony:** the "what holds up" card is computed by re-running the same governed query across plan (channel x plan), not asserted.
+- **Proportionate steps** live in the registry (`nextSteps`, `story`) beside each metric, so wording is governed with the metric. No step proposes a budget test before acquisition economics exist.
+- Rates are rounded on the answer and exact in the table and the audit record.
+- **Cost:** presentation logic grows by one form per kind. The shared machinery (metrics, validation, calculations, audit) is unchanged.
+
 ## Later list
 LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; Firefox and Safari E2E; user-defined metrics.

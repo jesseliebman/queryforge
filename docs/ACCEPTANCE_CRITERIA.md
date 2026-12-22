@@ -123,6 +123,12 @@ Principle: the amount of detail follows the reader's intent. Level 1 is the answ
 | AC-60 | Causal answers lead with what changed and "not why", plus the audit still replays | U/E |
 | AC-61 | The executive and full-detail views both pass axe (including contrast) and reflow at 320 px; the toggle is a labelled pressed-state button group that keeps focus | A/E |
 | AC-62 | The audit record still reproduces the displayed numbers | E |
+| AC-63 | A comparison between two groups is shown as people out of ten with the exact rounded rate beside them | U/E |
+| AC-64 | The comparison is told as And / But / So, and states whether the gap survives within the same plan, computed through the governed engine | U/E |
+| AC-65 | Next steps are in proportion to the evidence: economics, then cohort refresh, then an evaluation; no budget test is proposed before economics | U/E |
+| AC-66 | The presentation follows the question: comparison, single value, count, time cut, too early, causal, blocked and refused each have their own form; counts have no people or story | U/E |
+| AC-67 | A too-early result says when it can first and fully be measured, and is n/a, not 0% | U/E |
+| AC-68 | A gap inside sampling noise is called too close to call, not a leader | U |
 
 ## Out of scope for this phase
 LLM planner, backend or API keys, multiple datasets, joins, user-written SQL, authentication, saved dashboards, cost/payback metrics, real statistical causal inference.

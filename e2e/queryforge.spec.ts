@@ -58,19 +58,32 @@ test.describe("the complete visitor journey (AC-46)", () => {
     const answer = page.locator("#answer");
     await expect(page.locator("#dig")).not.toHaveAttribute("open", "");
     await expect(page.locator("#context")).toBeHidden(); // nothing but the answer until asked
-    await expect(answer.getByRole("heading", { level: 2 })).toHaveText("Referral leads on day-90 retention.");
-    await expect(answer).toContainText("60.3%");
-    await expect(answer).toContainText("34.3%");
+    await expect(answer.getByRole("heading", { level: 2 })).toHaveText("Referral members are far more likely to stick around than Paid Social members.");
+    // The comparison is people out of ten, with the exact rate beside it.
+    await expect(answer.locator(".pp-row.lead svg.on")).toHaveCount(6);
+    await expect(answer.locator(".pp-row.lag svg.on")).toHaveCount(3);
+    await expect(answer.locator(".pp-row.lead")).toContainText("60%");
+    await expect(answer.locator(".pp-row.lag")).toContainText("34%");
     await expect(answer).toContainText("Result with caution");
-    await expect(answer).toContainText(/higher, but differences in plan mix and missing acquisition costs mean this is not yet a budget recommendation/);
+    // The story: and / but / so.
+    await expect(answer.locator(".abt")).toHaveText("And it holds inside the same plan. But we do not know what each member cost to win. So check cost before moving any budget.");
     await expect(answer).not.toContainText(/high confidence/i);
+    // Two takeaways and three proportionate steps, visible without opening anything.
+    const bands = page.locator(".bands");
+    await expect(bands.getByRole("region", { name: "What holds up" })).toContainText(/63% vs 35%/);
+    await expect(bands.getByRole("region", { name: "What holds up" })).toContainText(/60% vs 34%/);
+    await expect(bands.getByRole("region", { name: "What is still open" })).toContainText(/the better buy, or just the better crowd/);
+    const steps = page.locator(".steps3 .stepc");
+    await expect(steps).toHaveCount(3);
+    await expect(steps.nth(0)).toContainText("Add acquisition economics");
+    await expect(steps.nth(1)).toContainText(/2,609 recent sign-ups \(27%\)/);
+    await expect(steps.nth(2)).toContainText(/before proposing a controlled budget test/);
+    await expect(page.locator(".steps3")).not.toContainText(/small shift/i);
+    // The depth is one step away: the next decision, the three separate indicators and the evidence.
     await page.locator("#dig > summary").click();
     await expect(page.locator("#dig")).toContainText(/Next decision\. Investigate whether the leading group's advantage holds/);
     for (const t of ["Measurement", "Comparability", "Decision readiness"]) await expect(page.locator("#dig .ind-t", { hasText: t })).toBeVisible();
     await expect(page.locator("#dig .ind-v", { hasText: "Not yet" })).toBeVisible();
-    // The thin channel is on the chart but marked, never ranked.
-    await expect(answer.locator(".rk-row.thin")).toContainText(/Podcast/);
-    await expect(answer.locator(".rk-row.thin")).toContainText(/not ranked/);
 
     // 5. Level 2: every caution is visible as a line; the reason is behind an expander.
     const context = page.locator("#context");
@@ -116,7 +129,7 @@ test.describe("the complete visitor journey (AC-46)", () => {
     expect(rec.brief.establishes.length).toBeGreaterThan(0);
     const top = rec.calculations[0];
     const rowText = await table.locator("tbody tr").first().innerText();
-    await expect(answer).toContainText((top.values.retention_d90 * 100).toFixed(1) + "%");
+    await expect(answer.locator(".pp-row.lead")).toContainText(Math.round(top.values.retention_d90 * 100) + "%"); // rounded on the answer, exact in the table and the record
     await expect(answer).toContainText(top.dims.channel);
     expect(rowText).toContain(top.dims.channel);
     expect(rowText).toContain((top.values.retention_d90 * 100).toFixed(1) + "%");
@@ -238,7 +251,8 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
       } else if (ex.expect === "causal") {
         await expect(s).toHaveText(/^Causal question/);
         await page.locator("#dig > summary").click();
-        for (const h of ["What we know", "What we don't know", "What would establish causality", "What we can examine now"]) await expect(results(page).getByRole("heading", { name: h })).toBeVisible();
+        for (const h of ["What we know", "What we don't know", "What would establish causality"]) await expect(page.locator("#causal").getByRole("heading", { name: h })).toBeVisible();
+        await expect(page.locator("#examine").getByRole("heading", { name: "What we can examine now" })).toBeVisible();
         await expect(results(page).locator("#answer .finding")).toHaveText("The data shows what changed, not why.");
         await expect(results(page)).toContainText(/Cause not established/);
         await expect(results(page).locator("li", { hasText: "Timing and baseline" })).toBeVisible();
@@ -261,8 +275,9 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
   test("a month with no one old enough shows n/a, not 0%", async ({ page }) => {
     await example(page, EXAMPLES[3]!.question).click();
     await expect(results(page)).toContainText("n/a");
-    await expect(results(page).locator("#answer .finding")).toHaveText("Too early to measure.");
-    await expect(results(page)).toContainText(/no value yet/);
+    await expect(results(page).locator("#answer .finding")).toHaveText("Too early to tell.");
+    await expect(results(page)).toContainText("not 0%");
+    await expect(results(page).locator(".tl")).toContainText("March 1, 2026");
     await expect(results(page)).not.toContainText("0.0%");
   });
 
