@@ -64,6 +64,7 @@ describe("axe audit of every UI state", () => {
     expect(document.getElementById("evidence")).not.toBeNull();
     expect(document.getElementById("dl-json")).not.toBeNull();
     await audit("chosen result, executive view");
+    (document.getElementById("dig") as HTMLDetailsElement).open = true;
     (document.getElementById("evidence") as HTMLDetailsElement).open = true;
     document.querySelectorAll<HTMLDetailsElement>("#context details").forEach((d) => (d.open = true));
     await audit("executive view with evidence and every explanation open");

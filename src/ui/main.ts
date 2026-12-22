@@ -278,6 +278,13 @@ function renderAnswer(x: ExecutiveSummary): HTMLElement {
     el("div", { class: "facts" }, ...x.facts.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.value), el("span", { class: "fact-l" }, f.label), el("span", { class: "fact-n" }, f.note)))),
     chart,
     el("p", { class: "caveat" }, el("span", { class: `pill-status ${x.statusLevel}` }, el("span", { "aria-hidden": "true" }, x.statusLevel === "warn" ? "!" : "✓"), x.statusLabel), " ", x.keyCaveat),
+  );
+}
+
+function renderIndicators(x: ExecutiveSummary): HTMLElement {
+  return el(
+    "div",
+    { class: "dig-top" },
     el("p", { class: "next" }, el("strong", {}, "Next decision. "), x.nextDecision),
     el(
       "ul",
@@ -344,7 +351,8 @@ function renderEvidence(plan: Extract<PlanResult, { status: "ok" }>, spec: Query
 function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: QuerySpec, outcome: ExecutionOutcome, brief: DecisionBrief): HTMLElement[] {
   const r = outcome.result!;
   const x = buildExecutive(spec, r, brief, registry);
-  return [viewBar(), renderAnswer(x), renderContext(x, x.strengthen), renderEvidence(plan, spec, r, outcome)];
+  const dig = el("details", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " what to know before acting, and the evidence")), el("div", { class: "dig-body" }, renderIndicators(x), renderContext(x, x.strengthen), renderEvidence(plan, spec, r, outcome)));
+  return [viewBar(), renderAnswer(x), dig];
 }
 
 function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
@@ -367,12 +375,13 @@ function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
   return [
     viewBar(),
     answer,
+    el("details", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " what we know, what we don't, and the evidence")), el("div", { class: "dig-body" },
     el("div", { class: "card context", id: "causal" },
       el("h2", {}, "What we know"), list(c.know),
       el("h2", {}, "What we don't know"), list(c.dontKnow),
       el("h2", {}, "What would establish causality"), list(c.wouldEstablish)),
     section("examine", "What we can examine now", el("ul", { class: "plain" }, ...c.canExamine.map((e) => el("li", {}, el("strong", {}, e.title + ". "), e.detail, el("details", { class: "mini" }, el("summary", {}, "Query behind this"), el("pre", { class: "sql", tabindex: "0" }, e.sql)))))),
-    auditCard(),
+    auditCard())),
   ];
 }
 

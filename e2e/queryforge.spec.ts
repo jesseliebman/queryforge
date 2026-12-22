@@ -23,6 +23,11 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
+async function openEvidence(page: Page) {
+  if ((await page.locator("#dig").getAttribute("open")) === null) await page.locator("#dig > summary").click();
+  if ((await page.locator("#evidence").getAttribute("open")) === null) await page.locator("#evidence > summary").click();
+}
+
 test.describe("the complete visitor journey (AC-46)", () => {
   test("ambiguous question → definition → validated result → decision brief → audit export that matches the screen", async ({ page }, info) => {
     // 1. Ask the ambiguous question in plain words.
@@ -49,15 +54,18 @@ test.describe("the complete visitor journey (AC-46)", () => {
 
     // 4. Level 1: the answer. Finding, numbers, caution and next decision are visible without opening anything.
     const answer = page.locator("#answer");
+    await expect(page.locator("#dig")).not.toHaveAttribute("open", "");
+    await expect(page.locator("#context")).toBeHidden(); // nothing but the answer until asked
     await expect(answer.getByRole("heading", { level: 2 })).toHaveText("Referral leads on day-90 retention.");
     await expect(answer).toContainText("60.3%");
     await expect(answer).toContainText("34.3%");
     await expect(answer).toContainText("Result with caution");
     await expect(answer).toContainText(/higher, but differences in plan mix and missing acquisition costs mean this is not yet a budget recommendation/);
-    await expect(answer).toContainText(/Next decision\. Investigate whether the leading group's advantage holds/);
     await expect(answer).not.toContainText(/high confidence/i);
-    for (const t of ["Measurement", "Comparability", "Decision readiness"]) await expect(answer.locator(".ind-t", { hasText: t })).toBeVisible();
-    await expect(answer.locator(".ind-v", { hasText: "Not yet" })).toBeVisible();
+    await page.locator("#dig > summary").click();
+    await expect(page.locator("#dig")).toContainText(/Next decision\. Investigate whether the leading group's advantage holds/);
+    for (const t of ["Measurement", "Comparability", "Decision readiness"]) await expect(page.locator("#dig .ind-t", { hasText: t })).toBeVisible();
+    await expect(page.locator("#dig .ind-v", { hasText: "Not yet" })).toBeVisible();
     // The thin channel is on the chart but marked, never ranked.
     await expect(answer.locator(".rk-row.thin")).toContainText(/Podcast/);
     await expect(answer.locator(".rk-row.thin")).toContainText(/not ranked/);
@@ -74,7 +82,7 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await why.click();
     await expect(context).toContainText(/has not had time to stay or leave/);
 
-    // 6a. Level 3: closed until asked for.
+    // 6a. The evidence is one step further in, closed until asked for.
     await expect(page.locator("#evidence")).not.toHaveAttribute("open", "");
     await page.locator("#evidence > summary").click();
     await expect(page.locator("#evidence")).toHaveAttribute("open", "");
@@ -91,7 +99,7 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await expect(brief).toContainText(/does not justify reallocating acquisition budget/);
     await expect(brief).toContainText(/Podcast \(n=\d+\)/);
     await page.getByRole("button", { name: "Executive" }).click();
-    await page.locator("#evidence > summary").click();
+    await openEvidence(page);
 
     // 6. Export the audit record and check it against what is on screen.
     await expect(page.locator("#evidence")).toHaveAttribute("open", "");
@@ -140,6 +148,9 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await expect(page.locator("#answer")).toBeVisible();
 
     // Level 3 opens with the keyboard, then the audit download is reachable by Tab alone.
+    await page.locator("#dig > summary").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#dig")).toHaveAttribute("open", "");
     const summary = page.locator("#evidence > summary");
     let onSummary = false;
     for (let i = 0; i < 60 && !onSummary; i++) {
@@ -225,6 +236,7 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
         await expect(results(page).locator("table")).toHaveCount(0);
       } else if (ex.expect === "causal") {
         await expect(s).toHaveText(/^Causal question/);
+        await page.locator("#dig > summary").click();
         for (const h of ["What we know", "What we don't know", "What would establish causality", "What we can examine now"]) await expect(results(page).getByRole("heading", { name: h })).toBeVisible();
         await expect(results(page).locator("#answer .finding")).toHaveText("The data shows what changed, not why.");
         await expect(results(page)).toContainText(/Cause not established/);
@@ -234,9 +246,11 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
         await expect(s).toHaveText(ex.expect === "warning" ? /^Result with caution:/ : /^Trusted result:/);
         await expect(page.locator("#answer")).toBeVisible();
         await expect(page.locator("#answer .finding")).not.toBeEmpty();
+        await expect(page.locator("#dig > summary")).toBeVisible();
+        await page.locator("#dig > summary").click();
         await expect(page.locator("#context")).toBeVisible();
         await expect(page.locator("#evidence")).toHaveCount(1);
-        await page.locator("#evidence > summary").click();
+        await openEvidence(page);
         await expect(page.locator("#evidence table").first()).toBeVisible();
         await expect(page.getByRole("button", { name: /Download readable version/ })).toBeVisible();
       }
@@ -258,6 +272,7 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
 
   test("a causal question never claims a cause and the examinations use real numbers", async ({ page }) => {
     await example(page, EXAMPLES[4]!.question).click();
+    await page.locator("#dig > summary").click();
     const text = await results(page).innerText();
     expect(text).not.toMatch(/(was|were|is) caused by|proves/i);
     expect(text).toMatch(/Paid Social\) was [\d,]+ in November 2025, against [\d,]+ in October 2025/);
@@ -289,7 +304,7 @@ test.describe("accessibility in a real browser, including colour contrast (AC-48
         await audit(page); // radio checked, button enabled
         await page.getByRole("button", { name: "Use this definition" }).click();
         await audit(page);
-        await page.locator("#evidence > summary").click();
+        await openEvidence(page);
         await page.locator("#context summary").evaluateAll((l) => l.forEach((x) => x.parentElement?.setAttribute("open", "")));
         await audit(page); // evidence and every explanation open
         await page.getByRole("button", { name: /Full detail/ }).click();
@@ -321,7 +336,7 @@ test.describe("reflow (AC-49)", () => {
           await page.getByRole("radio", { name: /Day-90 retention \(active\)/ }).check();
           await page.getByRole("button", { name: "Use this definition" }).click();
           await check("chosen result");
-          await page.locator("#evidence > summary").click();
+          await openEvidence(page);
           await check("chosen result with the evidence open");
           await page.getByRole("button", { name: /Full detail/ }).click();
           await check("previous layout");
