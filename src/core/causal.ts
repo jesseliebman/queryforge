@@ -172,11 +172,11 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
       : inRange
         ? { and: `the number for ${eventLabel} is on record`, but: "it sits inside the range earlier months already covered", so: "check there is a change worth explaining before looking for its cause" }
         : { and: "the change is real in this data", but: "nothing here shows what produced it", so: "settle the cause before repeating the offer" }),
-    left: { title: "What we know", lead: know[0] ?? "The change is visible in the data.", note: know.length > 1 ? `${know.length - 1} more under Dig in.` : undefined },
-    right: { title: "What we do not know", lead: dontKnow[0]!, note: `${dontKnow.length - 1} more under Dig in.` },
+    left: { title: "What we know", lead: know[0] ?? "The change is visible in the data.", note: know.length > 1 ? `${know.length - 1} more in the evidence below.` : undefined },
+    right: { title: "What we do not know", lead: dontKnow[0]!, note: `${dontKnow.length - 1} more in the evidence below.` },
     steps: [
       { title: "Record who saw the offer", detail: "Capture exposure for each player, so a comparison is possible next time." },
-      { title: "Compare like with like", detail: "Other channels, pass mix and day-30 retention for the same months are under Dig in." },
+      { title: "Compare like with like", detail: "Other channels, pass mix and day-30 retention for the same months are in the evidence below." },
       { title: "Hold a group out", detail: "Withhold the next offer from a random share of the audience and compare." },
     ],
   };

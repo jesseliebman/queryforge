@@ -3,6 +3,8 @@ import type { Check, QueryResult, QuerySpec, Registry } from "./types";
 
 export const MAX_DIMENSIONS = 2;
 export const MIN_SAMPLE = 30;
+/** Above this share of matched players too new to measure, V201 warns instead of passing. */
+export const MOSTLY_NEW = 0.5;
 
 const pass = (code: string, title: string, message: string): Check => ({ code, status: "pass", title, message });
 const fail = (code: string, title: string, message: string): Check => ({ code, status: "fail", title, message });
@@ -145,7 +147,8 @@ export function validateResult(
     } else if (note.excluded === 0) {
       checks.push(pass("V201", "Everyone old enough", `All matched players are at least ${note.days} days old on ${ctx!.asOf}, so ${m.label} counts all of them.`));
     } else {
-      checks.push(pass("V201", "Recent players not counted", `${note.excluded.toLocaleString("en-US")} of ${note.total.toLocaleString("en-US")} matched players (${pct(note.excluded / note.total)}) joined fewer than ${note.days} days before ${ctx!.asOf}, so ${m.label} does not count them yet.`));
+      // A number that leaves out most of the people it is about cannot be called trusted.
+      checks.push((note.excluded / note.total > MOSTLY_NEW ? warn : pass)("V201", "Recent players not counted", `${note.excluded.toLocaleString("en-US")} of ${note.total.toLocaleString("en-US")} matched players (${pct(note.excluded / note.total)}) joined fewer than ${note.days} days before ${ctx!.asOf}, so ${m.label} does not count them yet.`));
     }
   }
 

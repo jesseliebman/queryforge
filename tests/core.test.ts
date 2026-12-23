@@ -768,6 +768,25 @@ describe("AC-53..60 executive-first presentation", () => {
     expect(scope.left.lead).toBe("I can split results by channel and plan.");
     for (const f of [none, scope]) expect(f.steps).toHaveLength(3);
   });
+  it("does not call a number trusted when most of the players it is about are too new to count (AC-81)", () => {
+    const q4 = exec(spec({ metrics: ["retention_d90"], filters: [{ dimension: "signup_quarter", values: ["2025-Q4"] }] }));
+    expect(q4.out.result!.checks.find((c) => c.code === "V201")!.status).toBe("warn");
+    expect(q4.x.statusLabel).toBe("Result with caution");
+    expect(q4.x.frame.but).toBe("2,609 of the 2,656 who joined are too new to count");
+    expect(q4.x.frame.so).toMatch(/^wait/);
+    // The whole year leaves out a minority, which is stated but is not a warning.
+    expect(exec(spec({ metrics: ["retention_d90"] })).out.result!.checks.find((c) => c.code === "V201")!.status).toBe("pass");
+  });
+  it("counts the groups that are too new instead of listing dozens of them (AC-82)", () => {
+    const { x } = exec(spec({ metrics: ["retention_d90"], dimensions: ["channel", "signup_month"] }));
+    expect(x.frame.but).toMatch(/^\d+ of the 72 groups are too new to read$/);
+  });
+  it("answers a cause question it cannot take with what it can do, naming what was asked (AC-83)", () => {
+    const why = (q: string) => { const p = RuleBasedPlanner.plan(q, registry); return p.status === "causal" ? p.reason : p.status; };
+    expect(why("Why did retention drop in October?")).toMatch(/not .*retention/);
+    expect(why("Why are sign-ups up?")).toMatch(/Name the month/);
+    expect(refusedFrame("Name the month.", [], "cause").steps).toHaveLength(3);
+  });
   it("says when a too-early result can first be measured (AC-67)", () => {
     const { x } = exec(spec({ metrics: ["retention_d90"], filters: [{ dimension: "signup_month", values: ["2025-12"] }] }));
     const dec = rows.filter((r) => r.signup_month === "2025-12").map((r) => String(r.signup_date)).sort();

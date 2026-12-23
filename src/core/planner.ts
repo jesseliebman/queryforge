@@ -17,9 +17,9 @@ export interface Clarification {
 
 /**
  * Why a question was refused: a term we know but do not define, nothing recognized, a cut or period the data
- * does not have, or a word in the question that the planner cannot act on.
+ * does not have, a word in the question that the planner cannot act on, or a cause question missing its month or change.
  */
-export type RefusalKind = "undefined" | "unmatched" | "scope" | "wording";
+export type RefusalKind = "undefined" | "unmatched" | "scope" | "wording" | "cause";
 
 export type PlanResult =
   | ({ status: "ok"; spec: QuerySpec; clarification?: Clarification } & Interpretation)
@@ -282,6 +282,7 @@ export const RuleBasedPlanner: Planner = {
     // Causal questions get a structured four-part response, never an answer to "did X cause Y".
     if (causalWord) {
       const fallbackMetric = metrics.find((id) => reg.byId.get(id)!.additive) ?? (has(text, "sign ups") || has(text, "signups") || has(text, "players") ? "players_signed_up" : undefined);
+      const askedAbout = metrics.length ? reg.byId.get(metrics[0]!)!.label.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()) : matchConcept(text, reg)?.word;
       const monthFilter = filters.find((f) => f.dimension === "signup_month");
       const rest = filters.filter((f) => f.dimension !== "signup_month");
       if (!fallbackMetric || !monthFilter || monthFilter.values.length !== 1) {
@@ -291,7 +292,7 @@ export const RuleBasedPlanner: Planner = {
           dimensions: [],
           filters: rest,
           reason: !fallbackMetric
-            ? "Name the thing that changed, for example sign-ups."
+            ? askedAbout ? `I can only follow sign-ups month by month for a "why" question, not ${askedAbout}.` : "Name the thing that changed, for example sign-ups."
             : "Name the month the change happened, for example November, so I can compare it with the months before.",
           assumptions: [...assumptions],
         };

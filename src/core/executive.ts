@@ -123,7 +123,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   const checks = result.checks;
   const v202 = checks.find((c) => c.code === "V202" && c.status === "warn");
   const v201 = checks.find((c) => c.code === "V201");
-  const noOneOld = checks.find((c) => c.code === "V201" && c.status === "warn");
+  const noOneOld = checks.find((c) => c.code === "V201" && c.title === "No one old enough to measure");
 
   const measured = (r: ResultRow) => r.values[m.id] !== null && r.values[m.id] !== undefined && (m.additive || r.n >= MIN_SAMPLE);
   const ranked = result.rows.filter(measured);
@@ -287,7 +287,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   } else keyCaveat = (m.limits ?? [])[0] ?? brief.doesNotEstablish[0] ?? "This is a description of this data, not a conclusion about causes.";
 
   if (!shortCaveat) shortCaveat = keyCaveat;
-  const matMsg = checks.find((c) => c.code === "V201" && c.status === "pass")?.message.match(/^(\d[\d,]*) of [\d,]+ matched players \((\d+%)\)/);
+  const matMsg = checks.find((c) => c.code === "V201" && c.title === "Recent players not counted")?.message.match(/^(\d[\d,]*) of [\d,]+ matched players \((\d+%)\)/);
   const steps: Step[] = (m.nextSteps ?? [])
     .filter((st) => matMsg || !/\{tooNew/.test(st.detail))
     .map((st) => ({ title: st.title, detail: st.detail.replace("{tooNewPct}", matMsg?.[2] ?? "").replace("{tooNew}", matMsg?.[1] ?? "") }))
@@ -370,12 +370,13 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
     const proofs = kind === "single" && main ? [{ value: val(main), label: `${main.n.toLocaleString("en-US")} ${unit} measured` }] : [lead, other].filter((r): r is ResultRow => !!r && (kind !== "sparse" || r === lead)).map((r) => ({ value: val(r), label: label(r, dims) }));
     const share = kind === "count" && lead && sumAll ? Math.round(((lead.values[m.id] as number) / sumAll) * 100) : null;
     const andText = kind === "count" && lead ? `${label(lead, dims)} brings ${share === 0 ? "less than 1" : share}% of ${spec.filters.length ? "the" : "all"} ${short(m)}${spec.filters.length ? " shown" : ""}` : kind === "time" && lead ? (m.additive || separate ? `${label(lead, dims)} is ${low ? "lowest" : "highest"} at ${val(lead)}` : `the highest and lowest 95% ranges overlap`) : kind === "single" && main ? `it is measured on ${main.n.toLocaleString("en-US")} ${unit}` : top ? `${label(top, dims)} is the only group with enough ${unit}` : `no group has enough ${unit} yet`;
-    const butText = kind === "time" && thin.length ? `${thin.map((r) => label(r, dims)).join(" and ")} ${thin.length > 1 ? "are" : "is"} too new to read` : (m.story?.but ?? lowerFirst(openFromMetric().lead));
+    const mostlyNew = kind === "single" && v201?.status === "warn" ? v201.message.match(/^([\d,]+) of ([\d,]+)/) : null;
+    const butText = kind === "time" && thin.length > 2 ? `${thin.length} of the ${result.rows.length} groups are too new to read` : kind === "time" && thin.length ? `${thin.map((r) => label(r, dims)).join(" and ")} ${thin.length > 1 ? "are" : "is"} too new to read` : mostlyNew ? `${mostlyNew[1]} of the ${mostlyNew[2]} who joined are too new to count` : (m.story?.but ?? lowerFirst(openFromMetric().lead));
     const o = m.story?.open;
     frame = {
       and: andText,
       but: butText,
-      so: m.story?.so ?? lowerFirst(m.nextDecision ?? brief.informs),
+      so: mostlyNew ? "wait for the rest before you use this number" : m.story?.so ?? lowerFirst(m.nextDecision ?? brief.informs),
       left: { title: "What the data shows", lead: headline, proofs, note: facts[0]?.note },
       right: { title: "What is still open", ...(!o ? openFromMetric() : /\{top\}/.test(o.question) ? splitNote(o.note) : { lead: o.question, note: o.note }) },
       steps: fill(steps),

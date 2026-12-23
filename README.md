@@ -41,7 +41,7 @@ npm run typecheck
 npm run build    # static site in dist/
 ```
 
-Suggested walkthrough (about 90 seconds): run the first example, choose "Day-90 retention (active)", read the amber checks and the decision brief, then download the audit record. Then try the causal example and the blocked "Paid at day 90 by player type".
+Suggested walkthrough (about 90 seconds): run the first example, choose "Still playing 90 days after joining", read the amber checks and the decision brief, then download the audit record. Then try the causal example and the blocked "Paid at day 90 by player type".
 
 ## Project layout
 ```

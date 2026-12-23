@@ -63,8 +63,7 @@ export function buildBrief(spec: QuerySpec, result: QueryResult, reg: Registry):
   const not: string[] = [];
   if (thin.length) not.push(`Groups with fewer than ${MIN_SAMPLE} ${unit} measured are shown but not ranked: ${thin.map((r) => `${label(r, dims) || "total"} (n=${r.n})`).join(", ")}.`);
   for (const c of result.checks) {
-    if (c.code === "V201" && c.title === "Recent players not counted") not.push(c.message);
-    if (c.code === "V201" && c.status === "warn") not.push(c.message);
+    if (c.code === "V201" && (c.title === "Recent players not counted" || c.status === "warn")) not.push(c.message);
     if (c.code === "V202" && c.status === "warn") not.push(c.message);
   }
   for (const x of metrics) not.push(...(x.limits ?? []));

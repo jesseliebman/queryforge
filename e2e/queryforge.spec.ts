@@ -19,8 +19,8 @@ async function audit(page: Page) {
   expect(r.violations.map((x) => `${x.id}: ${x.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }
 
-/** Loads the page and skips the intro, which has tests of its own. */
-async function visit(page: Page) { await page.goto("/"); await page.locator("#intro-skip").click(); }
+/** Every test here runs without the tour, which has tests of its own. */
+async function visit(page: Page) { await page.goto("/"); }
 
 test.beforeEach(async ({ page }) => {
   await visit(page);
@@ -37,7 +37,7 @@ test.describe("the complete visitor journey (AC-46)", () => {
   test("ambiguous question → definition → validated result → decision brief → audit export that matches the screen", async ({ page }, info) => {
     // 1. Ask the ambiguous question in plain words.
     await page.getByLabel("Ask a question about the data").fill(HERO.question);
-    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await page.getByRole("button", { name: "Get an answer", exact: true }).click();
 
     // 2. QueryForge asks for a definition and analyzes nothing yet.
     const clarify = page.locator("#clarify");
@@ -49,7 +49,7 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await expect(clarify).toContainText(/Still a paying player 90 days after joining/);
 
     // 3. Choose "active at day 90".
-    await clarify.getByRole("button", { name: /Day-90 retention \(active\)/ }).click();
+    await clarify.getByRole("button", { name: /^Still playing 90 days after joining/ }).click();
     await expect(results(page)).toBeFocused();
     await expect(status(page)).toHaveText(/^Result with caution:/);
     await expect(results(page)).toContainText(/you chose this definition/i);
@@ -153,7 +153,7 @@ test.describe("the complete visitor journey (AC-46)", () => {
     // From the question box: Ask button, the three question chips, then the first definition.
     for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
     await page.keyboard.press("Tab"); // the second one, day 90 active
-    await expect(page.getByRole("button", { name: /Day-90 retention \(active\)/ })).toBeFocused();
+    await expect(page.getByRole("button", { name: /^Still playing 90 days after joining/ })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(results(page)).toBeFocused();
     await expect(page.locator("#answer")).toBeVisible();
@@ -312,16 +312,16 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
     await expect(page.locator("#answer")).toBeInViewport();
   });
 
-  test("Dig in keeps its state when the reading view is toggled, and opens when coming back from full detail", async ({ page }) => {
+  test("the evidence keeps its state when the reading view is toggled, and opens when coming back from full detail", async ({ page }) => {
     await example(page, EXAMPLES[1]!.question).click();
-    // Open Dig in and the evidence, go to the full-detail layout and back: still open.
+    // Open the evidence panel and the evidence inside it, go to the full-detail layout and back: still open.
     await page.locator("#dig > summary").click();
     await page.locator("#evidence > summary").click();
     await page.getByRole("button", { name: /Full detail/ }).click();
     await page.getByRole("button", { name: "Executive" }).click();
     await expect(page.locator("#dig")).toHaveAttribute("open", "");
     await expect(page.locator("#evidence")).toHaveAttribute("open", "");
-    // Full detail shows everything, so coming back from it must not hide that detail: open Dig in only, then round-trip.
+    // Full detail shows everything, so coming back from it must not hide that detail: open the panel only, then round-trip.
     await page.locator("#evidence > summary").click();
     await expect(page.locator("#evidence")).not.toHaveAttribute("open", "");
     await page.getByRole("button", { name: /Full detail/ }).click();
@@ -333,11 +333,11 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
     await expect(page.locator("#dig")).not.toHaveAttribute("open", "");
   });
 
-  test("every kind of question has the same frame: finding, story, two takeaways, three steps, Dig in (AC-69)", async ({ page }) => {
+  test("every kind of question has the same frame: finding, story, two takeaways, three steps, the evidence (AC-69)", async ({ page }) => {
     for (const ex of EXAMPLES) {
       await example(page, ex.question).click();
       if (ex.expect === "clarify") {
-        await page.getByRole("button", { name: /Day-90 retention \(active\)/ }).click();
+        await page.getByRole("button", { name: /^Still playing 90 days after joining/ }).click();
       }
       const where = `${ex.expect}: ${ex.question}`;
       const answer = page.locator("#answer");
@@ -345,8 +345,8 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
       await expect(answer.locator(".abt"), where).toContainText(/^And .+But .+So .+/);
       await expect(page.locator(".bands > section"), where).toHaveCount(2);
       await expect(page.locator(".steps3 .stepc"), where).toHaveCount(3);
-      await expect(page.locator("#dig > summary"), where).toHaveText(/^Dig in/);
-      // Same order on the page: answer, takeaways, steps, Dig in.
+      await expect(page.locator("#dig > summary"), where).toHaveText(/^See the evidence behind this answer/);
+      // Same order on the page: answer, takeaways, steps, the evidence.
       const order = await page.evaluate(() => ["#answer", ".bands", ".steps-wrap", "#dig"].map((q) => document.querySelector(q)!.getBoundingClientRect().top));
       expect(order, where).toEqual([...order].sort((a, b) => a - b));
       for (const el of await page.locator(".stepc").allInnerTexts()) expect(el, where).not.toMatch(/\{|\(\)|undefined/);
@@ -374,7 +374,7 @@ test.describe("accessibility in a real browser, including colour contrast (AC-48
       await expect(status(page)).not.toHaveText("");
       await audit(page);
       if (ex.expect === "clarify") {
-        await page.getByRole("button", { name: /Day-90 retention \(active\)/ }).click();
+        await page.getByRole("button", { name: /^Still playing 90 days after joining/ }).click();
         await audit(page); // radio checked, button enabled
         await audit(page);
         await openEvidence(page);
@@ -407,7 +407,7 @@ test.describe("reflow (AC-49)", () => {
         await example(page, ex.question).click();
         await check(ex.question);
         if (ex.expect === "clarify") {
-          await page.getByRole("button", { name: /Day-90 retention \(active\)/ }).click();
+          await page.getByRole("button", { name: /^Still playing 90 days after joining/ }).click();
           await check("chosen result");
           await openEvidence(page);
           await check("chosen result with the evidence open");
@@ -449,7 +449,7 @@ test.describe("privacy and safety (AC-50)", () => {
 
 test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", () => {
   for (const [width, height] of [[1280, 720], [390, 760]] as const)
-    test(`the tour runs on yellow buttons alone, and every press shows its result, at ${width}px`, async ({ page }) => {
+    test(`the three questions run on yellow buttons alone, and every press shows its result, at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await visit(page);
       const lead = page.locator(".example.lead");
@@ -457,15 +457,36 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
       await lead.click();
       await expect(page.locator("#clarify h2")).toBeInViewport({ ratio: 1 });
       await expect(page.locator("#clarify button").first()).toBeInViewport({ ratio: 1 });
-      await page.getByRole("button", { name: /Day-90 retention \(active\)/ }).click();
+      await page.getByRole("button", { name: /^Still playing 90 days after joining/ }).click();
       await expect(page.locator("#answer h2")).toBeInViewport({ ratio: 1 });
       for (let i = 0; i < 2; i++) { await page.locator("#next-question").click(); await expect(page.locator("#answer h2")).toBeInViewport({ ratio: 1 }); }
-      await expect(page.getByRole("link", { name: "see how it was built" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "See how QueryForge was built" })).toBeVisible();
+    });
+
+  test("a cause question it cannot take explains itself and offers a next step (AC-83)", async ({ page }) => {
+    await page.getByLabel("Ask a question about the data").fill("Why did retention drop in October?");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#answer")).toContainText("not retention");
+    await expect(page.locator(".steps3 .stepc")).toHaveCount(3);
+    await expect(page.locator("#next-question")).toBeVisible();
+    await audit(page);
+  });
+
+  for (const width of [320, 375])
+    test(`no sideways scroll at ${width}px on any kind of answer`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 667 });
+      for (const ex of EXAMPLES) {
+        await page.getByLabel("Ask a question about the data").fill(ex.question);
+        await page.keyboard.press("Enter");
+        if (ex.choose) await page.locator(`#clarify [data-metric=${ex.choose}]`).click();
+        await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), ex.question).toBeLessThanOrEqual(0);
+      }
     });
 
   test("Ask works with an empty box, and opening More brings it into view", async ({ page }) => {
     await visit(page);
-    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await page.getByRole("button", { name: "Get an answer", exact: true }).click();
     await expect(page.locator("#clarify")).toBeVisible();
     await page.locator("details.more > summary").click();
     await expect(page.locator(".more-body button").first()).toBeInViewport({ ratio: 1 });

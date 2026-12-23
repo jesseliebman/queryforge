@@ -37,8 +37,9 @@ A second test completes the same journey with the keyboard alone (Tab, Arrow, En
 | AC-53..69 | Met | executive summary unit tests; E2E journey asserts the headline, numbers, caution sentence, indicators, visible Level 2 lines, closed evidence, the previous layout's four-part brief, and the audit matching the screen; axe with contrast in both views with everything open; reflow at 320 px with evidence open |
 | AC-70..73 | Met | unit tests for each unscripted-question defect, plus an E2E check that "retention by country" is refused by name with no number shown |
 | AC-74..77 | Met | regression tests for lowest and fewest, everyday names, unknown words with and without prepositions, and each refusal; E2E runs the lowest-retention example |
-| AC-78..79 | Met | E2E at 1280px and 390px: the three-question tour runs on yellow buttons alone and each result is in view; Ask works with an empty box; opening More brings it into view |
-| AC-80 | Met | E2E at 1280px and 390px: each of the four stops is highlighted and not covered, axe is clean at every stop, and finishing or skipping returns to the first screen |
+| AC-78..79 | Met | E2E at 1280px and 390px: the three questions run on yellow buttons alone and each result is in view; "Get an answer" works with an empty box; opening More brings it into view |
+| AC-80 | Met | E2E at 1280, 375 and 320px: the page opens without the tour; each of the three stops is highlighted and not covered, axe is clean at every stop; Back, Skip, Escape and Replay work by keyboard; the visitor's answer is still there afterwards |
+| AC-81..84 | Met | unit tests for the caution label, the counted groups and the cause wording; E2E for the cause answer and for reflow with every panel open. See [RELEASE_READINESS.md](RELEASE_READINESS.md) |
 | AC-51 | Met locally | typecheck, unit, build, E2E pass; CI to confirm on the pull request |
 | AC-52 | Met | README, ARCHITECTURE, DECISIONS (ADR-012..018) and this log updated |
 

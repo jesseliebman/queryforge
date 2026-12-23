@@ -128,7 +128,7 @@ Principle: the amount of detail follows the reader's intent. Level 1 is the answ
 | AC-65 | Next steps are in proportion to the evidence: economics, then cohort refresh, then an evaluation; no budget test is proposed before economics | U/E |
 | AC-66 | The visual in the middle follows the question (people, bars over time, timeline, numbers, blocked cut); counts get no people and no compare-only story | U/E |
 | AC-67 | A too-early result says when it can first and fully be measured, and is n/a, not 0% | U/E |
-| AC-69 | Every question, including causal, blocked and refused, uses the same frame in the same order: finding, visual, And / But / So, two takeaway cards, three steps, Dig in | U/E |
+| AC-69 | Every question, including causal, blocked and refused, uses the same frame in the same order: finding, visual, And / But / So, two takeaway cards, three steps, the evidence | U/E |
 | AC-68 | A gap inside sampling noise is called too close to call, not a leader | U |
 
 ## N. Questions nobody scripted (added in release review)
@@ -146,12 +146,16 @@ Found by asking about 40 questions outside the advertised examples. Each one use
 | ID | Criterion | Test |
 |---|---|---|
 | AC-74 | A question about the lowest, fewest or worst leads with the lowest group in the headline, picture, chart order and SQL. Exact counts rank every group, however small; rates still leave out groups under 30 | U/E |
-| AC-75 | Everyday names ("the cartoon", "iPhone", "paid social") and phrasings ("retains best", "keep playing", "last month", "January to March") resolve to the governed value, and the reading is listed under Dig in | U |
+| AC-75 | Everyday names ("the cartoon", "iPhone", "paid social") and phrasings ("retains best", "keep playing", "last month", "January to March") resolve to the governed value, and the reading is listed under the evidence | U |
 | AC-76 | A word the planner cannot act on stops the question and is named, with or without a preposition. It is never skipped | U |
 | AC-77 | Exclusions, shares of a count, month and quarter together, and "the lowest" with nothing to rank are refused with what would work instead | U |
-| AC-78 | A first-time visitor can finish the three-question tour by pressing one yellow button at a time, without scrolling back up | E |
-| AC-79 | Pressing any control on the opening screen changes something visible where it was pressed. Ask with an empty box runs the example shown in it | E |
-| AC-80 | Opening the page says what the app answers, then offers a walkthrough that points at the real controls. Skip works at every step, and "Show me around" brings it back. Nothing is stored | E |
+| AC-78 | A first-time visitor can finish the three questions by pressing one yellow button at a time, without scrolling back up | E |
+| AC-79 | Pressing any control on the opening screen changes something visible where it was pressed. "Get an answer" with an empty box runs the example shown in it | E |
+| AC-80 | The app opens on its own first question, never on a tour. An optional three-stop tour points at the real controls, has Back, Next, Skip and Replay, and puts the visitor back where they were. Nothing is stored | E |
+| AC-81 | A result that leaves out more than half of its players for being too new is "Result with caution", never "Trusted result", and its headline sentence says how many are missing | U |
+| AC-82 | When more than two groups are too new to read, the sentence counts them instead of listing them | U |
+| AC-83 | A cause question the data cannot take uses the shared frame, names what was asked, and offers a next step | U/E |
+| AC-84 | No answer scrolls sideways at 320px or 375px, with every panel open | E |
 
 ## Out of scope for this phase
 LLM planner, backend or API keys, multiple datasets, joins, user-written SQL, authentication, saved dashboards, cost/payback metrics, real statistical causal inference.

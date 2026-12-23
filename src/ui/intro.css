@@ -12,4 +12,4 @@
 .intro-go { background: #ffcf1a; color: #141311; border: 2px solid #141311; font-weight: 800; } .intro-back { background: #fff; color: #141311; border: 2px solid #141311; font-weight: 600; } .intro-skip { background: none; color: #141311; border: 0; font-weight: 600; text-decoration: underline; text-underline-offset: 5px; }
 .intro :focus-visible { outline: 3px solid #141311; outline-offset: 3px; }
 .intro-replay { font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; min-height: 40px; padding: 4px 14px; background: none; color: #fff; border: 2px solid #fff; border-radius: 6px; }
-@media (max-width: 700px) { .intro { font-size: 17px; line-height: 1.4; } .intro-card { padding: 12px 16px; } .intro-card h2 { font-size: 22px; margin: 0 0 4px; } .intro-acts { margin-top: 10px; } .intro-replay { min-height: 36px; padding: 2px 10px; } }
+@media (max-width: 700px) { .intro { font-size: 17px; line-height: 1.4; } .intro-card { padding: 12px 16px; } .intro-card h2 { font-size: 22px; margin: 0 0 4px; } .intro-acts { margin-top: 10px; } .intro-replay { min-height: 40px; padding: 2px 8px; } }

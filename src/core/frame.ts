@@ -1,3 +1,4 @@
+import type { RefusalKind } from "./planner";
 import type { Check, QuerySpec, RawMetric, Registry } from "./types";
 
 /** One next step, in proportion to the evidence. */
@@ -88,7 +89,20 @@ export function blockedFrame(spec: QuerySpec, checks: Check[], reg: Registry): F
 }
 
 /** A question the registry cannot define: no guess, and what would make it answerable. */
-export function refusedFrame(reason: string, suggestions: string[], why: "undefined" | "unmatched" | "scope" | "wording" = "undefined", cuts: string[] = []): Frame {
+export function refusedFrame(reason: string, suggestions: string[], why: RefusalKind = "undefined", cuts: string[] = []): Frame {
+  if (why === "cause")
+    return {
+      and: "you asked what caused something",
+      but: lowerFirst(reason).replace(/\.$/, ""),
+      so: "ask about sign-ups in one month and I will show what changed",
+      left: { title: "What I can answer today", lead: "What changed in sign-ups in any month of 2025, and what would settle the cause.", note: "For example: Why did sign-ups jump in November?" },
+      right: { title: "Why I stopped", lead: "Nothing in this data records why a player joined, stayed or left.", note: "A guess about the cause would look like an answer." },
+      steps: [
+        { title: "Name one month", detail: "For example November, so it can be compared with October." },
+        { title: "Name sign-ups", detail: "That is the number I can follow month by month." },
+        { title: "Or drop the why", detail: "Ask for day-90 retention by month to see where it moved." },
+      ],
+    };
   if (why === "wording")
     return {
       and: "I know the number you are after",

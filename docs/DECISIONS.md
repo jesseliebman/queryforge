@@ -78,7 +78,7 @@
 - `buildExecutive` classifies each result (`compare`, `single`, `count`, `time`, `early`, plus causal, blocked and refused in the UI) and each kind has its own form. A comparison uses people out of ten, a story line, a keep/open pair and three steps. A too-early result shows a timeline to the first valid date. A blocked cut says why and offers the nearest cut that can run. Counts get a plain chart and no story.
 - **Symphony:** the "what holds up" card is computed by re-running the same governed query across plan (channel x plan), not asserted.
 - **Proportionate steps** live in the registry (`nextSteps`, `story`) beside each metric, so wording is governed with the metric. No step proposes a budget test before acquisition economics exist.
-- **One frame, one visual that varies.** A first version let the whole layout vary by question, so the second and third questions felt like different products. Every result now shares one frame: finding, visual, And / But / So, two takeaway cards, three steps, Dig in. Only the visual changes. Causal, blocked and refused answers have their own frame content (`causal.ts`, `frame.ts`), written in the same voice.
+- **One frame, one visual that varies.** A first version let the whole layout vary by question, so the second and third questions felt like different products. Every result now shares one frame: finding, visual, And / But / So, two takeaway cards, three steps, "See the evidence behind this answer". Only the visual changes. Causal, blocked and refused answers have their own frame content (`causal.ts`, `frame.ts`), written in the same voice.
 - Rates are rounded on the answer and exact in the table and the audit record.
 - **Cost:** presentation logic grows by one form per kind. The shared machinery (metrics, validation, calculations, audit) is unchanged.
 
@@ -100,6 +100,14 @@
 
 ## ADR-024: One family look across the portfolio
 - The three apps and the portfolio share a typeface (Archivo), ink, bone and yellow, and the same header. Each app keeps one colour of its own; QueryForge's is blue. A visitor should know it is one person's work and still know which app they are in.
+
+## ADR-025: "Trusted" needs most of the players
+- "Day 90 retention in Q4" was marked trusted while leaving out 98% of the players it was about, because every counted player was counted correctly. V201 now warns when more than half are too new. The calculation has not changed, only what the result is called.
+- **Cost:** 50% is a judgment, not a statistical threshold. It is one constant, `MOSTLY_NEW`.
+
+## ADR-026: The tour is optional
+- The page used to open on a tour. The first reviewer closed it and still did not know what to press, so the labels carry the meaning now and the tour waits to be asked for.
+- Taken out of the "what do you mean?" choices: the metric's registry name in brackets. It repeated the plain wording in jargon. The name is still on the answer, the evidence and the audit record.
 
 ## Later list
 LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; Firefox and Safari E2E; user-defined metrics.

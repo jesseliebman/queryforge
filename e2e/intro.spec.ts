@@ -1,19 +1,29 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-/** What somebody sees the very first time, with nobody there to explain it. */
-const STOPS = 4;
+/** The optional tour. The app has to make sense to somebody who never opens it, so it never opens itself. */
+const STOPS = 3;
+const FIRST_CONTROL = ".example.lead";
+const RESULTS = "#answer, #clarify";
 const card = (page: Page) => page.locator(".intro-card");
+const tour = (page: Page) => page.locator("dialog.intro");
 const scan = async (page: Page) => (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => v.id);
 test.beforeEach(async ({ page }) => { await page.goto("/"); });
 
-for (const [width, height] of [[1280, 720], [390, 700]] as const)
-  test(`the walkthrough points at each real control without covering it, at ${width}px`, async ({ page }) => {
+for (const [width, height] of [[1280, 720], [375, 667], [320, 640]] as const) {
+  test(`arrives on the app, not on the tour, at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await expect(page.locator("#intro-tour")).toBeInViewport({ ratio: 1 });
-    await expect(page.locator("#intro-skip")).toBeInViewport({ ratio: 1 });
-    expect(await scan(page)).toEqual([]);
-    await page.locator("#intro-tour").click();
+    await page.reload();
+    await expect(tour(page)).toBeHidden();
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("#intro-replay")).toBeInViewport({ ratio: 1 });
+    if (width > 320) await expect(page.locator(FIRST_CONTROL).first()).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length)).toBe(0);
+  });
+
+  test(`the tour points at each real control without covering it, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.locator("#intro-replay").click();
     for (let i = 1; i <= STOPS; i++) {
       await expect(page.locator(".intro-count")).toHaveText(`${i} of ${STOPS}`);
       await expect(card(page)).toBeInViewport({ ratio: 1 });
@@ -24,19 +34,32 @@ for (const [width, height] of [[1280, 720], [390, 700]] as const)
       expect(await scan(page), `stop ${i}`).toEqual([]);
       await page.locator("#intro-next").click();
     }
-    await expect(page.locator("dialog.intro")).toBeHidden();
-    await expect(page.locator(".example.lead")).toBeInViewport();
-    await expect(page.locator("#answer, .says, .race, .cards")).toHaveCount(0);
+    await expect(tour(page)).toBeHidden();
+    await expect(page.locator(RESULTS)).toHaveCount(0);
   });
+}
 
-test("skipping works, nothing is stored, and there's a way back in", async ({ page }) => {
-  await page.locator("#intro-skip").click();
-  await expect(page.locator("dialog.intro")).toBeHidden();
-  expect(await page.evaluate(() => localStorage.length + document.cookie.length)).toBe(0);
-  await page.locator("#intro-replay").click();
-  await page.locator("#intro-tour").click();
-  await page.locator("#intro-next").click();
+test("Back, Skip, Escape and Replay all work from the keyboard", async ({ page }) => {
+  await page.locator("#intro-replay").focus();
+  await page.keyboard.press("Enter");
+  await page.locator("#intro-next").press("Enter");
+  await expect(page.locator(".intro-count")).toHaveText(`2 of ${STOPS}`);
+  await page.locator("#intro-back").press("Enter");
+  await expect(page.locator(".intro-count")).toHaveText(`1 of ${STOPS}`);
+  await page.locator("#intro-skip").press("Enter");
+  await expect(tour(page)).toBeHidden();
+  await expect(page.locator("#intro-replay")).toBeFocused();
+  await expect(page.locator("#intro-replay")).toHaveText("Replay tour");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".intro-count")).toHaveText(`1 of ${STOPS}`);
   await page.keyboard.press("Escape");
-  await expect(page.locator("dialog.intro")).toBeHidden();
-  await expect(page.locator("#answer, .says, .race, .cards")).toHaveCount(0);
+  await expect(tour(page)).toBeHidden();
+});
+
+test("the tour gives you back what you were doing", async ({ page }) => {
+  await page.locator("#q").fill("How many players signed up by platform?"); await page.keyboard.press("Enter"); await expect(page.locator("#answer")).toBeVisible();
+  const before = await page.locator("main").innerText();
+  await page.locator("#intro-replay").click();
+  for (let i = 0; i < STOPS; i++) await page.locator("#intro-next").click();
+  expect(await page.locator("main").innerText()).toBe(before);
 });

@@ -513,7 +513,7 @@ function renderRefusedExec(reason: string, suggestions: string[], why: RefusalKi
   const pill = el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "✕"), "No guess made");
   const cuts = Object.values(registry.dimensions).map((d) => d.label.toLowerCase());
   const frame = refusedFrame(reason, suggestions, why, cuts);
-  const chip = why === "scope" ? `“${term}” is not in this data` : why === "wording" ? (term ? `Stopped at “${term}”` : "Stopped before guessing") : term ? `“${term}” has no governed definition` : "No governed metric matched";
+  const chip = why === "cause" ? "Needs sign-ups and one month" : why === "scope" ? `“${term}” is not in this data` : why === "wording" ? (term ? `Stopped at “${term}”` : "Stopped before guessing") : term ? `“${term}” has no governed definition` : "No governed metric matched";
   return [
     answerCard("kind-refused", "Not answered", pill, "I can't answer that one yet.", [el("div", { class: "cutchip" }, el("span", { "aria-hidden": "true" }, "?"), chip)], frame),
     ...renderFrame(frame),
@@ -525,7 +525,7 @@ function renderClarification(p: { draft: Draft; clarification: Clarification }):
   const c = p.clarification;
   const options = c.options.map((o) => {
     const [first = "", ...rest] = o.plain.split(/(?<=\.) /);
-    return el("button", { class: "option", type: "button", "data-metric": o.metricId, onclick: () => choose(o.metricId) }, el("strong", {}, first), el("span", { class: "plain-def" }, [...rest, registry.byId.get(o.metricId)!.caveats[0] ?? "", `(${o.label})`].filter(Boolean).join(" ")));
+    return el("button", { class: "option", type: "button", "data-metric": o.metricId, onclick: () => choose(o.metricId) }, el("strong", {}, first), el("span", { class: "plain-def" }, [...rest, registry.byId.get(o.metricId)!.caveats[0] ?? ""].filter(Boolean).join(" ")));
   });
   statusEl.textContent = `This question needs a definition. ${c.prompt}`;
   return el("div", { class: "card", id: "clarify" }, el("h2", { id: "clarify-h" }, c.prompt), el("p", {}, "The answer changes depending on which one you mean, so pick one and I'll run it."), el("div", { class: "choices", role: "group", "aria-labelledby": "clarify-h" }, ...options));
@@ -562,7 +562,8 @@ function renderResults() {
       else resultsHost.append(viewBar(), renderCausal(state.causal));
     } else {
       statusEl.textContent = "Not answered: " + plan.reason;
-      resultsHost.append(el("div", { class: "card" }, el("div", { class: "banner fail" }, el("span", { "aria-hidden": "true" }, "✕"), el("span", { class: "grow" }, "Not answered: " + (plan.reason ?? "")))));
+      if (state.view === "exec") resultsHost.append(...renderRefusedExec(plan.reason ?? "", [], "cause"), renderNext());
+      else resultsHost.append(viewBar(), el("div", { class: "card" }, el("div", { class: "banner fail" }, el("span", { "aria-hidden": "true" }, "✕"), el("span", { class: "grow" }, "Not answered: " + (plan.reason ?? "")))));
     }
     return;
   }
