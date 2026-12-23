@@ -146,6 +146,9 @@ function auditCard(): HTMLElement {
 }
 
 /* ---------- rendering pieces ---------- */
+/** Wide tables scroll sideways on a phone. Focusable and named, so the keyboard can scroll them in every browser. */
+const scroller = (label: string) => ({ class: "table-wrap", tabindex: "0", role: "region", "aria-label": label });
+
 function renderChecks(checks: Check[]): HTMLElement {
   return el(
     "ul",
@@ -175,7 +178,7 @@ function renderTable(r: QueryResult): HTMLElement {
       el("td", { class: "num" }, row.n.toLocaleString("en-US"), row.n < MIN_SAMPLE && el("span", { class: "thin" }, "thin")),
     ),
   );
-  return el("div", { class: "table-wrap" }, el("table", {}, el("caption", { class: "sr" }, "Query result"), el("thead", {}, head), el("tbody", {}, ...body)));
+  return el("div", scroller("Query result"), el("table", {}, el("caption", { class: "sr" }, "Query result"), el("thead", {}, head), el("tbody", {}, ...body)));
 }
 
 function renderBars(r: QueryResult): HTMLElement | null {
@@ -202,7 +205,7 @@ function renderBars(r: QueryResult): HTMLElement | null {
 function renderLineage(r: QueryResult): HTMLElement {
   return el(
     "div",
-    { class: "table-wrap" },
+    scroller("Definitions behind the result"),
     el(
       "table",
       { class: "lineage" },
@@ -419,7 +422,7 @@ function renderEvidence(plan: Extract<PlanResult, { status: "ok" }>, spec: Query
   const compTables = comp.map((t) =>
     el(
       "div",
-      { class: "table-wrap comp" },
+      { ...scroller(t.title), class: "table-wrap comp" },
       el(
         "table",
         {},

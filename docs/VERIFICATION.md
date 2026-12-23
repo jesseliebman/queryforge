@@ -7,8 +7,8 @@ Date: 2026-12-21 · Build: v0.2.0 (games-company rebuild, branch `feat/subscript
 ## Automated
 | Gate | Result |
 |---|---|
-| `npm test` | 99 tests passing: 78 core, audit and executive summary (`tests/core.test.ts`) and 21 accessibility (`tests/a11y.test.ts`, axe over every UI state in both views) |
-| `npm run e2e` | 30 real-browser tests (Playwright driving Chrome against the production build) passing locally |
+| `npm test` | 102 tests passing: 78 core, audit and executive summary (`tests/core.test.ts`) and 24 accessibility (`tests/a11y.test.ts`, axe over every UI state in both views) |
+| `npm run e2e` | 46 real-browser tests (Playwright driving Chrome against the production build) passing locally |
 | `npm run typecheck` | clean (`strict`, `noUncheckedIndexedAccess`) |
 | `npm run build` | succeeds |
 | Mutation check | Lightening the muted text colour made the contrast E2E fail (`color-contrast` on three elements); reverted |

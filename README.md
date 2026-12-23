@@ -35,8 +35,8 @@ Locally (Node 22+):
 ```powershell
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 99 tests: core engine, audit, executive summary, and axe accessibility audits of every UI state
-npm run e2e      # 30 real-browser tests of the production build (uses your installed Chrome; E2E_CHANNEL=msedge for Edge)
+npm test         # 102 tests: core engine, audit, executive summary, and axe accessibility audits of every UI state
+npm run e2e      # 46 real-browser tests of the production build (uses your installed Chrome; E2E_CHANNEL=msedge for Edge)
 npm run typecheck
 npm run build    # static site in dist/
 ```
@@ -72,7 +72,6 @@ docs/            ACCEPTANCE_CRITERIA, ARCHITECTURE, DECISIONS, VERIFICATION
 - All user text is rendered via `textContent`; no `innerHTML` with user data, no `eval`.
 - Queries compile from a structured spec; users cannot submit raw SQL.
 - No network calls at runtime, no analytics, no secrets, nothing stored.
-- Before you make this repo public: confirm no employer material was used, no real names or metrics appear, and your employment agreement allows personal projects.
 
 ## Deployment
 GitHub Pages via `.github/workflows/deploy.yml` (enable Pages with "GitHub Actions" as the source). `vite.config.ts` uses a relative `base`, so no per-repo path config is needed.

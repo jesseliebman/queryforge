@@ -393,6 +393,18 @@ test.describe("accessibility in a real browser, including colour contrast (AC-48
 
 test.describe("reflow (AC-49)", () => {
   for (const width of [320, 375]) {
+    test(`with the evidence open at ${width}px, every table can be reached and scrolled by keyboard`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await visit(page);
+      await page.locator(".example.lead").click();
+      await page.getByRole("button", { name: /^Still playing 90 days after joining/ }).click();
+      await openEvidence(page);
+      const table = page.getByRole("region", { name: "Query result" });
+      await table.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect.poll(() => table.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+      await audit(page);
+    });
     test(`no horizontal page scroll at ${width}px, including the widest result`, async ({ page }) => {
       await page.setViewportSize({ width, height: 700 });
       await visit(page);
