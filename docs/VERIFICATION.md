@@ -1,14 +1,14 @@
 # Verification Log
 
-Executive-first redesign added 2026-12-21 (AC-53..62); the journey steps below describe the executive view, and the previous layout remains selectable.
+Executive-first redesign added 2026-12-21 (AC-53..62); the journey steps below describe that view. The previous layout and its switch were removed on 2026-12-23.
 
 Date: 2026-12-21 · Build: v0.2.0 (games-company rebuild, branch `feat/subscription-rebuild`, not yet deployed) · Acceptance criteria were written before implementation: [ACCEPTANCE_CRITERIA.md](ACCEPTANCE_CRITERIA.md)
 
 ## Automated
 | Gate | Result |
 |---|---|
-| `npm test` | 102 tests passing: 78 core, audit and executive summary (`tests/core.test.ts`) and 24 accessibility (`tests/a11y.test.ts`, axe over every UI state in both views) |
-| `npm run e2e` | 46 real-browser tests (Playwright driving Chrome against the production build) passing locally |
+| `npm test` | 101 tests passing: 78 core, audit and executive summary (`tests/core.test.ts`) and 23 accessibility (`tests/a11y.test.ts`, axe over every UI state) |
+| `npm run e2e` | 39 real-browser tests (Playwright driving Chrome against the production build) passing locally |
 | `npm run typecheck` | clean (`strict`, `noUncheckedIndexedAccess`) |
 | `npm run build` | succeeds |
 | Mutation check | Lightening the muted text colour made the contrast E2E fail (`color-contrast` on three elements); reverted |
@@ -34,11 +34,11 @@ A second test completes the same journey with the keyboard alone (Tab, Arrow, En
 | AC-48 | Met | axe in jsdom (21 states) and in real Chrome with contrast enabled, across every example, the clarification (radio checked), the chosen result and the draft override |
 | AC-49 | Met | E2E: no horizontal page scroll at 320 and 375 px across every example, including the chosen result |
 | AC-50 | Met | E2E: no external requests, nothing stored; `<img onerror>` typed into the box renders as text |
-| AC-53..69 | Met | executive summary unit tests; E2E journey asserts the headline, numbers, caution sentence, indicators, visible Level 2 lines, closed evidence, the previous layout's four-part brief, and the audit matching the screen; axe with contrast in both views with everything open; reflow at 320 px with evidence open |
+| AC-53..69 | Met | executive summary unit tests; E2E journey asserts the headline, numbers, caution sentence, indicators, visible Level 2 lines, closed evidence, and the audit matching the screen; axe with contrast with everything open; reflow at 320 px with evidence open |
 | AC-70..73 | Met | unit tests for each unscripted-question defect, plus an E2E check that "retention by country" is refused by name with no number shown |
 | AC-74..77 | Met | regression tests for lowest and fewest, everyday names, unknown words with and without prepositions, and each refusal; E2E runs the lowest-retention example |
 | AC-78..79 | Met | E2E at 1280px and 390px: the three questions run on yellow buttons alone and each result is in view; "Get an answer" works with an empty box; opening More brings it into view |
-| AC-80 | Met | E2E at 1280, 375 and 320px: the page opens without the tour; each of the three stops is highlighted and not covered, axe is clean at every stop; Back, Skip, Escape and Replay work by keyboard; the visitor's answer is still there afterwards |
+| AC-80 | Met | E2E: the opening questions are hidden while an answer is up, Back returns to them with focus on the first, and nothing is stored |
 | AC-81..84 | Met | unit tests for the caution label, the counted groups and the cause wording; E2E for the cause answer and for reflow with every panel open. See [RELEASE_READINESS.md](RELEASE_READINESS.md) |
 | AC-51 | Met locally | typecheck, unit, build, E2E pass; CI to confirm on the pull request |
 | AC-52 | Met | README, ARCHITECTURE, DECISIONS (ADR-012..018) and this log updated |

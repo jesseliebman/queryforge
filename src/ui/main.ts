@@ -14,7 +14,6 @@ import { metricSql } from "../core/sql";
 import { MIN_SAMPLE } from "../core/validate";
 import type { Check, ExecutionOutcome, QueryResult, QuerySpec } from "../core/types";
 import { EXAMPLES } from "./examples";
-import { createIntro } from "./intro";
 
 const rows = generatePlayers();
 const planner: Planner = RuleBasedPlanner;
@@ -43,14 +42,12 @@ const state: {
   outcome?: ExecutionOutcome;
   brief?: DecisionBrief;
   causal?: CausalResponse;
-  /** "exec" is the executive-first layout; "classic" keeps the earlier all-in-one layout for comparison. */
-  view: "exec" | "classic";
   /** Set while the visitor is choosing a definition. */
   pending?: { draft: Draft; clarification: Clarification };
-  /** Whether "See the evidence" and the evidence section are open, kept across re-renders and the reading-view toggle. */
+  /** Whether "See the evidence" and the evidence section are open, kept across re-renders. */
   digOpen: boolean;
   evidenceOpen: boolean;
-} = { digOpen: false, evidenceOpen: false, question: "", view: new URLSearchParams(location.search).get("view") === "classic" ? "classic" : "exec" };
+} = { digOpen: false, evidenceOpen: false, question: "" };
 
 const resultsHost = el("section", { "aria-label": "Results", tabindex: "-1" });
 const statusEl = el("div", { class: "sr", role: "status", "aria-live": "polite" });
@@ -181,27 +178,6 @@ function renderTable(r: QueryResult): HTMLElement {
   return el("div", scroller("Query result"), el("table", {}, el("caption", { class: "sr" }, "Query result"), el("thead", {}, head), el("tbody", {}, ...body)));
 }
 
-function renderBars(r: QueryResult): HTMLElement | null {
-  const metric = r.columns.find((c) => c.kind === "metric");
-  const dimCols = r.columns.filter((c) => c.kind === "dimension");
-  if (!metric || dimCols.length === 0 || r.rows.length > 24) return null;
-  const vals = r.rows.map((x) => x.values[metric.id] ?? 0);
-  const max = Math.max(...vals, 0) || 1;
-  return el(
-    "div",
-    { class: "bars", "aria-hidden": "true" },
-    ...r.rows.map((row, i) =>
-      el(
-        "div",
-        { class: "bar-row" },
-        el("span", {}, dimCols.map((d) => row.dims[d.id]).join(" · ")),
-        el("div", { class: "bar-track" }, el("div", { class: "bar", style: `width:${Math.max(0, ((vals[i] as number) / max) * 100).toFixed(1)}%` })),
-        el("span", { class: "bar-val" }, fmt(row.values[metric.id] ?? null, metric.format)),
-      ),
-    ),
-  );
-}
-
 function renderLineage(r: QueryResult): HTMLElement {
   return el(
     "div",
@@ -217,66 +193,8 @@ function renderLineage(r: QueryResult): HTMLElement {
 
 const list = (items: string[]) => el("ul", { class: "plain" }, ...items.map((i) => el("li", {}, i)));
 
-function renderBrief(b: DecisionBrief): HTMLElement {
-  return el(
-    "div",
-    { class: "card brief", id: "brief" },
-    el("h2", {}, "Decision brief"),
-    el("h3", {}, "What the data establishes"),
-    list(b.establishes),
-    el("h3", {}, "What it does not establish"),
-    list(b.doesNotEstablish),
-    el("h3", {}, "Decision it can inform"),
-    el("p", {}, b.informs),
-    b.caution && el("div", { class: "banner warn caution" }, el("span", { "aria-hidden": "true" }, "!"), el("span", { class: "grow" }, b.caution)),
-    el("h3", {}, "Evidence that would improve the decision"),
-    list(b.evidenceNeeded),
-  );
-}
-
-function renderCausal(c: CausalResponse): HTMLElement {
-  return el(
-    "div",
-    {},
-    el(
-      "div",
-      { class: "card brief", id: "causal" },
-      el("div", { class: "banner info" }, el("span", { "aria-hidden": "true" }, "?"), el("span", { class: "grow" }, "This is a causal question. The data can describe what changed. It cannot, by itself, say why.")),
-      el("h2", {}, "What we know"),
-      list(c.know),
-      el("h2", {}, "What we don't know"),
-      list(c.dontKnow),
-      el("h2", {}, "What would establish causality"),
-      list(c.wouldEstablish),
-      el("h2", {}, "What we can examine now"),
-      el(
-        "ul",
-        { class: "plain" },
-        ...c.canExamine.map((e) =>
-          el("li", {}, el("strong", {}, e.title + ". "), e.detail, el("details", { class: "mini" }, el("summary", {}, "Query behind this"), el("pre", { class: "sql", tabindex: "0" }, e.sql))),
-        ),
-      ),
-    ),
-    auditCard(),
-  );
-}
-
-
 /* ---------- executive-first layout ---------- */
 const LEVEL_WORD: Record<string, string> = { good: "OK", caution: "Caution", open: "Open" };
-
-function setView(v: "exec" | "classic") {
-  // The full-detail layout shows everything at once, so coming back to the executive view keeps everything open.
-  if (v === "exec" && state.view === "classic") { state.digOpen = true; state.evidenceOpen = true; }
-  state.view = v;
-  renderResults();
-  (document.getElementById(v === "exec" ? "view-exec" : "view-classic") as HTMLElement | null)?.focus();
-}
-
-function viewBar(): HTMLElement {
-  const btn = (id: string, v: "exec" | "classic", text: string) => el("button", { type: "button", id, class: "seg", "aria-pressed": String(state.view === v), onclick: () => setView(v) }, text);
-  return el("div", { class: "viewbar", role: "group", "aria-label": "Choose how to read this result" }, el("span", { class: "viewlabel" }, "Reading view"), btn("view-exec", "exec", "Executive"), btn("view-classic", "classic", "Full detail (previous layout)"));
-}
 
 function rankChart(x: ExecutiveSummary): HTMLElement | null {
   if (!x.ranking.length) return null;
@@ -373,7 +291,7 @@ function answerCard(cls: string, eyebrow: string, pill: HTMLElement, headline: s
 
 function renderAnswer(x: ExecutiveSummary): HTMLElement {
   let visual: (HTMLElement | null)[];
-  if ((x.kind === "compare" || x.kind === "single") && x.people.length) visual = [el("p", { class: "pp-sub" }, x.perTen), peopleRows(x), x.people.some((p) => p.range) ? el("p", { class: "pp-key" }, "The big number is the answer. The small numbers beside it are the range the real one is probably in.") : null];
+  if ((x.kind === "compare" || x.kind === "single") && x.people.length) visual = [el("p", { class: "pp-sub" }, x.perTen), peopleRows(x), x.people.some((p) => p.range) ? el("p", { class: "pp-key" }, "Small numbers: the range the real one is probably in.") : null];
   else if (x.kind === "early") visual = [earlyVisual(x)];
   else visual = [el("div", { class: "facts" }, ...x.facts.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.value), el("span", { class: "fact-l" }, f.label), el("span", { class: "fact-n" }, f.note)))), rankChart(x)];
   return answerCard(`kind-${x.kind}`, x.definition, statusPill(x), x.headline, visual, x.frame);
@@ -459,8 +377,8 @@ function renderEvidence(plan: Extract<PlanResult, { status: "ok" }>, spec: Query
 function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: QuerySpec, outcome: ExecutionOutcome, brief: DecisionBrief): HTMLElement[] {
   const r = outcome.result!;
   const x = buildExecutive(spec, r, brief, registry, rows);
-  const dig = remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "See the evidence behind this answer", el("span", { class: "sum-sub" }, " what to know before you act")), el("div", { class: "dig-body" }, viewBar(), renderIndicators(x), renderContext(x, x.strengthen), renderEvidence(plan, spec, r, outcome)));
-  return [renderAnswer(x), ...renderFrame(x.frame), dig];
+  const dig = remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "See the evidence, and what to do next"), el("div", { class: "dig-body" }, ...renderFrame(x.frame), renderIndicators(x), renderContext(x, x.strengthen), renderEvidence(plan, spec, r, outcome)));
+  return [renderAnswer(x), dig];
 }
 
 function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
@@ -476,17 +394,17 @@ function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
   const dig = remembered(
     "dig",
     { class: "dig", id: "dig" },
-    el("summary", { class: "dig-btn" }, "See the evidence behind this answer", el("span", { class: "sum-sub" }, " what we know and what we don't")),
+    el("summary", { class: "dig-btn" }, "See the evidence, and what to do next"),
     el(
       "div",
       { class: "dig-body" },
-      viewBar(),
+      ...renderFrame(c.frame),
       el("div", { class: "card context", id: "causal" }, el("h2", {}, "What we know"), list(c.know), el("h2", {}, "What we don't know"), list(c.dontKnow), el("h2", {}, "What would establish causality"), list(c.wouldEstablish)),
       section("examine", "What we can examine now", el("ul", { class: "plain" }, ...c.canExamine.map((e) => el("li", {}, el("strong", {}, e.title + ". "), e.detail, el("details", { class: "mini" }, el("summary", {}, "Query behind this"), el("pre", { class: "sql", tabindex: "0" }, e.sql)))))),
       auditCard(),
     ),
   );
-  return [answer, ...renderFrame(c.frame), dig];
+  return [answer, dig];
 }
 
 /** A blocked cut: say what is wrong in plain words, offer the nearest cut that can run, and keep the same frame. */
@@ -506,8 +424,7 @@ function renderBlockedExec(spec: QuerySpec, outcome: ExecutionOutcome): HTMLElem
   const frame = blockedFrame(spec, outcome.checks, registry);
   return [
     answerCard("kind-blocked", "Blocked by the registry", pill, headline, visual, frame),
-    ...renderFrame(frame),
-    remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "See the evidence behind this answer", el("span", { class: "sum-sub" }, " the checks that ran")), el("div", { class: "dig-body" }, renderChecks(outcome.checks))),
+    remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "See the evidence, and what to do next"), el("div", { class: "dig-body" }, ...renderFrame(frame), renderChecks(outcome.checks))),
   ];
 }
 
@@ -519,8 +436,7 @@ function renderRefusedExec(reason: string, suggestions: string[], why: RefusalKi
   const chip = why === "cause" ? "Needs sign-ups and one month" : why === "scope" ? `“${term}” is not in this data` : why === "wording" ? (term ? `Stopped at “${term}”` : "Stopped before guessing") : term ? `“${term}” has no governed definition` : "No governed metric matched";
   return [
     answerCard("kind-refused", "Not answered", pill, "I can't answer that one yet.", [el("div", { class: "cutchip" }, el("span", { "aria-hidden": "true" }, "?"), chip)], frame),
-    ...renderFrame(frame),
-    remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "See the evidence behind this answer", el("span", { class: "sum-sub" }, " the metrics I can answer with")), el("div", { class: "dig-body" }, buildRegistry())),
+    remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "See the evidence, and what to do next"), el("div", { class: "dig-body" }, ...renderFrame(frame), buildRegistry())),
   ];
 }
 
@@ -528,18 +444,18 @@ function renderClarification(p: { draft: Draft; clarification: Clarification }):
   const c = p.clarification;
   const options = c.options.map((o) => {
     const [first = "", ...rest] = o.plain.split(/(?<=\.) /);
-    return el("button", { class: "option", type: "button", "data-metric": o.metricId, onclick: () => choose(o.metricId) }, el("strong", {}, first), el("span", { class: "plain-def" }, [...rest, registry.byId.get(o.metricId)!.caveats[0] ?? ""].filter(Boolean).join(" ")));
+    return el("button", { class: "option", type: "button", "data-metric": o.metricId, onclick: () => choose(o.metricId) }, el("strong", {}, first), el("span", { class: "plain-def" }, rest.join(" ")));
   });
   statusEl.textContent = `This question needs a definition. ${c.prompt}`;
-  return el("div", { class: "card", id: "clarify" }, el("h2", { id: "clarify-h" }, c.prompt), el("p", {}, "The answer changes depending on which one you mean, so pick one and I'll run it."), el("div", { class: "choices", role: "group", "aria-labelledby": "clarify-h" }, ...options));
+  return el("div", { class: "card", id: "clarify" }, el("h2", { id: "clarify-h" }, c.prompt), el("div", { class: "choices", role: "group", "aria-labelledby": "clarify-h" }, ...options));
 }
 
-/** Opens the longer list of questions, at the first one. */
+/** Opens the question box, ready to type in. */
 function moreQuestions() {
   const more = document.querySelector<HTMLDetailsElement>("details.more")!;
   more.open = true;
   more.scrollIntoView?.({ block: "start" });
-  more.querySelector<HTMLElement>(".more-body button")!.focus({ preventScroll: true });
+  input.focus({ preventScroll: true });
 }
 
 /** Ends every answer with one thing to do next, so nobody has to go back up the page. */
@@ -548,18 +464,17 @@ function renderNext(): HTMLElement {
   const next = PATH[at + 1];
   return next
     ? el("div", { class: "nextq" }, el("p", {}, at < 0 ? "Try this one:" : "Now try this one:"), el("button", { class: "btn lead", type: "button", id: "next-question", onclick: () => ask(next.question) }, next.question))
-    : el("div", { class: "nextq" }, el("p", {}, "You've asked all three."), el("div", { class: "ends" }, el("a", { class: "btn lead", href: `${PORTFOLIO}case-studies/queryforge/` }, "Read how I built this"), el("button", { class: "btn another", type: "button", id: "another", onclick: moreQuestions }, "Try another scenario")));
+    : el("div", { class: "nextq" }, el("p", {}, "You've asked all three."), el("div", { class: "ends" }, el("a", { class: "btn lead", href: `${PORTFOLIO}case-studies/queryforge/` }, "Read how I built this"), el("button", { class: "btn another", type: "button", id: "another", onclick: moreQuestions }, "Try another")));
 }
 
 function renderResults() {
   resultsHost.replaceChildren();
   statusEl.textContent = "";
   const { plan, outcome, spec } = state;
-
-  if (!plan) {
-    resultsHost.append(el("div", { class: "card empty" }, "Press the yellow question. It's vague on purpose, so I'll ask what you mean before I answer."));
-    return;
-  }
+  // One thing at a time: the opening questions step aside once there is something to read.
+  opening.hidden = !!plan;
+  if (!plan) return;
+  resultsHost.append(el("div", { class: "asked" }, el("p", {}, state.question), el("button", { class: "btn secondary", type: "button", id: "back", onclick: () => { blank(); scrollTo({ top: 0 }); opening.querySelector<HTMLElement>("button")!.focus(); } }, "Back")));
 
   if (state.pending) {
     resultsHost.append(renderClarification(state.pending));
@@ -569,91 +484,30 @@ function renderResults() {
   if (plan.status === "causal") {
     if (state.causal) {
       statusEl.textContent = "Causal question. This is what we know, what we don't, what would establish causality, and what we can examine now.";
-      if (state.view === "exec") resultsHost.append(...renderCausalExecutive(state.causal), renderNext());
-      else resultsHost.append(viewBar(), renderCausal(state.causal));
+      resultsHost.append(...renderCausalExecutive(state.causal), renderNext());
     } else {
       statusEl.textContent = "Not answered: " + plan.reason;
-      if (state.view === "exec") resultsHost.append(...renderRefusedExec(plan.reason ?? "", [], "cause"), renderNext());
-      else resultsHost.append(viewBar(), el("div", { class: "card" }, el("div", { class: "banner fail" }, el("span", { "aria-hidden": "true" }, "✕"), el("span", { class: "grow" }, "Not answered: " + (plan.reason ?? "")))));
+      resultsHost.append(...renderRefusedExec(plan.reason ?? "", [], "cause"), renderNext());
     }
     return;
   }
 
   if (plan.status === "refused") {
     statusEl.textContent = "Not answered: " + plan.reason;
-    if (state.view === "exec") {
-      resultsHost.append(...renderRefusedExec(plan.reason, plan.suggestions, plan.why), renderNext());
-      return;
-    }
-    resultsHost.append(
-      el(
-        "div",
-        { class: "card" },
-        el("div", { class: "banner fail" }, el("span", { "aria-hidden": "true" }, "✕"), el("span", { class: "grow" }, "Not answered: " + plan.reason)),
-        el("p", { class: "hint" }, "QueryForge only answers with metrics that have a registry definition. Try one of these instead:"),
-        list(plan.suggestions),
-      ),
-    );
+    resultsHost.append(...renderRefusedExec(plan.reason, plan.suggestions, plan.why), renderNext());
     return;
   }
 
-  if (plan.status !== "ok") return;
-  if (!outcome || !spec) return;
-  const exec = state.view === "exec" && (outcome.result ? !!state.brief : true);
-  if (!exec) resultsHost.append(el("div", { class: "card" }, el("div", { class: "interp" }, el("strong", {}, "How I read your question"), list(plan.interpretation), el("div", { class: "assume" }, plan.assumptions.join(" ")))));
-
-  const warns = outcome.checks.filter((c) => c.status === "warn").length;
-  const fails = outcome.checks.filter((c) => c.status === "fail").length;
-  const passes = outcome.checks.filter((c) => c.status === "pass").length;
-  const level = fails ? "fail" : warns ? "warn" : "pass";
+  if (plan.status !== "ok" || !outcome || !spec) return;
+  const count = (s: Check["status"]) => outcome.checks.filter((c) => c.status === s).length;
+  const warns = count("warn"), fails = count("fail"), passes = count("pass");
   const summary = fails
     ? `Blocked: ${fails} check${fails > 1 ? "s" : ""} failed. No result was produced.`
     : warns
       ? `Result with caution: ${passes} passed, ${warns} warning${warns > 1 ? "s" : ""}`
       : `Trusted result: all ${passes} checks passed`;
-
   statusEl.textContent = outcome.result ? `${summary}. ${outcome.result.rows.length} row${outcome.result.rows.length === 1 ? "" : "s"} returned.` : summary;
-  if (exec) {
-    resultsHost.append(...(outcome.result ? renderExecutive(plan, spec, outcome, state.brief!) : renderBlockedExec(spec, outcome)), renderNext());
-    return;
-  }
-  const banner = el("div", { class: `banner ${level}` }, el("span", { "aria-hidden": "true" }, ICON[level]), el("span", { class: "grow" }, summary));
-  const blockedOnlyByDraft = fails === 1 && outcome.checks.some((c) => c.code === "V007" && c.status === "fail");
-  if (blockedOnlyByDraft) {
-    banner.append(el("button", { class: "btn secondary small", onclick: () => { execute({ ...spec, allowDraft: true }); resultsHost.focus(); } }, "Run anyway with draft metric"));
-  }
-
-  const card = el("div", { class: "card" }, banner);
-  if (outcome.result) {
-    const r = outcome.result;
-    card.append(el("h2", {}, "Result"), renderTable(r), ...[renderBars(r)].filter((n): n is HTMLElement => n !== null));
-  } else {
-    card.append(
-      el("p", { class: "hint" }, "Nothing was calculated. Fix what failed below, or try a question the registry can support."),
-      el("h3", {}, "Validation checks"),
-      renderChecks(outcome.checks),
-    );
-  }
-  resultsHost.append(card);
-  if (outcome.result && state.brief) {
-    const r = outcome.result;
-    resultsHost.append(
-      renderBrief(state.brief),
-      el(
-        "div",
-        { class: "card" },
-        el("h2", {}, "How this was checked and built"),
-        el("h3", {}, "Validation checks"),
-        renderChecks(outcome.checks),
-        el("h3", {}, "Equivalent SQL (generated from registry definitions)"),
-        el("pre", { class: "sql", tabindex: "0" }, r.sql),
-        el("h3", {}, `Lineage · scanned ${r.rowsScanned.toLocaleString("en-US")} ${registry.dataset.rowLabel}, ${r.rowsMatched.toLocaleString("en-US")} matched`),
-        renderLineage(r),
-      ),
-      auditCard(),
-    );
-    resultsHost.prepend(viewBar());
-  }
+  resultsHost.append(...(outcome.result ? renderExecutive(plan, spec, outcome, state.brief!) : renderBlockedExec(spec, outcome)), renderNext());
 }
 
 /* ---------- sidebar: examples, manual builder, registry ---------- */
@@ -663,14 +517,14 @@ function exampleButton(ex: (typeof EXAMPLES)[number], chip: boolean): HTMLElemen
 function buildChips(): HTMLElement {
   const [first, ...others] = PATH.map((ex) => exampleButton(ex, true));
   first!.classList.add("lead");
-  return el("div", { class: "chips" }, el("span", { class: "chips-l" }, "Start here"), first!, el("span", { class: "chips-l" }, "or"), ...others);
+  return el("div", { class: "chips", role: "group", "aria-label": "Questions to start with" }, first!, ...others);
 }
-function buildMore(): HTMLElement {
+function buildMore(form: HTMLElement): HTMLElement {
   return el(
     "details",
     { class: "more", ontoggle: (e) => { const d = e.currentTarget as HTMLDetailsElement; if (d.open) d.scrollIntoView?.({ block: "start" }); } },
-    el("summary", {}, "More questions, and the definitions behind the answers"),
-    el("div", { class: "more-body" }, el("ul", { class: "examples" }, ...EXAMPLES.map((ex) => el("li", {}, exampleButton(ex, false)))), buildManual(), buildRegistry()),
+    el("summary", {}, "Ask your own question"),
+    el("div", { class: "more-body" }, form, el("ul", { class: "examples" }, ...EXAMPLES.map((ex) => el("li", {}, exampleButton(ex, false)))), buildManual(), buildRegistry()),
   );
 }
 
@@ -745,20 +599,9 @@ function buildRegistry(): HTMLElement {
   );
 }
 
-/* ---------- the tour ---------- */
-/** An empty page, the way a visitor first sees it. */
+/** The opening questions, the way a visitor first sees them. */
+let opening: HTMLElement;
 function blank() { reset(); state.plan = undefined; state.question = ""; input.value = ""; renderResults(); }
-const intro = createIntro({
-  stops: [
-    { at: ".setup", title: "The problem", text: "Players come from a show, a movie and ads. Some stay, some leave in a week, and on the day they join you can't tell them apart.", before: blank },
-    { at: "#clarify .choices button", title: "What you can change", text: "The question, and what you mean by it. \"Stick around\" could mean three things, so you pick one.", before: () => { blank(); askInner(PATH[0]!.question); } },
-    { at: ".pp", title: "What changes when you do", text: "The answer. Each little person is 1 out of 10 players, and the dark ones stayed. Pick another meaning and the numbers move.", before: () => { blank(); askInner(PATH[0]!.question); choose("retention_d90"); } },
-  ],
-  save: () => {
-    const was = { ...state }, typed = input.value;
-    return () => { for (const k of Object.keys(state)) delete (state as Record<string, unknown>)[k]; Object.assign(state, was); input.value = typed; renderResults(); };
-  },
-});
 
 /* ---------- boot ---------- */
 function mount() {
@@ -771,14 +614,14 @@ function mount() {
     el(
       "div",
       { class: "top-inner" },
-      el("div", { class: "brand" }, el("h1", {}, "QueryForge"), el("p", {}, "Ask a business question. Get an answer you can trust.")),
-      el("p", { class: "made-up" }, "Moosetail Media and its numbers are made up."), intro.replay, el("a", { href: PORTFOLIO }, "Back to Jesse's portfolio"),
+      el("div", { class: "brand" }, el("h1", {}, "QueryForge")),
+      el("p", { class: "made-up" }, "Moosetail Media is made up."), el("a", { href: PORTFOLIO }, "By Jesse Liebman"),
     ),
   );
 
-  const ask1 = el("div", { class: "askbox" }, el("h2", {}, `Which players stay?`), el("p", { class: "setup" }, "Moosetail Media makes a cartoon, a movie and a game about a space dog. The show, the movie and the ads all send players to the game. Some keep playing. Some are gone in a week. Find out where the ones who stay come from, so you don't pay for the ones who leave."), form, buildChips());
-  const main = el("main", { id: "main", tabindex: "-1", class: "single" }, ask1, statusEl, resultsHost, buildMore());
-  const footer = el("footer", {}, "Moosetail Media is fictional, and all data is synthetic, generated in your browser from a fixed seed. Nothing is sent anywhere. The planner is rule-based, not an LLM, so it understands a fixed set of phrasings. Portfolio project; no employer data or code.");
+  opening = el("div", { class: "askbox" }, el("h2", {}, "Which players stay?"), el("p", { class: "setup" }, "Moosetail Media makes a game about a space dog. A cartoon, a movie and ads all send it players. Some stay and some are gone in a week. Press a question to see who's worth paying for."), buildChips());
+  const main = el("main", { id: "main", tabindex: "-1", class: "single" }, opening, statusEl, resultsHost, buildMore(form));
+  const footer = el("footer", {}, "All data is synthetic, and nothing you type is sent anywhere. The part that reads your question is rule-based, not an LLM. No employer data or code.");
 
   app.replaceChildren(header, main, footer);
   renderResults();
