@@ -118,7 +118,7 @@ Principle: the amount of detail follows the reader's intent. Level 1 is the answ
 | AC-55 | Measurement, comparability and decision readiness are shown separately; there is no single confidence score and the phrase "high confidence" does not appear | U/E |
 | AC-56 | Level 2 shows each relevant caution (cohort maturity, comparability, sample size, causality, decision readiness) as a visible plain-language line, with the reason it matters behind an expander. No critical limitation depends on an interaction to be seen | U/E |
 | AC-57 | Groups with too few players measured appear on the chart, marked, and are never ranked or named in the headline | U/E |
-| AC-58 | Level 3 holds the result table, interpretation, governed definitions, method, cohort composition, validation checks, SQL and audit export, and is closed until opened; the four-part decision brief still exists and is shown in the full-detail view | U/E |
+| AC-58 | Level 3 holds the result table, interpretation, governed definitions, method, cohort composition, validation checks, SQL and audit export, and is closed until opened; the four-part decision brief still exists and is kept in the audit record | U/E |
 | AC-59 | Cohort composition is computed from the players actually measured | U |
 | AC-60 | Causal answers lead with what changed and "not why", plus the audit still replays | U/E |
 | AC-61 | Every answer passes axe (including contrast) and reflows at 320 px with everything open. There is one layout, with no switch between views | A/E |
