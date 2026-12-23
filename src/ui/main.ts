@@ -531,13 +531,21 @@ function renderClarification(p: { draft: Draft; clarification: Clarification }):
   return el("div", { class: "card", id: "clarify" }, el("h2", { id: "clarify-h" }, c.prompt), el("p", {}, "The answer changes depending on which one you mean, so pick one and I'll run it."), el("div", { class: "choices", role: "group", "aria-labelledby": "clarify-h" }, ...options));
 }
 
+/** Opens the longer list of questions, at the first one. */
+function moreQuestions() {
+  const more = document.querySelector<HTMLDetailsElement>("details.more")!;
+  more.open = true;
+  more.scrollIntoView?.({ block: "start" });
+  more.querySelector<HTMLElement>(".more-body button")!.focus({ preventScroll: true });
+}
+
 /** Ends every answer with one thing to do next, so nobody has to go back up the page. */
 function renderNext(): HTMLElement {
   const at = PATH.findIndex((ex) => ex.question === state.question);
   const next = PATH[at + 1];
   return next
     ? el("div", { class: "nextq" }, el("p", {}, at < 0 ? "Try this one:" : "Now try this one:"), el("button", { class: "btn lead", type: "button", id: "next-question", onclick: () => ask(next.question) }, next.question))
-    : el("div", { class: "nextq" }, el("p", {}, "You've asked all three. Type your own question in the box at the top, or"), el("a", { class: "btn lead", href: `${PORTFOLIO}case-studies/queryforge/` }, "See how QueryForge was built"));
+    : el("div", { class: "nextq" }, el("p", {}, "You've asked all three."), el("div", { class: "ends" }, el("a", { class: "btn lead", href: `${PORTFOLIO}case-studies/queryforge/` }, "Read how I built this"), el("button", { class: "btn another", type: "button", id: "another", onclick: moreQuestions }, "Try another scenario")));
 }
 
 function renderResults() {

@@ -460,7 +460,10 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
       await page.getByRole("button", { name: /^Still playing 90 days after joining/ }).click();
       await expect(page.locator("#answer h2")).toBeInViewport({ ratio: 1 });
       for (let i = 0; i < 2; i++) { await page.locator("#next-question").click(); await expect(page.locator("#answer h2")).toBeInViewport({ ratio: 1 }); }
-      await expect(page.getByRole("link", { name: "See how QueryForge was built" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Read how I built this" })).toHaveAttribute("href", /case-studies\/queryforge\/$/);
+      await page.getByRole("button", { name: "Try another scenario" }).press("Enter");
+      await expect(page.locator(".more-body button").first()).toBeFocused();
+      await expect(page.locator(".more-body button").first()).toBeInViewport({ ratio: 1 });
     });
 
   test("a cause question it cannot take explains itself and offers a next step (AC-83)", async ({ page }) => {
