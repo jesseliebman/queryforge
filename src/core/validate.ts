@@ -3,6 +3,8 @@ import type { Check, QueryResult, QuerySpec, Registry } from "./types";
 
 export const MAX_DIMENSIONS = 2;
 export const MIN_SAMPLE = 30;
+/** Above this share of matched players too new to measure, V201 warns instead of passing. */
+export const MOSTLY_NEW = 0.5;
 
 const pass = (code: string, title: string, message: string): Check => ({ code, status: "pass", title, message });
 const fail = (code: string, title: string, message: string): Check => ({ code, status: "fail", title, message });
@@ -45,10 +47,13 @@ export function validateSpec(spec: QuerySpec, reg: Registry): Check[] {
     for (const id of spec.metrics) {
       const m = reg.byId.get(id)!;
       for (const d of [...spec.dimensions, ...spec.filters.map((f) => f.dimension)]) {
-        if (!m.dimensions.includes(d)) bad.push(`${m.label} cannot be cut by ${reg.dimensions[d]!.label}`);
+        if (!m.dimensions.includes(d)) {
+          const why = m.blockedDimensions?.[d];
+          bad.push(`${m.label} cannot be cut by ${reg.dimensions[d]!.label}${why ? `. ${why}` : ""}`);
+        }
       }
     }
-    if (bad.length) checks.push(fail("V004", "Dimension not allowed", [...new Set(bad)].join("; ") + "."));
+    if (bad.length) checks.push(fail("V004", "Dimension not allowed", [...new Set(bad)].map((b) => (b.endsWith(".") ? b : b + ".")).join(" ")));
     else checks.push(pass("V011", "Dimensions permitted", "Every requested cut is allowed for every metric."));
 
     const badFilters: string[] = [];
@@ -72,10 +77,37 @@ export function validateSpec(spec: QuerySpec, reg: Registry): Check[] {
   return checks;
 }
 
+export interface MaturityNote {
+  metricId: string;
+  days: number;
+  /** Matched players too new to have reached the day. */
+  excluded: number;
+  /** Players matched by the filters. */
+  total: number;
+}
+
+export interface CompositionFinding {
+  group: string;
+  covariate: string;
+  covariateLabel: string;
+  value: string;
+  groupShare: number;
+  overallShare: number;
+}
+
+export interface PostContext {
+  maturity: MaturityNote[];
+  composition: CompositionFinding[];
+  asOf: string;
+}
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
 /**
  * Post-execution checks over a computed result.
- * V101 reconciliation, V102 small sample, V103 empty result.
- * `independentTotals` are computed without grouping so the check is not tautological.
+ * V101 reconciliation, V102 small sample (players actually measured), V103 empty result,
+ * V201 cohort maturity, V202 comparable mix.
+ * `independentTotals` are computed without grouping so the reconciliation is not tautological.
  */
 export function validateResult(
   spec: QuerySpec,
@@ -83,10 +115,11 @@ export function validateResult(
   result: Pick<QueryResult, "rows">,
   independentTotals: Record<string, number>,
   rowsMatched: number,
+  ctx?: PostContext,
 ): Check[] {
   const checks: Check[] = [];
   if (rowsMatched === 0 || result.rows.length === 0) {
-    checks.push(warn("V103", "No rows returned", "Filters matched no orders. Check your filters."));
+    checks.push(warn("V103", "No rows returned", `Filters matched no ${reg.dataset.rowLabel}. Check your filters.`));
     return checks;
   }
 
@@ -106,11 +139,34 @@ export function validateResult(
     checks.push(pass("V101", "Ratios from components", "Ratios are computed from summed components, not averaged."));
   }
 
+  for (const note of ctx?.maturity ?? []) {
+    const m = reg.byId.get(note.metricId)!;
+    const measured = note.total - note.excluded;
+    if (measured === 0) {
+      checks.push(warn("V201", "No one old enough to measure", `${m.label} needs players at least ${note.days} days old on ${ctx!.asOf}. Every matched player is newer, so there is no value yet (shown as n/a, not 0%).`));
+    } else if (note.excluded === 0) {
+      checks.push(pass("V201", "Everyone old enough", `All matched players are at least ${note.days} days old on ${ctx!.asOf}, so ${m.label} counts all of them.`));
+    } else {
+      // A number that leaves out most of the people it is about cannot be called trusted.
+      checks.push((note.excluded / note.total > MOSTLY_NEW ? warn : pass)("V201", "Recent players not counted", `${note.excluded.toLocaleString("en-US")} of ${note.total.toLocaleString("en-US")} matched players (${pct(note.excluded / note.total)}) joined fewer than ${note.days} days before ${ctx!.asOf}, so ${m.label} does not count them yet.`));
+    }
+  }
+
   const small = result.rows.filter((r) => r.n < MIN_SAMPLE);
+  const unit = reg.dataset.rowLabel;
   if (small.length) {
-    checks.push(warn("V102", "Small samples", `${small.length} of ${result.rows.length} row(s) are based on fewer than ${MIN_SAMPLE} orders. Treat those values as noisy.`));
+    checks.push(warn("V102", "Small samples", `${small.length} of ${result.rows.length} row(s) are based on fewer than ${MIN_SAMPLE} ${unit} measured. Treat those values as noisy.`));
   } else {
-    checks.push(pass("V102", "Adequate samples", `Every row is based on at least ${MIN_SAMPLE} orders.`));
+    checks.push(pass("V102", "Adequate samples", `Every row is based on at least ${MIN_SAMPLE} ${unit} measured.`));
+  }
+
+  if (ctx && spec.dimensions.length) {
+    if (ctx.composition.length) {
+      const text = ctx.composition.map((c) => `${c.group}: ${pct(c.groupShare)} ${c.value} against ${pct(c.overallShare)} overall (${c.covariateLabel.toLowerCase()})`).join("; ");
+      checks.push(warn("V202", "Groups are not like for like", `${text}. A gap between groups may partly reflect who joined when and who bought a pass, not the grouping itself.`));
+    } else {
+      checks.push(pass("V202", "Comparable mix", `No group's mix of ${reg.comparability.covariates.join(" or ").replace(/_/g, " ")} differs from the overall mix by more than ${Math.round(reg.comparability.maxShareGap * 100)} percentage points.`));
+    }
   }
   return checks;
 }

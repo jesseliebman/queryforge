@@ -42,5 +42,72 @@
 ## ADR: End-to-end tests drive the installed Chrome against the production build
 - Rejected: downloading Playwright's bundled browsers (large; Chrome is already on developers' machines and CI runners) and testing the dev server (visitors get the built artifact). Real Chrome gives colour contrast and layout, which jsdom cannot. Cost: Chrome only.
 
+## ADR-012: Subscription dataset replaces the retail orders table
+- A visitor-facing demo has to ask the questions a growth manager really asks. The retail orders table had no players, sign-ups, retention or promotions, so the questions the product claims to answer could not run. Rebuilt on a synthetic subscription business (since replaced by Moosetail Media, ADR-023), with the existing validation and reconciliation behavior preserved and re-tested.
+- **Cost:** The old orders examples and tests are gone. The engine was generalized from `OrderRow` to generic rows with multi-condition counts.
+
+## ADR-013: The visitor chooses the definition (clarification, not guessing)
+- "Stick around" maps to three governed metrics; none is preselected; nothing runs until one is chosen. A planner that silently picked "day 90" would produce a confident answer to a question the visitor may not have asked.
+- **Cost:** An extra step. The rule-based planner clarifies on trigger words ("stick around", "stay", "retention"); explicit definitions ("day 90 retention") skip it.
+
+## ADR-014: Immature players are excluded, not counted as inactive
+- Retention is a ratio of players old enough to measure. The draft metric "Day-90 activity rate, all sign-ups" counts recent players as inactive and exists to show why it is blocked. V201 reports how many players were excluded; when none are old enough, the value is n/a, never 0%.
+
+## ADR-015: Decision brief is generated from registry fields plus the checks that fired
+- Each metric declares what decision it informs, what it cannot establish, the evidence needed and any caution. The brief adds numbers and sample sizes from the result and the warnings that fired, and never ranks groups under 30 measured players. Retention metrics carry "retention alone does not justify reallocating acquisition budget" because this dataset has no cost or payback.
+
+## ADR-016: Causal questions get a structured response, not a refusal
+- A bare "I can't say that" ends the conversation. The response gives what we know, what we don't, what would establish causality, and what can be examined now. The examinations run through the governed engine, and the text is tested not to assert a cause. This is descriptive, not causal inference.
+
+## ADR-017: Audit records are replayable and tamper-evident
+- The record stores the spec, SQL, per-row numerators and denominators, checks, brief, limits and provenance (seed, generator version, row count, as-of date, registry fingerprint). `replayAudit` regenerates the data and compares; a changed number or registry is detected.
+- **Honest limit:** the data is synthetic and regenerable, so replay works. With a real database, provenance would need a data snapshot id instead of a seed.
+
+## ADR-018: No LLM and no backend in this phase
+- Rule-based planner, labeled as such everywhere. An LLM would not make arbitrary questions answerable without supported metrics and safe query construction, and a static public demo cannot hold an API key. The `Planner` seam is preserved.
+
+## ADR-019: Executive-first results with progressive disclosure
+- A technically complete result read like a diagnostic. Detail now follows the reader's intent: Level 1 answer (finding, two numbers, a visible caution status, the single most consequential limitation, the next decision), Level 2 context (each caution as a visible line, the reason behind an expander), Level 3 evidence (table, definitions, method, cohort composition, checks, SQL, audit).
+- **No single confidence score.** Measurement (how precisely the rate is estimated), comparability (are the groups like for like) and decision readiness (is the evidence enough to act) are shown separately, because confidence in a rate is not confidence in a business decision. "High confidence" is never used.
+- **Critical limits are never hidden behind an interaction.** Only the explanations are collapsible.
+- The earlier layout is kept as a "Full detail (previous layout)" view, selectable in the UI or with `?view=classic`, so the two can be compared.
+- **Cost:** two layouts to maintain. Intended to be temporary.
+
+## ADR-020: The presentation follows the question
+- The earlier executive layout still read like a diagnostic. Communication principles (one clear thing, two kinds of takeaway, three steps; and / but / so; people before percentages; synthesis across dimensions) now drive the result, but as a discipline, not a template.
+- `buildExecutive` classifies each result (`compare`, `single`, `count`, `time`, `early`, plus causal, blocked and refused in the UI) and each kind has its own form. A comparison uses people out of ten, a story line, a keep/open pair and three steps. A too-early result shows a timeline to the first valid date. A blocked cut says why and offers the nearest cut that can run. Counts get a plain chart and no story.
+- **Symphony:** the "what holds up" card is computed by re-running the same governed query across plan (channel x plan), not asserted.
+- **Proportionate steps** live in the registry (`nextSteps`, `story`) beside each metric, so wording is governed with the metric. No step proposes a budget test before acquisition economics exist.
+- **One frame, one visual that varies.** A first version let the whole layout vary by question, so the second and third questions felt like different products. Every result now shares one frame: finding, visual, And / But / So, two takeaway cards, three steps, "See the evidence behind this answer". Only the visual changes. Causal, blocked and refused answers have their own frame content (`causal.ts`, `frame.ts`), written in the same voice.
+- Rates are rounded on the answer and exact in the table and the audit record.
+- **Cost:** presentation logic grows by one form per kind. The shared machinery (metrics, validation, calculations, audit) is unchanged.
+
+## ADR-021: Refuse what was asked for and is not there
+- The planner matched the words it knew and ignored the rest, so "retention by country" returned the overall rate with a "Trusted result" label. A right number for the wrong question is the failure this product exists to prevent.
+- After matching, the planner looks for an unrecognized word after "by", "for", "in" and similar, for a short list of cuts the data lacks, and for years other than 2025. If it finds one it refuses and names the word.
+- **Tradeoff:** it will sometimes refuse a harmless phrasing. That costs a rewording; the alternative costs a wrong decision.
+
+## ADR-022: Every word counts, or the question stops
+- ADR-021 checked words after "by", "for" and "in", plus a short list of missing cuts. "Day 90 retention Germany" still returned the overall rate, and "excluding Social Ads" returned Social Ads alone. Both are confident answers to a different question.
+- Now every word must be one the planner acts on or one on a short list that changes nothing ("the", "show me", "players"). Anything else stops the question and is named in the refusal.
+- "Lowest", "fewest" and "worst" set `rank: "lowest"` on the query spec, so the headline, picture, chart, SQL and audit record all agree.
+- **Tradeoff:** more refusals of harmless wording. A refusal costs a rewording. The skipped word costs a wrong decision.
+
+## ADR-023: A game fed by a show, a movie and ads
+- The subscription company was a tidy example from a business the owner has not worked in. The scenario is now a fictional media company whose cartoon, movie trailer, ads and friends all send players to one game, and the question is which of them send players who stay.
+- The engine, checks and seeded patterns are unchanged. Channel, player type and platform names, wording and the share of free players who pay were changed.
+- Names, numbers and patterns are invented. Nothing comes from an employer.
+
+## ADR-024: One family look across the portfolio
+- The three apps and the portfolio share a typeface (Archivo), ink, bone and yellow, and the same header. Each app keeps one colour of its own; QueryForge's is blue. A visitor should know it is one person's work and still know which app they are in.
+
+## ADR-025: "Trusted" needs most of the players
+- "Day 90 retention in Q4" was marked trusted while leaving out 98% of the players it was about, because every counted player was counted correctly. V201 now warns when more than half are too new. The calculation has not changed, only what the result is called.
+- **Cost:** 50% is a judgment, not a statistical threshold. It is one constant, `MOSTLY_NEW`.
+
+## ADR-026: The tour is optional
+- The page used to open on a tour. The first reviewer closed it and still did not know what to press, so the labels carry the meaning now and the tour waits to be asked for.
+- Taken out of the "what do you mean?" choices: the metric's registry name in brackets. It repeated the plain wording in jargon. The name is still on the answer, the evidence and the audit record.
+
 ## Later list
-LLM planner; real SQL engine (e.g. DuckDB-WASM); saved views; export; multi-table joins; Firefox and Safari E2E; user-defined metrics.
+LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; Firefox and Safari E2E; user-defined metrics.

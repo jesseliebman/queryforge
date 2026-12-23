@@ -24,7 +24,7 @@ const click = (el: Element | null | undefined) => {
   if (!el) throw new Error("element not found");
   (el as HTMLElement).click();
 };
-const exampleButtons = () => [...document.querySelectorAll<HTMLButtonElement>("button.example")];
+const exampleButtons = () => [...document.querySelectorAll<HTMLButtonElement>("details.more button.example")];
 
 beforeAll(async () => {
   const html = readFileSync("index.html", "utf8").replace(/<script[\s\S]*?<\/script>/g, "");
@@ -52,15 +52,38 @@ describe("axe audit of every UI state", () => {
     });
   }
 
+  it("clarification, then the chosen result with decision brief and audit controls", async () => {
+    click(exampleButtons()[0]);
+    expect(document.getElementById("clarify")).not.toBeNull();
+    await audit("clarification");
+    click(document.querySelector('.option[data-metric="retention_d90"]'));
+    await wait();
+    expect(document.getElementById("answer")).not.toBeNull();
+    expect(document.getElementById("context")).not.toBeNull();
+    expect(document.getElementById("evidence")).not.toBeNull();
+    expect(document.getElementById("dl-json")).not.toBeNull();
+    await audit("chosen result, executive view");
+    (document.getElementById("dig") as HTMLDetailsElement).open = true;
+    (document.getElementById("evidence") as HTMLDetailsElement).open = true;
+    document.querySelectorAll<HTMLDetailsElement>("#context details").forEach((d) => (d.open = true));
+    await audit("executive view with evidence and every explanation open");
+    click(document.getElementById("view-classic"));
+    await wait();
+    expect(document.getElementById("brief")).not.toBeNull();
+    await audit("chosen result, full-detail view");
+    click(document.getElementById("view-exec"));
+    await wait();
+  });
+
   it("draft override result", async () => {
-    click(exampleButtons()[5]);
+    click(exampleButtons()[6]);
     click([...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Run anyway")));
     await wait();
     await audit("draft override");
   });
 
   it("manual query result", async () => {
-    document.querySelectorAll<HTMLInputElement>("input[name=metric]").forEach((c) => (c.checked = c.value === "aov"));
+    document.querySelectorAll<HTMLInputElement>("input[name=metric]").forEach((c) => (c.checked = c.value === "retention_d30"));
     const dim1 = document.getElementById("dim1") as HTMLSelectElement;
     dim1.value = "channel";
     click([...document.querySelectorAll("button")].find((b) => b.textContent === "Run query"));
@@ -88,24 +111,54 @@ describe("structural expectations", () => {
 
 describe("screen-reader announcements and focus", () => {
   const status = () => document.querySelector<HTMLElement>('[role="status"].sr')!;
-  it("announces a concise summary instead of re-reading the whole result", () => {
+  it("announces that a definition is needed, and keeps the choice unselected", () => {
     click(exampleButtons()[0]);
-    expect(status().textContent).toMatch(/Trusted result: all \d+ checks passed\. 4 rows returned\./);
+    expect(status().textContent).toMatch(/needs a definition/);
+    expect(document.querySelectorAll("#clarify .option")).toHaveLength(3);
+    expect(document.getElementById("answer")).toBeNull();
+    expect(document.getElementById("clarify-h")?.textContent).toMatch(/Which one do you mean/);
+  });
+  it("moves focus to the results region after a definition is chosen and announces a concise summary", () => {
+    click(document.querySelector('.option[data-metric="retention_d90"]'));
+    expect(document.activeElement).toBe(document.querySelector('section[aria-label="Results"]'));
+    expect(status().textContent).toMatch(/^Result with caution: \d+ passed, \d+ warnings?\. 6 rows returned\./);
     expect(document.querySelector('section[aria-label="Results"] [aria-live]')).toBeNull();
   });
-  it("announces refusals and blocks", () => {
-    click(exampleButtons()[6]);
+  it("announces a clean result, refusals, blocks and causal responses", () => {
+    click(exampleButtons()[1]);
+    expect(status().textContent).toMatch(/^Trusted result: all \d+ checks passed\. 3 rows returned\./);
+    click(exampleButtons()[7]);
     expect(status().textContent).toMatch(/^Not answered:/);
-    click(exampleButtons()[4]);
+    click(exampleButtons()[5]);
     expect(status().textContent).toMatch(/^Blocked:/);
+    click(exampleButtons()[4]);
+    expect(status().textContent).toMatch(/^Causal question/);
+  });
+  it("exposes the reading-view toggle as a pressed-state button group and keeps focus on it", () => {
+    click(exampleButtons()[1]);
+    const exec = document.getElementById("view-exec")!;
+    const classic = document.getElementById("view-classic")!;
+    expect(exec.getAttribute("aria-pressed")).toBe("true");
+    expect(classic.getAttribute("aria-pressed")).toBe("false");
+    click(classic);
+    expect(document.activeElement).toBe(document.getElementById("view-classic"));
+    expect(document.getElementById("view-classic")!.getAttribute("aria-pressed")).toBe("true");
+    click(document.getElementById("view-exec"));
+    expect(document.activeElement).toBe(document.getElementById("view-exec"));
+  });
+  it("shows the answer first, with the visible caution before any expander", () => {
+    click(exampleButtons()[1]);
+    const first = document.querySelector('section[aria-label="Results"] .answer');
+    expect(first).not.toBeNull();
+    expect(document.querySelector("#evidence")!.hasAttribute("open")).toBe(false);
   });
   it("moves focus to the results region after the draft override re-renders the card", () => {
-    click(exampleButtons()[5]);
+    click(exampleButtons()[6]);
     click([...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Run anyway")));
     expect(document.activeElement).toBe(document.querySelector('section[aria-label="Results"]'));
   });
   it("table has a caption and column headers", () => {
-    click(exampleButtons()[0]);
+    click(exampleButtons()[1]);
     expect(document.querySelector("table caption")?.textContent).toBeTruthy();
     expect(document.querySelectorAll("table th[scope=col]").length).toBeGreaterThan(0);
   });

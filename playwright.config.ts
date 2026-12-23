@@ -5,7 +5,8 @@ import { defineConfig } from "@playwright/test";
  * They use the Chrome already installed on the machine (and on GitHub's runners), so nothing is downloaded.
  * Set E2E_CHANNEL=msedge to use Edge instead.
  */
-const PORT = 4173;
+// Its own port: ProductFoundry uses 4173, and a server left running there would be tested by mistake.
+const PORT = 4175;
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
