@@ -47,7 +47,7 @@ const state: {
   view: "exec" | "classic";
   /** Set while the visitor is choosing a definition. */
   pending?: { draft: Draft; clarification: Clarification };
-  /** Whether "Dig in" and the evidence section are open, kept across re-renders and the reading-view toggle. */
+  /** Whether "See the evidence" and the evidence section are open, kept across re-renders and the reading-view toggle. */
   digOpen: boolean;
   evidenceOpen: boolean;
 } = { digOpen: false, evidenceOpen: false, question: "", view: new URLSearchParams(location.search).get("view") === "classic" ? "classic" : "exec" };
@@ -456,7 +456,7 @@ function renderEvidence(plan: Extract<PlanResult, { status: "ok" }>, spec: Query
 function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: QuerySpec, outcome: ExecutionOutcome, brief: DecisionBrief): HTMLElement[] {
   const r = outcome.result!;
   const x = buildExecutive(spec, r, brief, registry, rows);
-  const dig = remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " what to know before acting, and the evidence")), el("div", { class: "dig-body" }, viewBar(), renderIndicators(x), renderContext(x, x.strengthen), renderEvidence(plan, spec, r, outcome)));
+  const dig = remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "See the evidence behind this answer", el("span", { class: "sum-sub" }, " what to know before you act")), el("div", { class: "dig-body" }, viewBar(), renderIndicators(x), renderContext(x, x.strengthen), renderEvidence(plan, spec, r, outcome)));
   return [renderAnswer(x), ...renderFrame(x.frame), dig];
 }
 
@@ -473,7 +473,7 @@ function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
   const dig = remembered(
     "dig",
     { class: "dig", id: "dig" },
-    el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " everything we know, what we don't, and the evidence")),
+    el("summary", { class: "dig-btn" }, "See the evidence behind this answer", el("span", { class: "sum-sub" }, " what we know and what we don't")),
     el(
       "div",
       { class: "dig-body" },
@@ -504,7 +504,7 @@ function renderBlockedExec(spec: QuerySpec, outcome: ExecutionOutcome): HTMLElem
   return [
     answerCard("kind-blocked", "Blocked by the registry", pill, headline, visual, frame),
     ...renderFrame(frame),
-    remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " the checks that ran")), el("div", { class: "dig-body" }, renderChecks(outcome.checks))),
+    remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "See the evidence behind this answer", el("span", { class: "sum-sub" }, " the checks that ran")), el("div", { class: "dig-body" }, renderChecks(outcome.checks))),
   ];
 }
 
@@ -517,7 +517,7 @@ function renderRefusedExec(reason: string, suggestions: string[], why: RefusalKi
   return [
     answerCard("kind-refused", "Not answered", pill, "I can't answer that one yet.", [el("div", { class: "cutchip" }, el("span", { "aria-hidden": "true" }, "?"), chip)], frame),
     ...renderFrame(frame),
-    remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "Dig in", el("span", { class: "sum-sub" }, " the metrics I can answer with")), el("div", { class: "dig-body" }, buildRegistry())),
+    remembered("dig", { class: "dig", id: "dig" }, el("summary", { class: "dig-btn" }, "See the evidence behind this answer", el("span", { class: "sum-sub" }, " the metrics I can answer with")), el("div", { class: "dig-body" }, buildRegistry())),
   ];
 }
 
@@ -537,7 +537,7 @@ function renderNext(): HTMLElement {
   const next = PATH[at + 1];
   return next
     ? el("div", { class: "nextq" }, el("p", {}, at < 0 ? "Try this one:" : "Now try this one:"), el("button", { class: "btn lead", type: "button", id: "next-question", onclick: () => ask(next.question) }, next.question))
-    : el("div", { class: "nextq" }, el("p", {}, "That's the tour. Ask your own question in the box, or"), el("a", { class: "btn lead", href: PORTFOLIO }, "see how it was built"));
+    : el("div", { class: "nextq" }, el("p", {}, "You've asked all three. Type your own question in the box at the top, or"), el("a", { class: "btn lead", href: `${PORTFOLIO}case-studies/queryforge/` }, "See how QueryForge was built"));
 }
 
 function renderResults() {
@@ -657,7 +657,7 @@ function buildMore(): HTMLElement {
   return el(
     "details",
     { class: "more", ontoggle: (e) => { const d = e.currentTarget as HTMLDetailsElement; if (d.open) d.scrollIntoView?.({ block: "start" }); } },
-    el("summary", {}, "More questions, and what's underneath"),
+    el("summary", {}, "More questions, and the definitions behind the answers"),
     el("div", { class: "more-body" }, el("ul", { class: "examples" }, ...EXAMPLES.map((ex) => el("li", {}, exampleButton(ex, false)))), buildManual(), buildRegistry()),
   );
 }
@@ -733,27 +733,25 @@ function buildRegistry(): HTMLElement {
   );
 }
 
-/* ---------- the walkthrough ---------- */
-/** Shows a finished answer so there is something to point at, then puts the page back to the start. */
-const showSample = () => { ask(PATH[0]!.question); choose("retention_d90"); };
+/* ---------- the tour ---------- */
+/** An empty page, the way a visitor first sees it. */
+function blank() { reset(); state.plan = undefined; state.question = ""; input.value = ""; renderResults(); }
 const intro = createIntro({
-  product: "QueryForge",
-  question: "Which players stay?",
-  about: "A made-up company gets players from a TV show, a movie and ads. This app tells you which ones are still playing later, and it tells you when it can't.",
-  doing: ["Ask a question.", "Say what you mean, if it asks.", "Read the answer, then see how sure it is."],
   stops: [
-    { at: ".example.lead", title: "Start here", text: "Press the yellow question. You can also type your own in the box above it." },
-    { at: ".pp", title: "This is the answer", text: "Each little person is 1 out of 10 players. The dark ones are still playing. The headline above says the same thing in words.", before: showSample },
-    { at: ".bands .keep", title: "Then check how sure it is", text: "\"What holds up\" is what the numbers back up. \"What is still open\" is what nobody knows yet." },
-    { at: ".nextq", title: "Then keep going", text: "Every answer ends with a yellow button. It's always the next thing to press." },
+    { at: ".setup", title: "The problem", text: "Players come from a show, a movie and ads. Some stay, some leave in a week, and on the day they join you can't tell them apart.", before: blank },
+    { at: "#clarify .choices button", title: "What you can change", text: "The question, and what you mean by it. \"Stick around\" could mean three things, so you pick one.", before: () => { blank(); askInner(PATH[0]!.question); } },
+    { at: ".pp", title: "What changes when you do", text: "The answer. Each little person is 1 out of 10 players, and the dark ones stayed. Pick another meaning and the numbers move.", before: () => { blank(); askInner(PATH[0]!.question); choose("retention_d90"); } },
   ],
-  reset: () => { reset(); state.plan = undefined; state.question = ""; input.value = ""; renderResults(); },
+  save: () => {
+    const was = { ...state }, typed = input.value;
+    return () => { for (const k of Object.keys(state)) delete (state as Record<string, unknown>)[k]; Object.assign(state, was); input.value = typed; renderResults(); };
+  },
 });
 
 /* ---------- boot ---------- */
 function mount() {
   input = el("input", { type: "text", id: "q", placeholder: "e.g. Which channels bring us players who stick around?", "aria-label": "Ask a question about the data", autocomplete: "off", maxlength: "200" });
-  const form = el("form", { class: "ask", onsubmit: (e) => { e.preventDefault(); ask(input.value.trim() || PATH[0]!.question); } }, input, el("button", { class: "btn", type: "submit" }, "Ask"));
+  const form = el("form", { class: "ask", onsubmit: (e) => { e.preventDefault(); ask(input.value.trim() || PATH[0]!.question); } }, input, el("button", { class: "btn", type: "submit" }, "Get an answer"));
 
   const header = el(
     "header",
@@ -762,11 +760,11 @@ function mount() {
       "div",
       { class: "top-inner" },
       el("div", { class: "brand" }, el("h1", {}, "QueryForge"), el("p", {}, "Ask a business question. Get an answer you can trust.")),
-      el("p", { class: "made-up" }, "Moosetail Media and its numbers are made up."), intro.replay, el("a", { href: PORTFOLIO }, "By Jesse Liebman"),
+      el("p", { class: "made-up" }, "Moosetail Media and its numbers are made up."), intro.replay, el("a", { href: PORTFOLIO }, "Back to Jesse's portfolio"),
     ),
   );
 
-  const ask1 = el("div", { class: "askbox" }, el("h2", {}, `Which players stay?`), el("p", { class: "setup" }, `Moosetail Media makes a cartoon, a movie and a game about a space dog. The show, the movie and the ads all send players to the game. Some keep playing. Some are gone in a week. Ask about any of the ${rows.length.toLocaleString("en-US")} players who joined in 2025.`), form, buildChips());
+  const ask1 = el("div", { class: "askbox" }, el("h2", {}, `Which players stay?`), el("p", { class: "setup" }, "Moosetail Media makes a cartoon, a movie and a game about a space dog. The show, the movie and the ads all send players to the game. Some keep playing. Some are gone in a week. Find out where the ones who stay come from, so you don't pay for the ones who leave."), form, buildChips());
   const main = el("main", { id: "main", tabindex: "-1", class: "single" }, ask1, statusEl, resultsHost, buildMore());
   const footer = el("footer", {}, "Moosetail Media is fictional, and all data is synthetic, generated in your browser from a fixed seed. Nothing is sent anywhere. The planner is rule-based, not an LLM, so it understands a fixed set of phrasings. Portfolio project; no employer data or code.");
 
@@ -776,4 +774,3 @@ function mount() {
 
 const app = document.getElementById("app") as HTMLElement;
 mount();
-intro.start();
