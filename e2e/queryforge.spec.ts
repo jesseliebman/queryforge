@@ -68,7 +68,9 @@ test.describe("the complete visitor journey (AC-46)", () => {
     // The story: and / but / so.
     await expect(answer.locator(".abt")).toHaveText("And Free and Season Pass players both show it. But we do not know what it cost to bring each player in. So find out the cost before moving any money.");
     await expect(answer).not.toContainText(/high confidence/i);
-    // Two takeaways and three proportionate steps, visible without opening anything.
+    // One press away: two takeaways, three proportionate steps, then everything behind the answer.
+    await expect(page.locator(".bands")).toBeHidden();
+    await page.locator("#dig > summary").click();
     const bands = page.locator(".bands");
     await expect(bands.getByRole("region", { name: "What holds up" })).toContainText(/63% vs 35%/);
     await expect(bands.getByRole("region", { name: "What holds up" })).toContainText(/60% vs 34%/);
@@ -79,8 +81,7 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await expect(steps.nth(1)).toContainText(/2,609 recent sign-ups \(27%\)/);
     await expect(steps.nth(2)).toContainText(/before proposing a controlled budget test/);
     await expect(page.locator(".steps3")).not.toContainText(/small shift/i);
-    // The depth is one step away: the next decision, the three separate indicators and the evidence.
-    await page.locator("#dig > summary").click();
+    // Then the next decision, the three separate indicators and the evidence.
     await expect(page.locator("#dig")).toContainText(/Next decision\. Investigate whether the leading group's advantage holds/);
     for (const t of ["Measurement", "Comparability", "Decision readiness"]) await expect(page.locator("#dig .ind-t", { hasText: t })).toBeVisible();
     await expect(page.locator("#dig .ind-v", { hasText: "Not yet" })).toBeVisible();
@@ -106,15 +107,6 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await expect(page.locator("#evidence")).toContainText(/Recent players not counted/);
     await expect(page.locator("#evidence")).toContainText(/Wilson score/);
     await expect(page.locator("#evidence")).toContainText(/Cohort composition/);
-
-    // 6b. The previous layout is still there for comparison, with the four-part brief and the same numbers.
-    await page.getByRole("button", { name: /Full detail/ }).click();
-    const brief = page.locator("#brief");
-    for (const h of ["What the data establishes", "What it does not establish", "Decision it can inform", "Evidence that would improve the decision"]) await expect(brief.getByRole("heading", { name: h })).toBeVisible();
-    await expect(brief).toContainText(/does not justify reallocating acquisition budget/);
-    await expect(brief).toContainText(/Podcast \(n=\d+\)/);
-    await page.getByRole("button", { name: "Executive" }).click();
-    await openEvidence(page);
 
     // 6. Export the audit record and check it against what is on screen.
     await expect(page.locator("#evidence")).toHaveAttribute("open", "");
@@ -150,8 +142,9 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await page.keyboard.press("Enter");
     await expect(page.locator("#clarify")).toBeVisible();
 
-    // From the question box: Ask button, the three question chips, then the first definition.
-    for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+    // The definitions are the first thing after the question, past Back.
+    await page.getByRole("button", { name: "Back", exact: true }).focus();
+    await page.keyboard.press("Tab");
     await page.keyboard.press("Tab"); // the second one, day 90 active
     await expect(page.getByRole("button", { name: /^Still playing 90 days after joining/ })).toBeFocused();
     await page.keyboard.press("Enter");
@@ -279,7 +272,6 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
   });
 
   test("a cut the data does not have is refused by name, with no number shown (AC-70)", async ({ page }) => {
-    await visit(page);
     await page.getByRole("textbox").first().fill("Day 90 retention by country");
     await page.keyboard.press("Enter");
     const results = page.getByRole("region", { name: "Results" });
@@ -312,28 +304,24 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
     await expect(page.locator("#answer")).toBeInViewport();
   });
 
-  test("the evidence keeps its state when the reading view is toggled, and opens when coming back from full detail", async ({ page }) => {
+  test("a new question starts with the evidence closed", async ({ page }) => {
     await example(page, EXAMPLES[1]!.question).click();
-    // Open the evidence panel and the evidence inside it, go to the full-detail layout and back: still open.
-    await page.locator("#dig > summary").click();
-    await page.locator("#evidence > summary").click();
-    await page.getByRole("button", { name: /Full detail/ }).click();
-    await page.getByRole("button", { name: "Executive" }).click();
-    await expect(page.locator("#dig")).toHaveAttribute("open", "");
-    await expect(page.locator("#evidence")).toHaveAttribute("open", "");
-    // Full detail shows everything, so coming back from it must not hide that detail: open the panel only, then round-trip.
-    await page.locator("#evidence > summary").click();
-    await expect(page.locator("#evidence")).not.toHaveAttribute("open", "");
-    await page.getByRole("button", { name: /Full detail/ }).click();
-    await page.getByRole("button", { name: "Executive" }).click();
-    await expect(page.locator("#dig")).toHaveAttribute("open", "");
-    await expect(page.locator("#evidence")).toHaveAttribute("open", "");
-    // A new question starts closed again.
+    await openEvidence(page);
     await example(page, EXAMPLES[3]!.question).click();
     await expect(page.locator("#dig")).not.toHaveAttribute("open", "");
   });
 
-  test("every kind of question has the same frame: finding, story, two takeaways, three steps, the evidence (AC-69)", async ({ page }) => {
+  test("Back returns to the opening questions, and only one of the two is ever on the page", async ({ page }) => {
+    await expect(page.locator(".askbox")).toBeVisible();
+    await page.locator(".example.lead").click();
+    await expect(page.locator(".askbox")).toBeHidden();
+    await expect(page.locator(".asked")).toContainText(HERO.question);
+    await page.getByRole("button", { name: "Back", exact: true }).press("Enter");
+    await expect(page.locator(".example.lead")).toBeFocused();
+    await expect(results(page)).toBeEmpty();
+  });
+
+  test("every kind of question has the same frame: finding and story, then two takeaways and three steps with the evidence (AC-69)", async ({ page }) => {
     for (const ex of EXAMPLES) {
       await example(page, ex.question).click();
       if (ex.expect === "clarify") {
@@ -345,9 +333,10 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
       await expect(answer.locator(".abt"), where).toContainText(/^And .+But .+So .+/);
       await expect(page.locator(".bands > section"), where).toHaveCount(2);
       await expect(page.locator(".steps3 .stepc"), where).toHaveCount(3);
-      await expect(page.locator("#dig > summary"), where).toHaveText(/^See the evidence behind this answer/);
-      // Same order on the page: answer, takeaways, steps, the evidence.
-      const order = await page.evaluate(() => ["#answer", ".bands", ".steps-wrap", "#dig"].map((q) => document.querySelector(q)!.getBoundingClientRect().top));
+      await expect(page.locator("#dig > summary"), where).toHaveText("See the evidence, and what to do next");
+      await page.locator("#dig > summary").click();
+      // Same order on the page: answer, the evidence, takeaways, steps.
+      const order = await page.evaluate(() => ["#answer", "#dig", ".bands", ".steps-wrap"].map((q) => document.querySelector(q)!.getBoundingClientRect().top));
       expect(order, where).toEqual([...order].sort((a, b) => a - b));
       for (const el of await page.locator(".stepc").allInnerTexts()) expect(el, where).not.toMatch(/\{|\(\)|undefined/);
     }
@@ -380,9 +369,6 @@ test.describe("accessibility in a real browser, including colour contrast (AC-48
         await openEvidence(page);
         await page.locator("#context summary").evaluateAll((l) => l.forEach((x) => x.parentElement?.setAttribute("open", "")));
         await audit(page); // evidence and every explanation open
-        await page.getByRole("button", { name: /Full detail/ }).click();
-        await audit(page); // previous layout
-        await page.getByRole("button", { name: "Executive" }).click();
       }
     }
     await example(page, EXAMPLES[6]!.question).click();
@@ -423,8 +409,6 @@ test.describe("reflow (AC-49)", () => {
           await check("chosen result");
           await openEvidence(page);
           await check("chosen result with the evidence open");
-          await page.getByRole("button", { name: /Full detail/ }).click();
-          await check("previous layout");
         }
       }
     });
@@ -453,7 +437,7 @@ test.describe("privacy and safety (AC-50)", () => {
   });
 
   test("the page states plainly that the company and data are fictional and the planner is rule-based", async ({ page }) => {
-    await expect(page.locator("header")).toContainText("Moosetail Media and its numbers are made up.");
+    await expect(page.locator("header")).toContainText("Moosetail Media is made up.");
     await expect(page.locator("footer")).toContainText(/rule-based, not an LLM/);
     await expect(page.locator("footer")).toContainText(/synthetic/i);
   });
@@ -473,8 +457,8 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
       await expect(page.locator("#answer h2")).toBeInViewport({ ratio: 1 });
       for (let i = 0; i < 2; i++) { await page.locator("#next-question").click(); await expect(page.locator("#answer h2")).toBeInViewport({ ratio: 1 }); }
       await expect(page.getByRole("link", { name: "Read how I built this" })).toHaveAttribute("href", /case-studies\/queryforge\/$/);
-      await page.getByRole("button", { name: "Try another scenario" }).press("Enter");
-      await expect(page.locator(".more-body button").first()).toBeFocused();
+      await page.getByRole("button", { name: "Try another" }).press("Enter");
+      await expect(page.getByLabel("Ask a question about the data")).toBeFocused();
       await expect(page.locator(".more-body button").first()).toBeInViewport({ ratio: 1 });
     });
 
@@ -491,6 +475,7 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
     test(`no sideways scroll at ${width}px on any kind of answer`, async ({ page }) => {
       await page.setViewportSize({ width, height: 667 });
       for (const ex of EXAMPLES) {
+        await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>("details.more").forEach((d) => (d.open = true)));
         await page.getByLabel("Ask a question about the data").fill(ex.question);
         await page.keyboard.press("Enter");
         if (ex.choose) await page.locator(`#clarify [data-metric=${ex.choose}]`).click();
@@ -501,9 +486,9 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
 
   test("Ask works with an empty box, and opening More brings it into view", async ({ page }) => {
     await visit(page);
-    await page.getByRole("button", { name: "Get an answer", exact: true }).click();
-    await expect(page.locator("#clarify")).toBeVisible();
     await page.locator("details.more > summary").click();
     await expect(page.locator(".more-body button").first()).toBeInViewport({ ratio: 1 });
+    await page.getByRole("button", { name: "Get an answer", exact: true }).click();
+    await expect(page.locator("#clarify")).toBeInViewport();
   });
 });

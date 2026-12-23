@@ -121,14 +121,14 @@ Principle: the amount of detail follows the reader's intent. Level 1 is the answ
 | AC-58 | Level 3 holds the result table, interpretation, governed definitions, method, cohort composition, validation checks, SQL and audit export, and is closed until opened; the four-part decision brief still exists and is shown in the full-detail view | U/E |
 | AC-59 | Cohort composition is computed from the players actually measured | U |
 | AC-60 | Causal answers lead with what changed and "not why", plus the audit still replays | U/E |
-| AC-61 | The executive and full-detail views both pass axe (including contrast) and reflow at 320 px; the toggle is a labelled pressed-state button group that keeps focus | A/E |
+| AC-61 | Every answer passes axe (including contrast) and reflows at 320 px with everything open. There is one layout, with no switch between views | A/E |
 | AC-62 | The audit record still reproduces the displayed numbers | E |
 | AC-63 | A comparison between two groups is shown as people out of ten with the exact rounded rate beside them | U/E |
 | AC-64 | The comparison is told as And / But / So, and states whether the gap survives among Free and Season Pass players separately, computed through the governed engine | U/E |
 | AC-65 | Next steps are in proportion to the evidence: economics, then cohort refresh, then an evaluation; no budget test is proposed before economics | U/E |
 | AC-66 | The visual in the middle follows the question (people, bars over time, timeline, numbers, blocked cut); counts get no people and no compare-only story | U/E |
 | AC-67 | A too-early result says when it can first and fully be measured, and is n/a, not 0% | U/E |
-| AC-69 | Every question, including causal, blocked and refused, uses the same frame in the same order: finding, visual, And / But / So, two takeaway cards, three steps, the evidence | U/E |
+| AC-69 | Every question, including causal, blocked and refused, uses the same frame in the same order: finding, visual, And / But / So, then one fold holding two takeaway cards, three steps and the evidence | U/E |
 | AC-68 | A gap inside sampling noise is called too close to call, not a leader | U |
 
 ## N. Questions nobody scripted (added in release review)
@@ -151,7 +151,7 @@ Found by asking about 40 questions outside the advertised examples. Each one use
 | AC-77 | Exclusions, shares of a count, month and quarter together, and "the lowest" with nothing to rank are refused with what would work instead | U |
 | AC-78 | A first-time visitor can finish the three questions by pressing one yellow button at a time, without scrolling back up | E |
 | AC-79 | Pressing any control on the opening screen changes something visible where it was pressed. "Get an answer" with an empty box runs the example shown in it | E |
-| AC-80 | The app opens on its own first question, never on a tour. An optional three-stop tour points at the real controls, has Back, Next, Skip and Replay, and puts the visitor back where they were. Nothing is stored | E |
+| AC-80 | One thing at a time: the opening questions step aside for the answer, and Back brings them back. There is no tour. Nothing is stored | E |
 | AC-81 | A result that leaves out more than half of its players for being too new is "Result with caution", never "Trusted result", and its headline sentence says how many are missing | U |
 | AC-82 | When more than two groups are too new to read, the sentence counts them instead of listing them | U |
 | AC-83 | A cause question the data cannot take uses the shared frame, names what was asked, and offers a next step | U/E |

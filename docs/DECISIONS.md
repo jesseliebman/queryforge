@@ -109,5 +109,10 @@
 - The page used to open on a tour. The first reviewer closed it and still did not know what to press, so the labels carry the meaning now and the tour waits to be asked for.
 - Taken out of the "what do you mean?" choices: the metric's registry name in brackets. It repeated the plain wording in jargon. The name is still on the answer, the evidence and the audit record.
 
+## ADR-027: One thing on the screen at a time
+- The answer sat under the opening questions, with two takeaways, three steps and the evidence stacked below it: 4.9 screens on a phone. Now the questions step aside, and everything behind the answer is in one fold: 2.3 screens.
+- Typing your own question, the other examples, the query builder and the definitions are together under "Ask your own question".
+- Removed: the tour (this replaces ADR-026) and the switch to the previous layout. The four-part brief is still in the audit record. Cost: nobody can compare the two layouts any more.
+
 ## Later list
 LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; Firefox and Safari E2E; user-defined metrics.
