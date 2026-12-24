@@ -566,7 +566,7 @@ function renderClarification(p: { draft: Draft; clarification: Clarification }):
     return el("button", { class: "option", type: "button", "data-metric": o.metricId, onclick: () => { if (route.kind === "question") go({ ...route, meaning: o.metricId }); } }, el("strong", {}, first), el("span", { class: "plain-def" }, rest.join(" ")));
   });
   statusEl.textContent = `This question needs a definition. ${c.prompt}`;
-  return el("div", { class: "card", id: "clarify" }, el("h2", { id: "clarify-h" }, c.prompt), el("div", { class: "choices", role: "group", "aria-labelledby": "clarify-h" }, ...options));
+  return el("div", { class: "card", id: "clarify" }, el("h2", { id: "clarify-h" }, c.prompt), el("p", { class: "do" }, "Pick one. It can change the winner."), el("div", { class: "choices", role: "group", "aria-labelledby": "clarify-h" }, ...options));
 }
 
 /** Opens the question box, ready to type in. */
@@ -744,7 +744,7 @@ function mount() {
     ),
   );
 
-  opening = el("div", { class: "askbox" }, el("h2", { tabindex: "-1" }, "Which players stay?"), el("p", { class: "setup" }, ...lines("Moosetail Media makes a space dog game.", "A cartoon, a movie and ads bring players.", "Some leave within a week.")), buildChips(), el("p", { class: "quiet" }, el("a", { href: CASE_STUDY }, "How I built this")));
+  opening = el("div", { class: "askbox" }, el("h2", { tabindex: "-1" }, "Which players stay?"), el("p", { class: "setup" }, ...lines("Moosetail Media makes a space dog game.", "A cartoon, a movie and ads bring players.", "Some leave within a week.")), el("p", { class: "do" }, "Press one to start:"), buildChips(), el("p", { class: "quiet" }, el("a", { href: CASE_STUDY }, "How I built this")));
   const main = el("main", { id: "main", tabindex: "-1", class: "single" }, opening, statusEl, resultsHost, buildMore(form));
   const footer = el("footer", {}, ...lines("All data is synthetic.", "No employer data or code.", "It's rule-based, not an LLM.", "Nothing you type is sent anywhere.", "But a link you share shows your question."));
 

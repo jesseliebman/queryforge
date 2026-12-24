@@ -334,10 +334,10 @@ body { background: #fff; } main.single { font-size: 1.0625rem; padding-top: 24px
 .brand h1 { font-size: 1.25rem; } .askbox h2, .finding, #clarify h2 { font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; } .askbox h2:focus { outline: none; }
 .askbox h2 { font-size: clamp(1.625rem, 4vw, 2.5rem); } .finding { font-size: clamp(1.25rem, 3vw, 1.75rem); margin-bottom: 8px; } #clarify h2 { font-size: 1.25rem; }
 .setup { font-size: inherit; line-height: 1.5; }
-.askbox .chips { gap: 10px; } .askbox .example.chip { background: #fff; border: 1.5px solid var(--ink); padding: 10px 16px; min-height: 50px; } .askbox .example.chip.lead { background: var(--sun); } .example.chip .q, .askbox .example.chip .q { font-weight: 500; font-size: 1rem; }
+.do { font-weight: 500; margin: 18px 0 8px; } .askbox .chips { gap: 10px; margin-top: 0; } .askbox .example.chip { background: #fff; border: 1.5px solid var(--ink); padding: 10px 16px; min-height: 50px; } .askbox .example.chip.lead { background: var(--sun); } .example.chip .q, .askbox .example.chip .q { font-weight: 500; font-size: 1rem; }
 .btn, .btn.lead, .example.chip.lead { font-weight: 500; font-size: 1rem; } .btn.lead { border-width: 1.5px; min-height: 48px; padding: 10px 16px; } .btn.another { background: #fff; color: var(--ink); border: 1.5px solid var(--ink); }
 .option { border: 1.5px solid var(--ink); padding: 10px 16px; min-height: 56px; } .option strong { font-size: 1.0625rem; } .option .plain-def { margin-top: 0; font-size: 1rem; color: var(--muted); } @media (hover: hover) { .option:hover .plain-def { color: var(--ink); } }
-#clarify { background: var(--tint); border: 0; }
+#clarify .do { margin: 4px 0 10px; font-weight: 400; } #clarify { background: var(--tint); border: 0; }
 .asked { align-items: center; } .asked p { font-weight: 400; color: var(--muted); }
 .answer { border: 1px solid var(--line); } .eyebrow { justify-content: flex-start; } .pill-status { font-weight: 400; border: 0; padding: 0; }
 .pp-sub { font-size: 1rem; margin-bottom: 14px; } .pp { background: var(--tint); border-radius: 8px; padding: 18px; } .pp-who { font-weight: 500; } .pp-people svg.off { fill: #fff; stroke: #a9b7d1; stroke-width: 1.5; } .pp-row.lag svg.on { fill: #6d7b93; }
