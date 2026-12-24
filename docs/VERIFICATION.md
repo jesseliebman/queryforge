@@ -48,7 +48,14 @@ A second test completes the same journey with the keyboard alone (Tab and Enter;
 | AC-52 | Met | README, ARCHITECTURE, DECISIONS (ADR-012..018) and this log updated |
 
 ## Other browsers
-Results are recorded here after each run of the Cross-browser workflow.
+The Cross-browser workflow runs the same 55 browser tests on every pull request and on demand. It is not a required check. One retry is allowed, as in CI.
+
+| Date (UTC) | Browser | Playwright | System | Passed | Skipped | Needed a retry |
+|---|---|---|---|---|---|---|
+| 2026-12-24 | Firefox 162.0.1 | 1.66.1 | Ubuntu 26.04 | 55 of 55 | 0 | 0 |
+| 2026-12-24 | WebKit 27.2 | 1.66.1 | Ubuntu 26.04 | 55 of 55 | 0 | 0 |
+
+No test was skipped, so there is no reason to record. In an earlier check on Firefox 162, two tests stopped when the axe plugin lost its connection to the browser. That did not happen in this run. If it comes back, record it here instead of skipping the test.
 
 ## What is real and what is not
 Real and tested: the registry, validation, reconciliation, maturity and mix checks, Wilson ranges, decision brief, causal examinations, audit export and replay. Not real: the language understanding is a rule-based planner with a fixed vocabulary (no LLM); the SQL is generated for display and the engine runs in memory; the data is synthetic; causal questions are examined descriptively, not estimated.
