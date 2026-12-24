@@ -23,8 +23,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The same checks as CI. Any failure stops the release.
+      - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # Tests the dist/ built above without rebuilding it, so what passed is what gets uploaded.
+      - run: npm run e2e
+        env:
+          E2E_PREBUILT: "1"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -77,6 +77,8 @@ export interface ExecutiveSummary {
   shortCaveat: string;
   /** Comparison of two groups as people out of ten. */
   people: PersonRow[];
+  /** How many groups the two-group picture leaves out. They are all in the evidence. */
+  others: number;
   /** One line under the headline saying what the pictures count. */
   perTen: string;
   /** And / But / So: the setup, the twist, the outcome. */
@@ -88,6 +90,8 @@ export interface ExecutiveSummary {
   steps: Step[];
   /** The frame every result shares: And / But / So, two takeaways, three steps. */
   frame: Frame;
+  /** True when the note under the open question only says what the visible cautions say again. The page then leaves it out. */
+  openNoteRepeats: boolean;
   /** When nothing can be measured yet: when it can. */
   early?: { first: string; all: string; days: number; asOf: string; n: number };
   nextDecision: string;
@@ -97,6 +101,15 @@ export interface ExecutiveSummary {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const short = (m: RawMetric) => m.shortLabel ?? m.label.toLowerCase();
+/** Everyday names for the label over an answer. The registry name stays in the evidence and the audit record. */
+const PLAIN_NAME: Record<string, string> = {
+  players_signed_up: "Players who signed up",
+  retention_d30: "Still playing after 30 days",
+  retention_d90: "Still playing after 90 days",
+  paid_retention_d90: "Still paying after 90 days",
+  activity_rate_d90_all: "Playing at day 90, counting players too new to tell (draft)",
+};
+export const plainName = (m: Pick<RawMetric, "id" | "label">) => PLAIN_NAME[m.id] ?? m.label;
 const label = (r: ResultRow, dims: string[]) => dims.map((d) => say(r.dims[d])).join(" · ") || "Total";
 const COVARIATE_WORDS: Record<string, string> = { plan: "pass mix", signup_quarter: "sign-up timing" };
 
@@ -229,13 +242,13 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
           ? { lead: "The gap is small enough to be luck.", proofs, note: `Holding ${covWord} fixed does not change that: treat ${names} as level.` }
           : holds
           ? { lead: "The gap is not just about who bought a pass.", proofs, note: `${label(top!, dims)} first. Free or Season Pass, the gap is about the same, so passes do not explain it.` }
-          : { lead: "The overall gap is too big to be luck.", proofs, note: thinCell ? `Too few ${unit} to test it inside every ${covWord}, so ${covWord} mix could still explain part of it.` : `It is not clear inside every ${covWord}, so ${covWord} mix could explain part of it.` };
-        andLine = !separate ? "the gap is small enough to be luck" : holds ? `${cov.values.join(" and ")} players both show it` : thinCell ? `the gap is too big to be luck, though too few ${unit} to test inside every ${covWord}` : `the gap is too big to be luck, though not inside every ${covWord}`;
+          : { lead: "The gap looks bigger than luck, though this is not a formal test.", proofs, note: thinCell ? `Too few ${unit} to test it inside every ${covWord}, so ${covWord} mix could still explain part of it.` : `It is not clear inside every ${covWord}, so ${covWord} mix could explain part of it.` };
+        andLine = !separate ? "the gap is small enough to be luck" : holds ? `${cov.values.join(" and ")} players both show it` : thinCell ? `the gap looks bigger than luck, though there are too few ${unit} to check it inside every ${covWord}` : `the gap looks bigger than luck, though not inside every ${covWord}`;
       }
     }
     if (!keep) {
-      keep = { lead: separate ? "The gap is too big to be luck." : "The gap is small enough to be luck.", proofs: [{ value: `${pct0(top!.values[m.id] as number)} vs ${pct0(bottom!.values[m.id] as number)}`, label: short(m) }], note: "Whether the same gap holds inside each player type could not be checked for this cut." };
-      andLine = separate ? "the gap is too big to be luck" : "the gap is small enough to be luck";
+      keep = { lead: separate ? "The gap looks bigger than luck, though this is not a formal test." : "The gap is small enough to be luck.", proofs: [{ value: `${pct0(top!.values[m.id] as number)} vs ${pct0(bottom!.values[m.id] as number)}`, label: `${label(top!, dims)} and ${label(bottom!, dims)}` }], note: "Whether the same gap holds inside each player type could not be checked for this cut." };
+      andLine = separate ? "the gap looks bigger than luck, though this is not a formal test" : "the gap is small enough to be luck";
     }
   }
   const story = kind === "compare" && m.story && andLine ? { and: andLine, but: m.story.but, so: m.story.so } : undefined;
@@ -350,7 +363,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   };
   let frame: Frame;
   if (kind === "compare" && story && keep && open) {
-    frame = { and: story.and, but: story.but, so: story.so, left: { title: "What holds up", ...keep }, right: { title: "What is still open", ...open }, steps: fill(steps) };
+    frame = { and: story.and, but: story.but, so: story.so, left: { title: "What holds up", ...keep }, right: { title: "What's unknown", ...open }, steps: fill(steps) };
   } else if (kind === "early") {
     const e = early;
     frame = {
@@ -377,8 +390,8 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
       and: andText,
       but: butText,
       so: mostlyNew ? "wait for the rest before you use this number" : m.story?.so ?? lowerFirst(m.nextDecision ?? brief.informs),
-      left: { title: "What the data shows", lead: headline, proofs, note: facts[0]?.note },
-      right: { title: "What is still open", ...(!o ? openFromMetric() : /\{top\}/.test(o.question) ? splitNote(o.note) : { lead: o.question, note: o.note }) },
+      left: { title: "What holds up", lead: headline, proofs, note: facts[0]?.note },
+      right: { title: "What's unknown", ...(!o ? openFromMetric() : /\{top\}/.test(o.question) ? splitNote(o.note) : { lead: o.question, note: o.note }) },
       steps: fill(steps),
     };
   }
@@ -392,7 +405,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   }
 
   return {
-    definition: `${m.label}${dims.length ? " · by " + dims.map((d) => reg.dimensions[d]!.label.toLowerCase()).join(" and ") : ""}${spec.filters.length ? " · " + spec.filters.map((f) => f.values.map(say).join(" or ")).join(", ") : ""}`,
+    definition: `${plainName(m)}${dims.length ? " · by " + dims.map((d) => reg.dimensions[d]!.label.toLowerCase()).join(" and ") : ""}${spec.filters.length ? " · " + spec.filters.map((f) => f.values.map(say).join(" or ")).join(", ") : ""}`,
     headline,
     facts,
     ranking,
@@ -406,6 +419,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
     kind,
     shortCaveat,
     people,
+    others: kind === "compare" ? result.rows.length - 2 : 0,
     perTen,
     story,
     keep,
@@ -413,6 +427,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
     early,
     steps: frame.steps,
     frame,
+    openNoteRepeats: context.some((c) => c.id === "readiness") && context.some((c) => c.id === "causality") && /no acquisition costs/.test(frame.right.note ?? ""),
     nextDecision: m.nextDecision ?? brief.informs,
     context,
     strengthen: brief.evidenceNeeded,

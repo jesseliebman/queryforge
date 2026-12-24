@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Governed analytics and trustworthy AI-assisted reporting (synthetic data demo)",
+  "description": "Ask a question in plain words, choose what you mean, and get a checked answer (rule-based demo, made-up data)",
+  "license": "UNLICENSED",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

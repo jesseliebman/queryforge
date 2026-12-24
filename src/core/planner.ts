@@ -1,4 +1,5 @@
 import { say } from "./format";
+import { nearestQuestions } from "./nearest";
 import type { Filter, QuerySpec, RawConcept, Registry } from "./types";
 
 export interface Interpretation {
@@ -23,6 +24,7 @@ export type RefusalKind = "undefined" | "unmatched" | "scope" | "wording" | "cau
 
 export type PlanResult =
   | ({ status: "ok"; spec: QuerySpec; clarification?: Clarification } & Interpretation)
+  /** `reason` is one plain sentence. `suggestions` are questions that run, close to the one that was stopped. */
   | { status: "refused"; reason: string; suggestions: string[]; why?: RefusalKind }
   | { status: "clarify"; clarification: Clarification; draft: Draft }
   | { status: "causal"; metricId: string; dimensions: string[]; filters: Filter[]; event?: string; reason?: string; assumptions: string[] };
@@ -44,8 +46,22 @@ export interface Planner {
   resolve(draft: Draft, clarification: Clarification, metricId: string, reg: Registry): PlanResult;
 }
 
-/** Business terms we recognize but deliberately do not define. Better to refuse than to guess. */
-const UNSUPPORTED_TERMS = ["profit", "margin", "ltv", "lifetime value", "clv", "churn", "churn rate", "conversion", "conversion rate", "roas", "cac", "cost per acquisition", "customer acquisition cost", "revenue", "arpu", "mrr", "forecast", "predict", "traffic", "sessions", "spend", "spending", "cost", "costs", "cpi", "cpa", "installs", "downloads", "playtime", "engagement"];
+/** Business terms we recognize but deliberately do not define, by what the data is missing. Better to refuse than to guess. */
+const NEEDS_COST = ["profit", "profitable", "margin", "roas", "roi", "payback", "cac", "cost per acquisition", "customer acquisition cost", "spend", "spending", "cost", "costs", "cpi", "cpa", "worth", "worth it", "worth paying for", "value", "valuable"];
+const NEEDS_SPEND = ["ltv", "lifetime value", "clv", "revenue", "arpu", "mrr"];
+const NEEDS_DEFINITION = ["churn", "churn rate", "conversion", "conversion rate", "forecast", "predict", "traffic", "sessions", "installs", "downloads", "playtime", "engagement"];
+const UNSUPPORTED_TERMS = [...NEEDS_COST, ...NEEDS_SPEND, ...NEEDS_DEFINITION];
+
+/** One sentence naming the term and what is missing. The longest form of a term stands for the shorter ones inside it. */
+function undefinedReason(found: string[]): string {
+  const terms = found.filter((t) => !found.some((o) => o !== t && has(o, t)));
+  const missing = terms.some((t) => NEEDS_SPEND.includes(t))
+    ? "because this data doesn't record how much players spent"
+    : terms.some((t) => NEEDS_COST.includes(t))
+      ? "because this data doesn't record what a player costs to bring in"
+      : "so I won't guess a number for it";
+  return `"${terms.join('", "')}" is not defined here, ${missing}.`;
+}
 
 const CAUSAL_TRIGGERS = ["cause", "caused", "causes", "causing", "because of", "due to", "led to", "result of", "impact of", "effect of", "responsible for", "why did", "why were", "why was", "why are", "why is", "why do", "why does", "why"];
 
@@ -75,17 +91,23 @@ const MISSING_CUTS = ["country", "countries", "region", "regions", "city", "citi
 
 type Problem = { why: RefusalKind; reason: string };
 
+/** The word as the visitor typed it. */
+const original = (question: string, w: string) => question.match(new RegExp(`(?<![a-z0-9])${esc(w)}(?![a-z0-9])`, "i"))?.[0] ?? w;
+/** Blanks every phrase the planner acts on, so what is left is what it would have skipped. */
+const maskKnown = (text: string, known: string[]) => [...known].sort((a, b) => b.length - a.length).reduce((t, k) => t.replace(new RegExp(`(^|[^a-z0-9])${esc(k)}(?=[^a-z0-9]|$)`, "g"), "$1#"), ` ${text} `);
+const leftWords = (rest: string, skip: (w: string) => boolean) => rest.trim().split(/\s+/).map((w) => w.replace(/^'+|'+$|'s$/g, "")).filter((w) => w && !w.includes("#") && !FILLER.has(w) && !skip(w));
+const unknownWords = (text: string, known: string[]) => leftWords(maskKnown(text, known), () => false);
+
 /** Finds the first thing in the question that would otherwise be dropped without a word. */
 function unread(question: string, text: string, known: string[], causal: boolean): Problem | undefined {
-  const original = (w: string) => question.match(new RegExp(`(?<![a-z0-9])${esc(w)}(?![a-z0-9])`, "i"))?.[0] ?? w;
-  const missing = (w: string): Problem => ({ why: "scope", reason: `This data cannot be limited to or split by "${original(w)}", so I won't show a wider number as if it answered you.` });
-  let rest = ` ${text} `;
-  for (const k of [...known].sort((a, b) => b.length - a.length)) rest = rest.replace(new RegExp(`(^|[^a-z0-9])${esc(k)}(?=[^a-z0-9]|$)`, "g"), "$1#");
+  const typed = (w: string) => original(question, w);
+  const missing = (w: string): Problem => ({ why: "scope", reason: `This data cannot be limited to or split by "${typed(w)}", so I won't show a wider number as if it answered you.` });
+  const rest = maskKnown(text, known);
   const year = rest.match(/\b(?:19|20)\d\d\b/g)?.find((y) => y !== "2025");
   if (year) return missing(year);
   const out = EXCLUDING.find((w) => has(rest, w));
-  if (out) return { why: "wording", reason: `I can't leave a group out of a result yet, so I stopped at "${original(out)}" instead of answering for the wrong players.` };
-  const left = rest.trim().split(/\s+/).map((w) => w.replace(/^'+|'+$|'s$/g, "")).filter((w) => w && !w.includes("#") && !FILLER.has(w) && !(causal && CAUSAL_FILLER.has(w)));
+  if (out) return { why: "wording", reason: `I can't leave a group out of a result yet, so I stopped at "${typed(out)}" instead of answering for the wrong players.` };
+  const left = leftWords(rest, (w) => causal && CAUSAL_FILLER.has(w));
   const cut = left.find((w) => MISSING_CUTS.includes(w));
   // A bare number belongs to the word after it ("day 60"), so name the number with it.
   if (cut && !left.some((w) => /^\d+$/.test(w))) return missing(cut);
@@ -93,7 +115,7 @@ function unread(question: string, text: string, known: string[], causal: boolean
   // "for Germany", "by age": the visitor asked for a cut, so say the data does not have it.
   const asked = rest.match(/\b(?:by|per|for|from|in|across|among|between)\s+([a-z0-9']+)/g)?.map((m) => m.split(/\s+/)[1]!).find((w) => left.includes(w));
   if (asked && !/^\d+$/.test(asked)) return missing(asked);
-  return { why: "wording", reason: `I don't know what to do with "${left.map(original).join(" ")}" in that question, so I stopped instead of skipping it.` };
+  return { why: "wording", reason: `I don't know what to do with "${left.map(typed).join(" ")}" in that question, so I stopped instead of skipping it.` };
 }
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -165,17 +187,6 @@ export const RuleBasedPlanner: Planner = {
     const noun = reg.metrics.find((m) => m.definition.kind === "count" && !m.definition.where)?.id;
     if (noun && metrics.length > 1 && !/\b(sign(ed)? ?ups?|joined|how many)\b/.test(text)) metrics.splice(metrics.indexOf(noun), metrics.includes(noun) ? 1 : 0);
 
-    const certified = reg.metrics.filter((m) => m.status === "certified" && m.definition.kind === "ratio").map((m) => m.label);
-    const suggestions = [...certified, "Players signed up"];
-    if (unsupported.length) {
-      return {
-        status: "refused",
-        reason: `"${unsupported.join('", "')}" is not defined in the metric registry, so I won't guess a calculation for it.`,
-        suggestions,
-        why: "undefined",
-      };
-    }
-
     // Dimensions and filters (shared by every path below).
     const dims: string[] = [];
     // A named period ("last quarter") is a filter, so its words must not also read as "group by quarter".
@@ -189,6 +200,16 @@ export const RuleBasedPlanner: Planner = {
     let timeDims: string[] = dims.filter((d) => d === "signup_month" || d === "signup_quarter");
     if (timeDims.length > 1 && !/\b(month|months|monthly)\b/.test(cutText)) timeDims = ["signup_quarter"];
     const useDims = dims.filter((d) => (d !== "signup_month" && d !== "signup_quarter") || d === timeDims[0]);
+
+    // Questions near this one, for when it has to stop. A bare "players" is who is asked about, not a number asked for.
+    const stays = !!matchConcept(text, reg) || metrics.some((id) => !!reg.byId.get(id)!.maturity);
+    const spoken = [...metrics.filter((id) => !stays || id !== noun), ...(stays && /\b(day 30|30 days?)\b/.test(text) ? ["retention_d30"] : []), ...(stays && /\b(day 90|90 days?)\b/.test(text) ? ["retention_d90"] : [])];
+    const namedValue = Object.entries(reg.dimensions).find(([, d]) => d.values.some((v) => has(text, v.toLowerCase())))?.[0];
+    const suggestions = nearestQuestions(
+      { metrics: [...new Set(spoken)], dimension: useDims[0] ?? namedValue, extreme: LOWEST.some((w) => has(text, w)) ? "low" : HIGHEST.some((w) => has(text, w)) ? "high" : undefined },
+      reg,
+    );
+    if (unsupported.length) return { status: "refused", reason: undefinedReason(unsupported), suggestions, why: "undefined" };
 
     const causalWord = CAUSAL_TRIGGERS.find((t) => has(text, t));
     const filters: Filter[] = [];
@@ -314,7 +335,9 @@ export const RuleBasedPlanner: Planner = {
     }
 
     if (metrics.length === 0) {
-      return { status: "refused", reason: "I couldn't match your question to any governed metric.", suggestions, why: "unmatched" };
+      const covers = "I can only answer questions about who signed up, who stayed and who kept paying";
+      const stopped = unknownWords(text, known)[0];
+      return { status: "refused", reason: stopped ? `${covers}, so I stopped at "${original(question, stopped)}".` : `${covers}.`, suggestions, why: "unmatched" };
     }
     const spec: QuerySpec = { metrics, dimensions: useDims, filters, ...(rank && { rank }) };
     return { status: "ok", spec, ...describe(metrics, { interpretation: [], assumptions }) };
@@ -322,7 +345,7 @@ export const RuleBasedPlanner: Planner = {
 
   resolve(draft, clarification, metricId, reg) {
     const chosen = clarification.options.find((o) => o.metricId === metricId);
-    if (!chosen) return { status: "refused", reason: "That definition is not one of the governed options.", suggestions: clarification.options.map((o) => o.label) };
+    if (!chosen) return { status: "refused", reason: "That is not one of the meanings I offered.", suggestions: nearestQuestions({ metrics: clarification.options.map((o) => o.metricId), dimension: draft.dimensions[0] }, reg) };
     const spec: QuerySpec = { metrics: [metricId], dimensions: draft.dimensions, filters: draft.filters, ...(draft.rank && { rank: draft.rank }) };
     const interpretation = [`Metrics: ${chosen.label} (you chose this definition of "${clarification.word}")`];
     for (const f of draft.filters) interpretation.push(`Filter: ${reg.dimensions[f.dimension]!.label} is ${f.values.map(say).join(" or ")}`);

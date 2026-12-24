@@ -40,7 +40,7 @@
 - A conventional rule of thumb, not a statistical guarantee. Rows under it are flagged, not hidden.
 
 ## ADR: End-to-end tests drive the installed Chrome against the production build
-- Rejected: downloading Playwright's bundled browsers (large; Chrome is already on developers' machines and CI runners) and testing the dev server (visitors get the built artifact). Real Chrome gives colour contrast and layout, which jsdom cannot. Cost: Chrome only.
+- Rejected: downloading Playwright's bundled browsers (large; Chrome is already on developers' machines and CI runners) and testing the dev server (visitors get the built artifact). Real Chrome gives colour contrast and layout, which jsdom cannot. Chrome is still the default. Firefox and WebKit run in CI (ADR-031).
 
 ## ADR-012: Subscription dataset replaces the retail orders table
 - A visitor-facing demo has to ask the questions a growth manager really asks. The retail orders table had no players, sign-ups, retention or promotions, so the questions the product claims to answer could not run. Rebuilt on a synthetic subscription business (since replaced by Moosetail Media, ADR-023), with the existing validation and reconciliation behavior preserved and re-tested.
@@ -114,5 +114,25 @@
 - Typing your own question, the other examples, the query builder and the definitions are together under "Ask your own question".
 - Removed: the tour (this replaces ADR-026) and the switch to the previous layout. The four-part brief is still in the audit record. Cost: nobody can compare the two layouts any more.
 
+## ADR-028: The path shows the winner changing
+- The definition choice is the point of the app, but one choice shows one answer. The second question on the path is now the other meaning, and its screen puts the leader under each meaning side by side.
+- The two channels are found by the engine, not named in the code. If the same channel led both ways, the comparison would not appear.
+- The evidence and the audit record still cover one result, and say so. Rejected: putting both results in one record, which would change what a record is and how it replays.
+- **Cost:** a question typed with exactly the same words as a path question gets the comparison too.
+
+## ADR-029: The address is the state
+- The question, the chosen meaning, and any "run it without" or draft choice are in the part of the address after "#", which browsers don't send to a server. No cookies or storage.
+- An address can only ask for what the app would have offered. It can't drop a cut the registry allows, so a link can't quietly show a wider number than its question.
+- **Cost:** a typed question is readable by anyone who gets the link. The footer says so.
+- The in-page button is called "Start over", because it goes to the start. "Back" is the browser's.
+
+## ADR-030: A refusal is one sentence and questions that work
+- Refusals used the same frame as answers, with an evidence button and steps such as "add it to the registry", which a visitor can't do. This narrows AC-69 to answers.
+- What gets refused has not changed. "Top 3" and two retention days in one question are still refused, with the nearest question that works, because a parser that guesses gives confident wrong answers.
+
+## ADR-031: A release runs every check
+- The deploy workflow runs the type check, unit tests, build and browser tests, then uploads the same `dist/` the browser tests used.
+- Firefox and WebKit run in their own workflow. A failure is visible there but is not a required check.
+
 ## Later list
-LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; Firefox and Safari E2E; user-defined metrics.
+LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; user-defined metrics.
