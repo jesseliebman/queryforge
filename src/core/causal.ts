@@ -46,6 +46,8 @@ const prevMonth = (ym: string) => {
 const pctChange = (from: number, to: number) => (from === 0 ? null : (to - from) / from);
 /** A rise or fall this large in Season Pass share is worth pointing at; less than this is the usual month-to-month wobble. */
 const MIX_SHIFT = 0.1;
+/** Two monthly counts differ by more than chance usually moves them (Poisson counts, 95%). Every metric a "why" question can follow is a count. */
+const beyondLuck = (a: number, b: number) => Math.abs(a - b) > 1.96 * Math.sqrt(a + b);
 const signed = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(Math.round(x * 100))}%`;
 
 function series(spec: QuerySpec, rows: Row[], reg: Registry): { result?: QueryResult; byMonth: Map<string, { v: number | null; n: number }> } {
@@ -77,6 +79,9 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
   const pv = prev ? t.byMonth.get(prev) : undefined;
   // Is there anything to explain? A month inside the range earlier months already covered may be ordinary movement.
   const inRange = !!ev && ev.v !== null && earlier.length > 0 && ev.v >= Math.min(...earlier) && ev.v <= Math.max(...earlier);
+  // A new high or low by a handful of players isn't a change either. A month with no row had nobody in it.
+  const couldBeLuck = !!ev && ev.v !== null && baseline !== null && !inRange && !beyondLuck(ev.v, pv?.v ?? 0);
+  const newHigh = !!ev && ev.v !== null && ev.v > Math.max(...earlier);
   if (ev && ev.v !== null) {
     if (pv && pv.v !== null) {
       const ch = pctChange(pv.v, ev.v);
@@ -90,10 +95,10 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
   } else know.push(`There is no ${m.label.toLowerCase()} value for ${scope} in ${eventLabel}.`);
   examine.push({
     title: "Timing and baseline",
-    detail: ev && baseline !== null && ev.v !== null ? `${eventLabel} is ${signed(pctChange(baseline, ev.v) ?? 0)} against the average of the earlier months. ${inRange ? "That is inside the range the earlier months already covered, so there may be nothing unusual to explain." : "That is outside the range of every earlier month, but timing alone does not say why it happened."}` : "Not enough earlier months to set a baseline.",
+    detail: ev && baseline !== null && ev.v !== null ? `${eventLabel} is ${signed(pctChange(baseline, ev.v) ?? 0)} against the average of the earlier months. ${inRange ? "That is inside the range the earlier months already covered, so there may be nothing unusual to explain." : couldBeLuck ? `That is outside the range of every earlier month, but the difference from ${monthName(prev!)} is no bigger than chance alone could make, so there may be nothing unusual to explain.` : "That is outside the range of every earlier month, but timing alone does not say why it happened."}` : "Not enough earlier months to set a baseline.",
     clue: {
       ask: "Was it unusual?",
-      answer: !ev || ev.v === null || baseline === null ? "Too few earlier months to say." : inRange ? "No. Earlier months got there too." : ev.v > Math.max(...earlier) ? "Yes. It beat every month before it." : "Yes. Every month before it was higher.",
+      answer: !ev || ev.v === null || baseline === null ? "Too few earlier months to say." : inRange ? "No. Earlier months got there too." : couldBeLuck ? `Hardly. A ${newHigh ? "rise" : "dip"} this small could be luck.` : newHigh ? "Yes. It beat every month before it." : "Yes. Every month before it was higher.",
       to: ev && ev.v !== null && baseline !== null ? signed(pctChange(baseline, ev.v) ?? 0) : "n/a",
       of: "Against the average month",
     },
@@ -188,7 +193,9 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
       ? { and: `${eventLabel} is on record`, but: "there is no earlier month to compare it with, so no change can be shown", so: "pick a later month, or bring in the year before" }
       : inRange
         ? { and: `the number for ${eventLabel} is on record`, but: "it sits inside the range earlier months already covered", so: "check there is a change worth explaining before looking for its cause" }
-        : { and: "the change is real", but: "nothing here shows why", so: "find the cause before repeating it" }),
+        : couldBeLuck
+          ? { and: `${eventLabel} was the ${newHigh ? "highest" : "lowest"} month so far`, but: `the ${newHigh ? "rise" : "dip"} from ${monthName(prev!)} is small enough to be luck`, so: "check there is a change worth explaining before looking for its cause" }
+          : { and: "the change is real", but: "nothing here shows why", so: "find the cause before repeating it" }),
     left: { title: "What we know", lead: know[0] ?? "The change is visible in the data.", note: know.length > 1 ? `${know.length - 1} more in the evidence below.` : undefined },
     right: { title: "What we do not know", lead: dontKnow[0]!, note: `${dontKnow.length - 1} more in the evidence below.` },
     steps: [

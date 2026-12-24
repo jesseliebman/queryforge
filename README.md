@@ -37,7 +37,7 @@ Locally (Node 22+):
 ```powershell
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 113 tests: core engine, audit, addresses, share tags, and axe accessibility audits of every UI state
+npm test         # 114 tests: core engine, audit, addresses, share tags, and axe accessibility audits of every UI state
 npm run e2e      # 55 real-browser tests of the production build (uses your installed Chrome; E2E_CHANNEL=msedge for Edge, E2E_BROWSER=firefox or webkit)
 npm run typecheck
 npm run build    # static site in dist/

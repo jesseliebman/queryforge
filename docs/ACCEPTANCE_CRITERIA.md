@@ -138,7 +138,7 @@ Found by asking about 40 questions outside the advertised examples. Each one use
 |---|---|---|
 | AC-70 | A cut, filter or year the data does not have (country, Germany, 2024, an unknown channel) is refused by name. It is never dropped in favour of a wider number | U/E |
 | AC-71 | Naming two groups compares them; a value already fixed by a filter is not also a grouping | U |
-| AC-72 | "Why did..." is a causal question. The change is called real only when the month falls outside the range of earlier months, and the supporting notes match the size and direction of the movement | U |
+| AC-72 | "Why did..." is a causal question. The change is called real only when the month falls outside the range of earlier months and differs from the month before by more than chance would (95%, counts treated as Poisson), and the supporting notes match the size and direction of the movement | U |
 | AC-73 | No month is named the leader when ranges overlap; pass mix is not blamed without evidence; a single rate from under 30 players is not the headline | U |
 
 ## O. The question asked is the question answered (added after owner feedback)
