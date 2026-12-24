@@ -1,6 +1,7 @@
 @font-face { font-family: Overpass; src: url(./fonts/overpass.woff2) format("woff2"); font-weight: 100 900; font-display: swap; ascent-override: 97.5%; descent-override: 29%; unicode-range: U+0-B6, U+B8-FFFF; } /* Overpass swallows the space after a middle dot, so that one comes from the next font. */
 
 /* Family look shared with the portfolio and the other two apps: Overpass, ink, bone and yellow. Blue is QueryForge's own. */
+@font-face { font-family: "Source Serif"; src: url(./fonts/source-serif-italic.woff2) format("woff2"); font-weight: 100 900; font-style: italic; font-display: swap; }
 :root {
   --sun: #ffcf1a;
   --bg: #f4f3ee;
@@ -355,3 +356,28 @@ details.more > summary { display: inline-flex; align-items: center; min-height: 
 details.more > summary::-webkit-details-marker { display: none; } details.more > summary::before { content: "+"; margin-right: 10px; } details.more[open] > summary::before { content: "\2212"; }
 .top-inner a { font-weight: 400; text-underline-offset: 4px; } footer { padding-top: 16px; line-height: 1.45; }
 @media (max-width: 720px) { .pp-row { grid-template-columns: minmax(0, 1fr); } main.single { padding: 20px 18px; } .top-inner { padding-inline: 18px; } footer { padding-inline: 18px; } .steps3 { gap: 8px; } .band { padding: 12px 14px; } .setup { margin-bottom: 0; } .answer { padding: 16px; } #clarify { padding: 16px; } .pp { padding: 14px 16px; gap: 14px; } .asked { display: grid; justify-items: start; gap: 8px; } .facts { display: grid; gap: 6px; } .kind-causal .fact { grid-template-columns: 1fr auto; align-items: baseline; } .kind-causal .fact-l { order: -1; font-size: 1rem; } .kind-causal .fact-v { font-size: 1.375rem; } .versus th, .versus td { padding: 8px 6px; } .versus tbody th { padding-left: 12px; } .versus td b { font-size: 1.5rem; } }
+
+/* Three jobs for type: Overpass to read and press, the italic serif for the quiet lines and the line to remember, and white on blue for the word that matters.
+   Blue means press this. Yellow is only the small square in the header. */
+:root { --voice: italic 400 1em/1.4 "Source Serif", Georgia, serif; }
+.askbox { background: var(--tint); box-shadow: 0 0 0 100vmax var(--tint); clip-path: inset(0 -100vmax); padding-block: clamp(20px, 3vw, 36px) 28px; }
+.askbox { margin-top: -24px; } .askbox .chips { max-width: 520px; } @media (max-width: 720px) { .askbox { margin-top: -20px; } }
+.abt span:last-child { font: var(--voice); font-size: clamp(1.1rem, 3vw, 1.35rem); line-height: 1.3; color: var(--accent); margin-top: 6px; }
+.askbox h2 mark { display: inline-block; background: var(--accent); color: #fff; padding: .06em .2em .02em; }
+.do, .eyebrow, .nextq p, footer { font: var(--voice); font-size: 1.1rem; color: var(--muted); } footer { font-size: 1rem; }
+.example.chip.lead, .askbox .example.chip.lead, .btn.lead { background: var(--accent); border-color: var(--accent); color: #fff; } .askbox .example.chip { border-color: var(--accent); }
+@media (hover: hover) { .askbox .example.chip:not(.lead):hover, .option:hover { background: var(--tint); } .askbox .example.chip.lead:hover, .btn.lead:hover { background: #083a90; } #clarify .option:hover { background: #fff; box-shadow: inset 0 0 0 1.5px var(--accent); border-color: var(--accent); } }
+
+/* the way on: each app wears its own colour, the same as on the portfolio */
+.onward { border-top: 1px solid var(--line, #dedbd1); margin-top: 36px; padding-top: 24px; } .onward h2 { margin: 0; font-weight: 600; } .onward ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .onward p { margin: 14px 0 0; } .onward p { line-height: 44px; } .onward p a { text-underline-offset: 4px; }
+.go { display: block; border-radius: 8px; padding: 18px 20px; color: #fff; background: var(--own); text-decoration: none; } .go strong { display: block; font-size: clamp(18px, 2vw, 22px); font-weight: 600; line-height: 1.25; } .go span { display: block; font: var(--voice); font-size: 17px; margin-top: 2px; } .go span::after { content: "\00a0→"; font-style: normal; } .go:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.qf { --own: #0a47ad; } .pf { --own: #12382b; } .ca { --own: #a82e18; }
+@media (max-width: 700px) { .onward ul { grid-template-columns: minmax(0, 1fr); } }
+@media print { .onward { display: none; } }
+
+/* the evidence for a why: one question, one number and one short answer to a card */
+.clues-h { margin: 4px 0 10px; font-size: 1.15rem; font-weight: 650; } .clues { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .clues li { background: var(--tint); border-radius: 8px; padding: 18px 20px; } .clues h4 { margin: 0; font-size: 1.05rem; font-weight: 600; } .clues p { margin: 0; }
+.clue-n { font-size: clamp(1.7rem, 4vw, 2.3rem); line-height: 1.25; margin-top: 4px !important; color: var(--muted); } .clue-n b { font-weight: 650; color: var(--accent); } .clue-of { font: var(--voice); color: var(--muted); margin-bottom: 8px !important; }
+.settle { background: #fff3c4; border-radius: 8px; padding: 18px 20px; margin: 14px 0 16px; } .settle h3 { margin: 0 0 4px; font-size: 1.15rem; font-weight: 650; } .settle p { margin: 0; }
+.cautions { margin-top: 12px; } .cautions .ctx-list { margin-top: 8px; }
+@media (max-width: 720px) { .clues { grid-template-columns: minmax(0, 1fr); gap: 10px; } .clues li, .settle { padding: 14px 16px; } }

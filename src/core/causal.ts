@@ -3,10 +3,14 @@ import { runQuery } from "./execute";
 import { fmt } from "./format";
 import type { Filter, QueryResult, QuerySpec, Registry, Row } from "./types";
 
+/** An examination in a few words: the question, the answer, the numbers, and what the numbers are. */
+export interface Clue { ask: string; answer: string; from?: string; to: string; of: string }
+
 /** One thing the governed engine examined for a causal question, with the exact query behind it. */
 export interface Examination {
   title: string;
   detail: string;
+  clue: Clue;
   spec: QuerySpec;
   sql: string;
 }
@@ -87,6 +91,12 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
   examine.push({
     title: "Timing and baseline",
     detail: ev && baseline !== null && ev.v !== null ? `${eventLabel} is ${signed(pctChange(baseline, ev.v) ?? 0)} against the average of the earlier months. ${inRange ? "That is inside the range the earlier months already covered, so there may be nothing unusual to explain." : "That is outside the range of every earlier month, but timing alone does not say why it happened."}` : "Not enough earlier months to set a baseline.",
+    clue: {
+      ask: "Was it unusual?",
+      answer: !ev || ev.v === null || baseline === null ? "Too few earlier months to say." : inRange ? "No. Earlier months got there too." : ev.v > Math.max(...earlier) ? "Yes. It beat every month before it." : "Yes. Every month before it was higher.",
+      to: ev && ev.v !== null && baseline !== null ? signed(pctChange(baseline, ev.v) ?? 0) : "n/a",
+      of: "Against the average month",
+    },
     spec: target,
     sql: runQuery(target, rows, reg).result?.sql ?? "",
   });
@@ -103,6 +113,12 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
       const ch = pctChange(a, b);
       const ours = ev && pv && ev.v !== null && pv.v !== null ? pctChange(pv.v, ev.v) : null;
       const names = chFilter.values.join(" or ");
+      const answer =
+        ch === null || ours === null ? "Not enough to compare."
+          : Math.abs(ours - ch) <= 0.1 ? "Yes, about as much."
+            : Math.abs(ch) > Math.abs(ours) ? "Yes, and by more."
+              : Math.sign(ch) === Math.sign(ours) && Math.abs(ours) <= Math.abs(ch) * 2 ? "Yes, but by less."
+                : `No. Just ${names}.`;
       const verdict =
         ch === null || ours === null
           ? "There is not enough here to compare the two."
@@ -113,7 +129,7 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
               : Math.sign(ch) === Math.sign(ours) && Math.abs(ours) <= Math.abs(ch) * 2
                 ? `All channels moved the same way, ${names} more so.`
                 : `The change is concentrated in ${chFilter.values.join(" or ")}: it fits an event aimed at that channel, and it also fits any other change that month.`;
-      examine.push({ title: "Other channels over the same months", detail: `All other channels together went from ${fmt(a, m.format)} to ${fmt(b, m.format)}${ch === null ? "" : ` (${signed(ch)})`}. ${verdict}`, spec, sql: o.result?.sql ?? "" });
+      examine.push({ title: "Other channels over the same months", detail: `All other channels together went from ${fmt(a, m.format)} to ${fmt(b, m.format)}${ch === null ? "" : ` (${signed(ch)})`}. ${verdict}`, clue: { ask: "Did other channels move too?", answer, from: fmt(a, m.format), to: fmt(b, m.format), of: "Sign-ups everywhere else" }, spec, sql: o.result?.sql ?? "" });
     }
   }
 
@@ -130,7 +146,7 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
     const s1 = share(prev);
     const s2 = share(event);
     if (s1 !== null && s2 !== null)
-      examine.push({ title: "Who joined: pass mix", detail: `Season Passes were ${Math.round(s1 * 100)}% of ${scope} sign-ups in ${monthName(prev)} and ${Math.round(s2 * 100)}% in ${eventLabel}. ${Math.abs(s2 - s1) >= MIX_SHIFT ? "A shift this large means the people who joined were not simply more of the same." : "The pass mix barely moved."}`, spec, sql: out.result?.sql ?? "" });
+      examine.push({ title: "Who joined: pass mix", detail: `Season Passes were ${Math.round(s1 * 100)}% of ${scope} sign-ups in ${monthName(prev)} and ${Math.round(s2 * 100)}% in ${eventLabel}. ${Math.abs(s2 - s1) >= MIX_SHIFT ? "A shift this large means the people who joined were not simply more of the same." : "The pass mix barely moved."}`, clue: { ask: "Did different people join?", answer: Math.abs(s2 - s1) < MIX_SHIFT ? "No. About the same mix." : s2 > s1 ? "Yes. More of them paid up front." : "Yes. Fewer of them paid up front.", from: `${Math.round(s1 * 100)}%`, to: `${Math.round(s2 * 100)}%`, of: "Bought a Season Pass" }, spec, sql: out.result?.sql ?? "" });
   }
 
   // Did the added players behave the same way afterwards? Day-30 retention is the earliest governed read.
@@ -148,6 +164,7 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
       examine.push({
         title: "What happened next: day-30 retention",
         detail: `Day-30 retention was ${fmt(va, "percent")} for the ${monthName(prev)} cohort (n=${a.n}) and ${fmt(vb, "percent")} for the ${eventLabel} cohort (n=${b.n}). ${day90Ready ? `${eventLabel} players are also old enough to measure at day 90.` : `Day 90 cannot be measured for all ${eventLabel} players until they are old enough.`}`,
+        clue: { ask: "Did they stick around?", answer: Math.abs(vb - va) < 0.05 ? "About the same as before." : vb > va ? "More than the month before." : "Less than the month before.", from: `${Math.round(va * 100)}%`, to: `${Math.round(vb * 100)}%`, of: "Still playing after 30 days" },
         spec,
         sql: out.result?.sql ?? "",
       });

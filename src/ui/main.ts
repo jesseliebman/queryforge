@@ -419,7 +419,7 @@ function renderContext(x: ExecutiveSummary): HTMLElement | null {
   if (!x.context.length) return null;
   const item = (c: ContextItem) =>
     el("li", { class: `ctx ${c.level}` }, el("span", { class: "ctx-s" }, c.statement), el("details", { class: "mini" }, el("summary", {}, "Why this matters", el("span", { class: "sr" }, `: ${c.title}`)), el("p", {}, c.why)));
-  return el("ul", { class: "ctx-list", id: "context" }, ...x.context.map(item));
+  return el("details", { class: "mini cautions", id: "context" }, el("summary", {}, x.context.length === 1 ? "One caution" : `${x.context.length} cautions`), el("ul", { class: "ctx-list" }, ...x.context.map(item)));
 }
 
 const METHOD_NOTE =
@@ -504,15 +504,18 @@ function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
     el(
       "div",
       { class: "dig-body", id: "causal" },
-      bands,
-      steps,
+      el("h3", { class: "clues-h" }, "What we can check"),
+      el("ul", { class: "clues" }, ...c.canExamine.map(({ clue }) => el("li", {}, el("h4", {}, clue.ask), el("p", { class: "clue-n" }, clue.from && el("span", {}, `${clue.from} `), clue.from && el("span", { "aria-hidden": "true" }, "→ "), clue.from && el("span", { class: "sr" }, "to "), el("b", {}, clue.to)), el("p", { class: "clue-of" }, clue.of), el("p", {}, clue.answer)))),
+      el("section", { class: "settle", "aria-labelledby": "settle-h" }, el("h3", { id: "settle-h" }, "What would settle it"), el("p", {}, "Hold the next offer back from some people."), el("p", {}, "Pick them at random, then compare.")),
       remembered(
         "evidence",
         { class: "card evidence", id: "evidence" },
-        el("summary", {}, "The working", el("span", { class: "sum-sub" }, " what would settle it, what we can examine now, SQL, audit record")),
+        el("summary", {}, "The working", el("span", { class: "sum-sub" }, " in full, with SQL and the audit record")),
         el(
           "div",
           { class: "evidence-body" },
+          bands,
+          steps,
           el("h3", {}, "What would establish causality"),
           list(c.wouldEstablish),
           el("h3", {}, "What we can examine now"),
@@ -597,11 +600,20 @@ function nextStep(): { lead: string; question: string } | undefined {
 }
 
 /** Ends every answer with one thing to do next, so nobody has to go back up the page. */
+/** The end of the demo is never a dead end: the other two apps by the question each answers, then the way home. */
+const OTHERS = [
+  ["pf", "Why do people quit early?", "ProductFoundry", "https://jesseliebman.github.io/productfoundry-ai/"],
+  ["ca", "Who knows the answer?", "Capability Atlas", "https://jesseliebman.github.io/capability-atlas/"],
+] as const;
+const onward = (): HTMLElement => el("section", { class: "onward", "aria-labelledby": "onward-h" }, el("h2", { id: "onward-h" }, "Try another app"),
+  el("ul", {}, ...OTHERS.map(([c, ask, name, href]) => el("li", {}, el("a", { class: `go ${c}`, href }, el("strong", {}, ask), el("span", {}, name))))),
+  el("p", {}, el("a", { id: "home", href: PORTFOLIO }, "Back to Jesse's site")));
+
 function renderNext(): HTMLElement {
   const next = nextStep();
   return next
     ? el("div", { class: "nextq" }, el("p", {}, next.lead), el("button", { class: "btn lead", type: "button", id: "next-question", onclick: () => ask(next.question) }, next.question))
-    : el("div", { class: "nextq" }, el("p", {}, "You've asked all three."), el("div", { class: "ends" }, el("a", { class: "btn lead", href: CASE_STUDY }, "How I built this"), el("button", { class: "btn another", type: "button", id: "another", onclick: moreQuestions }, "Try another")));
+    : el("div", { class: "nextq" }, el("p", {}, "You've asked all three."), el("div", { class: "ends" }, el("a", { class: "btn lead", href: CASE_STUDY }, "How I built this"), el("button", { class: "btn another", type: "button", id: "another", onclick: moreQuestions }, "Try another")), onward());
 }
 
 function renderResults() {
@@ -740,11 +752,11 @@ function mount() {
       "div",
       { class: "top-inner" },
       el("div", { class: "brand" }, el("h1", {}, "QueryForge")),
-      el("p", { class: "made-up" }, "Moosetail Media is made up."), el("a", { href: PORTFOLIO }, "By Jesse Liebman"),
+      el("p", { class: "made-up" }, "Moosetail Media is made up."), el("a", { href: PORTFOLIO }, "← Jesse's site"),
     ),
   );
 
-  opening = el("div", { class: "askbox" }, el("h2", { tabindex: "-1" }, "Which players stay?"), el("p", { class: "setup" }, ...lines("Moosetail Media makes a space dog game.", "A cartoon, a movie and ads bring players.", "Some leave within a week.")), el("p", { class: "do" }, "Press one to start:"), buildChips(), el("p", { class: "quiet" }, el("a", { href: CASE_STUDY }, "How I built this")));
+  opening = el("div", { class: "askbox" }, el("h2", { tabindex: "-1" }, "Which players ", el("mark", {}, "stay?")), el("p", { class: "setup" }, ...lines("Moosetail Media makes a space dog game.", "A cartoon, a movie and ads bring players.", "Some leave within a week.")), el("p", { class: "do" }, "Press one to start:"), buildChips(), el("p", { class: "quiet" }, el("a", { href: CASE_STUDY }, "How I built this")));
   const main = el("main", { id: "main", tabindex: "-1", class: "single" }, opening, statusEl, resultsHost, buildMore(form));
   const footer = el("footer", {}, ...lines("All data is synthetic.", "No employer data or code.", "It's rule-based, not an LLM.", "Nothing you type is sent anywhere.", "But a link you share shows your question."));
 
