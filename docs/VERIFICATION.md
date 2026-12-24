@@ -5,7 +5,7 @@ Last updated 2026-12-24. Criteria are in [ACCEPTANCE_CRITERIA.md](ACCEPTANCE_CRI
 ## Automated
 | Gate | Result |
 |---|---|
-| `npm test` | 113 tests passing: 87 core, audit and addresses (`tests/core.test.ts`), 24 accessibility (`tests/a11y.test.ts`, axe over every UI state) and 2 share tags and icon (`tests/head.test.ts`) |
+| `npm test` | 114 tests passing: 88 core, audit and addresses (`tests/core.test.ts`), 24 accessibility (`tests/a11y.test.ts`, axe over every UI state) and 2 share tags and icon (`tests/head.test.ts`) |
 | `npm run e2e` | 55 real-browser tests (Playwright driving Chrome against the production build) passing |
 | `npm run typecheck` | clean (`strict`, `noUncheckedIndexedAccess`) |
 | `npm run build` | succeeds |
@@ -65,6 +65,9 @@ Real and tested: the registry, validation, reconciliation, maturity and mix chec
 About 40 questions outside the advertised examples were run through the planner and engine. Several returned a confident answer to a different question, and are fixed: unknown cuts, filters and years were silently dropped ("by country" returned the overall rate, marked trusted); two named groups were pooled into one number; "why did" questions were answered as counts; ordinary months were called a real change; pass mix was blamed without evidence; a month was named the leader on 47 players with overlapping ranges.
 
 A second pass the same day asked 44 more. It fixed the four that remained: "lowest" headlined the highest; "retains best" was refused; a word without a preposition was ignored; and "excluding" or "not" was ignored, which reversed the question.
+
+## Small new lows and highs (2026-12-24)
+"Why did sign-ups drop in June?" was told the change was real because June (665) was the lowest month so far. It is 35 below May (700), and chance alone moves two months that size by up to about 72. The answer now says the dip could be luck. The same rule changes April overall, June from ads, April from the TV show, and two podcast months with four or fewer sign-ups between them and the month before. February and November overall, and August and November from ads, are still called real.
 
 ## Known gaps
 - The planner stops at words it does not know, so some harmless wordings are refused. The refusal names the word.

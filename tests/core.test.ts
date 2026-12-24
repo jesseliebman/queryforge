@@ -748,6 +748,19 @@ describe("AC-53..60 executive-first presentation", () => {
     expect(JSON.stringify(at("2025-03", "TV Show"))).toMatch(/also old enough to measure at day 90/);
     expect(JSON.stringify(at("2025-11", "Social Ads"))).toMatch(/Day 90 cannot be measured for all November 2025/);
   });
+  it("does not call a small new low or high real when chance could make it (AC-72)", () => {
+    const at = (event: string, ch?: string) => analyzeCausal({ metricId: "players_signed_up", event, filters: ch ? [{ dimension: "channel", values: [ch] }] : [] }, rows, registry);
+    const june = at("2025-06");
+    expect(june.summary).toMatchObject({ event: { value: "665" }, previous: { value: "700" }, change: "−5%" });
+    expect(june.frame.and).toBe("June 2025 was the lowest month so far");
+    expect(june.frame.but).toBe("the dip from May 2025 is small enough to be luck");
+    expect(june.canExamine[0]!.clue.answer).toBe("Hardly. A dip this small could be luck.");
+    expect(june.canExamine[0]!.detail).toMatch(/no bigger than chance alone could make/);
+    // Three podcast sign-ups after two is a new high, and nothing more.
+    expect(at("2025-02", "Podcast").frame.but).toBe("the rise from January 2025 is small enough to be luck");
+    // Big moves still count: February overall, and the August and November jumps from ads.
+    for (const r of [at("2025-02"), at("2025-11"), at("2025-08", "Social Ads"), at("2025-11", "Social Ads")]) expect(r.frame.and).toBe("the change is real");
+  });
   it("does not name a leading month, or blame pass mix, when the ranges overlap (AC-73)", () => {
     const month = exec(spec({ metrics: ["retention_d90"], dimensions: ["signup_month"] })).x;
     expect(month.headline).toBe("Day-90 retention does not clearly differ by month joined.");
