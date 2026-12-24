@@ -29,7 +29,7 @@ test.beforeEach(async ({ page }) => {
 
 async function openEvidence(page: Page) {
   if ((await page.locator("#dig").getAttribute("open")) === null) await page.locator("#dig > summary").click();
-  if ((await page.locator("#evidence").getAttribute("open")) === null) await page.locator("#evidence > summary").click();
+  for (const row of await page.locator("#evidence > details").all()) if ((await row.getAttribute("open")) === null) await row.locator("> summary").click();
 }
 
 test.describe("the complete visitor journey (AC-46)", () => {
@@ -102,14 +102,13 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await expect(context).toContainText(/has not had time to stay or leave/);
 
     // 6a. The evidence is one step further in, closed until asked for.
-    await expect(page.locator("#evidence")).not.toHaveAttribute("open", "");
-    await page.locator("#evidence > summary").click();
-    await expect(page.locator("#evidence")).toHaveAttribute("open", "");
+    await expect(page.locator("#evidence > details[open]")).toHaveCount(0);
+    await openEvidence(page);
     const table = page.locator("#evidence table").first();
     await expect(table).toBeVisible();
     await expect(page.locator("#evidence")).toContainText(/Recent players not counted/);
     await expect(page.locator("#evidence")).toContainText(/Wilson score/);
-    await expect(page.locator("#evidence")).toContainText(/Cohort composition/);
+    await expect(page.locator("#evidence")).toContainText(/Who is in each group/);
     await expect(page.locator("#evidence")).toContainText(/Day-90 retention \(active\)/);
     // The next decision and the three separate indicators are part of the working.
     await expect(page.locator("#evidence")).toContainText(/Next decision\. Investigate whether the leading group's advantage holds/);
@@ -117,8 +116,7 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await expect(page.locator("#evidence .ind-v", { hasText: "Not yet" })).toBeVisible();
 
     // 6. Export the audit record and check it against what is on screen.
-    await expect(page.locator("#evidence")).toHaveAttribute("open", "");
-    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Download audit record \(JSON\)/ }).click()]);
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save as JSON" }).click()]);
     expect(dl.suggestedFilename()).toBe("queryforge-audit.json");
     const rec = JSON.parse(readFileSync(await dl.path(), "utf8"));
     expect(rec.clarification.chosen).toBe("retention_d90");
@@ -137,7 +135,7 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await info.attach("audit-record.json", { body: JSON.stringify(rec, null, 2), contentType: "application/json" });
 
     // 7. The readable version carries the same numbers.
-    const [dl2] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Download readable version/ }).click()]);
+    const [dl2] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save to read" }).click()]);
     const md = readFileSync(await dl2.path(), "utf8");
     expect(md).toContain("## Definition chosen");
     expect(md).toContain(`${(top.values.retention_d90 * 100).toFixed(1)}% = ${top.calc.retention_d90.numerator} / ${top.calc.retention_d90.denominator}`);
@@ -163,7 +161,7 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await page.locator("#dig > summary").focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("#dig")).toHaveAttribute("open", "");
-    const summary = page.locator("#evidence > summary");
+    const summary = page.locator("#part-record > summary");
     let onSummary = false;
     for (let i = 0; i < 60 && !onSummary; i++) {
       await page.keyboard.press("Tab");
@@ -171,8 +169,8 @@ test.describe("the complete visitor journey (AC-46)", () => {
     }
     expect(onSummary, "the evidence disclosure should be reachable by Tab").toBe(true);
     await page.keyboard.press("Enter");
-    await expect(page.locator("#evidence")).toHaveAttribute("open", "");
-    const target = page.getByRole("button", { name: /Download audit record \(JSON\)/ });
+    await expect(page.locator("#part-record")).toHaveAttribute("open", "");
+    const target = page.getByRole("button", { name: "Save as JSON" });
     let reached = false;
     for (let i = 0; i < 80 && !reached; i++) {
       await page.keyboard.press("Tab");
@@ -253,13 +251,17 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
         await expect(page.locator(".clues li")).toHaveCount(4);
         await expect(page.locator(".clues")).toContainText("No. Just Social Ads.");
         await expect(page.getByRole("region", { name: "What would settle it" })).toBeVisible();
-        await expect(page.locator("#causal .bands")).toBeHidden();
-        await page.locator("#evidence > summary").click();
-        for (const h of ["What we know", "What we don't know", "What would establish causality", "What we can examine now"]) await expect(page.locator("#causal").getByRole("heading", { name: h })).toBeVisible();
+        // The SQL is named on a row of its own, and one press shows every query (AC-93).
+        await expect(page.locator("#evidence > details > summary").first()).toHaveText("See the SQL 4 queries");
+        await expect(page.locator("pre.sql:visible")).toHaveCount(0);
+        await page.locator("#part-sql > summary").click();
+        await expect(page.locator("pre.sql:visible")).toHaveCount(4);
+        await page.locator("#part-unknown > summary").click();
+        for (const t of ["What caused it.", "What would have happened anyway.", "Whether it paid off."]) await expect(page.locator("#part-unknown")).toContainText(t);
+        await page.locator("#part-record > summary").click();
         await expect(results(page).locator("#answer .finding")).toHaveText("We know what changed, not why.");
         await expect(results(page)).toContainText(/Cause not established/);
-        await expect(results(page).locator("li", { hasText: "Timing and baseline" })).toBeVisible();
-        await expect(page.getByRole("button", { name: /Download audit record \(JSON\)/ })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Save as JSON" })).toBeVisible();
       } else {
         await expect(s).toHaveText(ex.expect === "warning" ? /^Result with caution:/ : /^Trusted result:/);
         await expect(page.locator("#answer")).toBeVisible();
@@ -270,7 +272,7 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
         await expect(page.locator("#evidence")).toHaveCount(1);
         await openEvidence(page);
         await expect(page.locator("#evidence table").first()).toBeVisible();
-        await expect(page.getByRole("button", { name: /Download readable version/ })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Save to read" })).toBeVisible();
       }
     });
   }
@@ -302,9 +304,12 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
     await openEvidence(page);
     const text = await results(page).innerText();
     expect(text).not.toMatch(/(was|were|is) caused by|proves/i);
-    expect(text).toMatch(/Social Ads\) was [\d,]+ in November 2025, against [\d,]+ in October 2025/);
-    expect(text).toMatch(/Season Passes were \d+% of Social Ads sign-ups in October 2025 and \d+% in November 2025/);
-    await results(page).getByText("Query behind this").first().click();
+    // Every number on a clue is the engine's: the same ones the record holds.
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.locator("#dl-json").click()]);
+    const { response } = JSON.parse(readFileSync(await dl.path(), "utf8")).causal;
+    expect(response.know[0]).toMatch(/Social Ads\) was [\d,]+ in November 2025, against [\d,]+ in October 2025/);
+    for (const e of response.canExamine) { expect(text).toContain(e.clue.to); expect(text).toContain(e.clue.answer); }
+    expect(await page.locator("#part-sql pre.sql").allInnerTexts()).toEqual(response.canExamine.map((e: { sql: string }) => e.sql));
     await expect(results(page).locator("pre.sql").first()).toContainText("FROM players");
   });
 
@@ -334,7 +339,7 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
     await expect(results(page)).toBeEmpty();
   });
 
-  test("every kind of answer has the same frame: finding and story, then two takeaways and three steps with the evidence (AC-69)", async ({ page }) => {
+  test("every kind of answer has the same frame: finding and story, then what we can say, what to do, and the rows of working (AC-69)", async ({ page }) => {
     for (const ex of EXAMPLES.filter((e) => e.expect !== "refused" && e.expect !== "blocked")) {
       await example(page, ex.question).click();
       if (ex.expect === "clarify") {
@@ -344,12 +349,13 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
       const answer = page.locator("#answer");
       await expect(answer.getByRole("heading", { level: 2 }), where).not.toBeEmpty();
       await expect(answer.locator(".abt"), where).toContainText(/^And .+But .+So .+/);
-      await expect(page.locator(".bands > section"), where).toHaveCount(2);
-      await expect(page.locator(".steps3 .stepc"), where).toHaveCount(3);
+      const why = ex.expect === "causal"; // clues and what would settle it, in place of takeaways and steps
+      await expect(page.locator(why ? ".clues > li" : ".bands > section"), where).toHaveCount(why ? 4 : 2);
+      if (!why) await expect(page.locator(".steps3 .stepc"), where).toHaveCount(3);
       await expect(page.locator("#dig > summary"), where).toHaveText("See the evidence");
       await page.locator("#dig > summary").click();
       // Same order on the page: answer, the evidence, takeaways, steps.
-      const order = await page.evaluate(() => ["#answer", "#dig", ".bands", ".steps-wrap"].map((q) => document.querySelector(q)!.getBoundingClientRect().top));
+      const order = await page.evaluate((after) => ["#answer", "#dig", ...after, "#evidence"].map((q) => document.querySelector(q)!.getBoundingClientRect().top), why ? [".clues", ".settle"] : [".bands", ".steps-wrap"]);
       expect(order, where).toEqual([...order].sort((a, b) => a - b));
       for (const el of await page.locator(".stepc").allInnerTexts()) expect(el, where).not.toMatch(/\{|\(\)|undefined/);
     }

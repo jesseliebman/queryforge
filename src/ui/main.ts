@@ -53,8 +53,9 @@ const state: {
   pending?: { draft: Draft; clarification: Clarification };
   /** Whether "See the evidence" and the evidence section are open, kept across re-renders. */
   digOpen: boolean;
-  evidenceOpen: boolean;
-} = { digOpen: false, evidenceOpen: false, question: "" };
+  /** The parts of the working somebody has opened, by id. */
+  opened: Set<string>;
+} = { digOpen: false, opened: new Set(), question: "" };
 
 const resultsHost = el("section", { "aria-label": "Results", tabindex: "-1" });
 const statusEl = el("div", { class: "sr", role: "status", "aria-live": "polite" });
@@ -68,7 +69,7 @@ function execute(spec: QuerySpec) {
 
 function reset() {
   state.digOpen = false;
-  state.evidenceOpen = false;
+  state.opened.clear();
   state.question = "";
   state.plan = undefined;
   state.spec = undefined;
@@ -187,13 +188,10 @@ function auditCard(): HTMLElement {
     else download("queryforge-audit.md", "text/markdown", auditToMarkdown(rec));
     statusEl.textContent = `Audit record downloaded as ${kind === "json" ? "JSON" : "Markdown"}.`;
   };
-  return el(
-    "div",
-    { class: "card", id: "audit" },
-    el("h2", {}, "Audit record"),
-    el("p", { class: "hint" }, "Everything needed to check this answer: the question, the definition you chose, the query and SQL, the calculations, the checks, the decision brief, the limits, and the data provenance. Replaying it on the same synthetic data reproduces the numbers."),
+  return part("part-record", "Save the full record", "",
+    el("p", {}, "The question, the SQL, the numbers, the checks and the limits."),
     state.comparison && el("p", { class: "hint", id: "audit-scope" }, `This record covers ${thisHalf()} ${otherHalf()}`),
-    el("div", { class: "actions" }, el("button", { class: "btn secondary", type: "button", id: "dl-json", onclick: save("json") }, "Download audit record (JSON)"), el("button", { class: "btn secondary", type: "button", id: "dl-md", onclick: save("md") }, "Download readable version (Markdown)")),
+    el("div", { class: "actions" }, el("button", { class: "btn secondary", type: "button", id: "dl-md", onclick: save("md") }, "Save to read"), el("button", { class: "btn secondary", type: "button", id: "dl-json", onclick: save("json") }, "Save as JSON")),
   );
 }
 
@@ -272,11 +270,14 @@ const PORTFOLIO = "https://jesseliebman.github.io/jesse-liebman-portfolio/";
 const CASE_STUDY = `${PORTFOLIO}case-studies/queryforge/`;
 
 /** A disclosure whose open state survives re-rendering. */
-function remembered(kind: "dig" | "evidence", props: Record<string, string>, ...kids: Child[]): HTMLDetailsElement {
-  const d = el("details", { ...props, open: kind === "dig" ? state.digOpen : state.evidenceOpen }, ...kids);
-  d.addEventListener("toggle", () => { if (kind === "dig") state.digOpen = d.open; else state.evidenceOpen = d.open; });
+function remembered(id: string, props: Record<string, string>, ...kids: Child[]): HTMLDetailsElement {
+  const d = el("details", { ...props, id, open: id === "dig" ? state.digOpen : state.opened.has(id) }, ...kids);
+  d.addEventListener("toggle", () => { if (id === "dig") state.digOpen = d.open; else if (d.open) state.opened.add(id); else state.opened.delete(id); });
   return d;
 }
+/** The working is a short list of rows. Each says what's behind it, and opens on its own. */
+const part = (id: string, title: string, sub: string, ...kids: Child[]) => remembered(id, { class: "part" }, el("summary", {}, el("span", { class: "part-t" }, title), sub && el("span", { class: "sum-sub" }, " ", sub)), el("div", { class: "part-body" }, ...kids));
+const sqlBox = (sql: string) => el("pre", { class: "sql", tabindex: "0" }, sql);
 
 /* ---------- question-specific presentations ---------- */
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -404,7 +405,6 @@ const cardBody = (c: Frame["left"], withNote = true): Child[] => [
 
 function renderIndicators(x: ExecutiveSummary): Child[] {
   return [
-    el("h3", {}, "How much weight this can bear"),
     el(
       "ul",
       { class: "indicators" },
@@ -440,29 +440,24 @@ function renderEvidence(plan: Extract<PlanResult, { status: "ok" }>, spec: Query
       ),
     ),
   );
-  return remembered(
-    "evidence",
-    { class: "card evidence", id: "evidence" },
-    el("summary", {}, "The working", el("span", { class: "sum-sub" }, " table, definitions, method, checks, SQL, audit record")),
-    el("div", { class: "evidence-body" },
+  const warnings = outcome.checks.filter((c) => c.status !== "pass").length;
+  return el(
+    "div",
+    { id: "evidence", class: "parts" },
+    part("part-sql", "See the SQL", "", sqlBox(r.sql)),
+    part("part-table", "See the full table", `${r.rows.length} ${r.rows.length === 1 ? "row" : "rows"}`, renderTable(r)),
+    part("part-checks", "What was checked", warnings ? `${outcome.checks.length} checks, ${warnings} ${warnings === 1 ? "warning" : "warnings"}` : `${outcome.checks.length} checks`, renderChecks(outcome.checks)),
+    part("part-weight", "How far to trust it", "", ...renderIndicators(x), ...(x.strengthen.length ? [el("h3", {}, "To act on this, you would also want"), list(x.strengthen)] : [])),
+    compTables.length > 0 && part("part-mix", "Who is in each group", "", ...compTables),
+    part("part-method", "How it was worked out", "",
       el("h3", {}, "How I read your question"),
       list(plan.interpretation),
       el("p", { class: "assume" }, plan.assumptions.join(" ")),
-      el("h3", {}, "Result table"),
-      renderTable(r),
       el("h3", {}, "Governed definitions"),
       renderLineage(r),
       el("h3", {}, `Method · scanned ${r.rowsScanned.toLocaleString("en-US")} ${registry.dataset.rowLabel}, ${r.rowsMatched.toLocaleString("en-US")} matched`),
-      el("p", {}, METHOD_NOTE),
-      ...renderIndicators(x),
-      ...(x.strengthen.length ? [el("h3", {}, "To act on this, you would also want"), list(x.strengthen)] : []),
-      ...(compTables.length ? [el("h3", {}, "Cohort composition"), ...compTables] : []),
-      el("h3", {}, "Validation checks"),
-      renderChecks(outcome.checks),
-      el("h3", {}, "Equivalent SQL (generated from registry definitions)"),
-      el("pre", { class: "sql", tabindex: "0" }, r.sql),
-      auditCard(),
-    ),
+      el("p", {}, METHOD_NOTE)),
+    auditCard(),
   );
 }
 
@@ -474,7 +469,7 @@ function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: Quer
   const context = renderContext(x);
   const dig = remembered(
     "dig",
-    { class: "dig", id: "dig" },
+    { class: "dig" },
     el("summary", { class: "dig-btn" }, DIG_LABEL),
     el(
       "div",
@@ -487,6 +482,9 @@ function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: Quer
   return [state.comparison ? renderComparison(x, state.comparison, spec) : renderAnswer(x, spec), dig];
 }
 
+/** The three limits in the record (`dontKnow`), said short. */
+const UNKNOWN = [["What caused it.", "Nothing here says who saw an offer."], ["What would have happened anyway.", "Nobody was held back to compare."], ["Whether it paid off.", "Cost and revenue aren't in this data."]] as const;
+
 function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
   const s = c.summary;
   const numbers = [
@@ -496,32 +494,22 @@ function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
   ];
   const pill = el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "?"), "Cause not established");
   const answer = answerCard("kind-causal", `Sign-ups from ${s.scope}`, pill, "We know what changed, not why.", [el("div", { class: "facts" }, ...numbers.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.v), el("span", { class: "fact-l" }, f.l), f.n && el("span", { class: "fact-n" }, f.n))))], storyLine(c.frame));
-  const [bands, steps] = renderFrame({ title: "What we know", body: [list(c.know)] }, { title: "What we don't know", body: [list(c.dontKnow)] }, c.frame.steps);
   const dig = remembered(
     "dig",
-    { class: "dig", id: "dig" },
+    { class: "dig" },
     el("summary", { class: "dig-btn" }, DIG_LABEL),
     el(
       "div",
       { class: "dig-body", id: "causal" },
       el("h3", { class: "clues-h" }, "What we can check"),
       el("ul", { class: "clues" }, ...c.canExamine.map(({ clue }) => el("li", {}, el("h4", {}, clue.ask), el("p", { class: "clue-n" }, clue.from && el("span", {}, `${clue.from} `), clue.from && el("span", { "aria-hidden": "true" }, "→ "), clue.from && el("span", { class: "sr" }, "to "), el("b", {}, clue.to)), el("p", { class: "clue-of" }, clue.of), el("p", {}, clue.answer)))),
-      el("section", { class: "settle", "aria-labelledby": "settle-h" }, el("h3", { id: "settle-h" }, "What would settle it"), el("p", {}, "Hold the next offer back from some people."), el("p", {}, "Pick them at random, then compare.")),
-      remembered(
-        "evidence",
-        { class: "card evidence", id: "evidence" },
-        el("summary", {}, "The working", el("span", { class: "sum-sub" }, " in full, with SQL and the audit record")),
-        el(
-          "div",
-          { class: "evidence-body" },
-          bands,
-          steps,
-          el("h3", {}, "What would establish causality"),
-          list(c.wouldEstablish),
-          el("h3", {}, "What we can examine now"),
-          el("ul", { class: "plain", id: "examine" }, ...c.canExamine.map((e) => el("li", {}, el("strong", {}, e.title + ". "), e.detail, el("details", { class: "mini" }, el("summary", {}, "Query behind this", el("span", { class: "sr" }, `: ${e.title}`)), el("pre", { class: "sql", tabindex: "0" }, e.sql))))),
-          auditCard(),
-        ),
+      el("section", { class: "settle", "aria-labelledby": "settle-h" }, el("h3", { id: "settle-h" }, "What would settle it"), el("p", {}, "Keep the next offer from some people."), el("p", {}, "Pick them at random, then compare.")),
+      el(
+        "div",
+        { id: "evidence", class: "parts" },
+        part("part-sql", "See the SQL", `${c.canExamine.length} ${c.canExamine.length === 1 ? "query" : "queries"}`, ...c.canExamine.flatMap((e) => [el("h3", {}, e.clue.ask), sqlBox(e.sql)])),
+        part("part-unknown", "What we don't know", "", el("ul", { class: "short" }, ...UNKNOWN.map(([what, why]) => el("li", {}, el("strong", {}, what), el("span", { class: "line" }, why))))),
+        auditCard(),
       ),
     ),
   );

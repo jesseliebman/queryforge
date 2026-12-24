@@ -136,3 +136,7 @@
 
 ## Later list
 LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; user-defined metrics.
+
+## The working is a list of rows, with the SQL first
+
+"The working" was one fold holding eleven sections, and the SQL for a why question sat behind four small links near the bottom. A visitor opened it and didn't find the SQL. It's now a short list of rows, each named for what it holds, opened one at a time. The long wording for a why question is in the saved record only, because the clues already say it.
