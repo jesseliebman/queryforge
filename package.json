@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Ask a question in plain words, choose what you mean, and get a checked answer (rule-based demo, made-up data)",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

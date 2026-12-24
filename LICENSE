@@ -1,3 +1,23 @@
+Scope of this license
+
+Unless otherwise indicated, the source code in this repository is licensed
+under the MIT License below.
+
+Original written content, case studies, demonstration narratives, screenshots
+and visual assets are Copyright (c) 2026 Jesse Liebman. All rights reserved.
+They are not part of the "Software" or its "associated documentation files"
+as the MIT License uses those words.
+
+Third-party fonts, libraries and other materials remain subject to their
+respective licenses.
+
+Where a file contains both code and original written content, the MIT License
+applies to the code, and the written content remains all rights reserved.
+
+LICENSE-CONTENT.md says which parts of this repository are which.
+
+--------------------------------------------------------------------------------
+
 MIT License
 
 Copyright (c) 2026 Jesse Liebman

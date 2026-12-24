@@ -85,4 +85,6 @@ GitHub Pages via `.github/workflows/deploy.yml`, which runs the type check, unit
 One dataset; rule-based language understanding (a fixed set of phrasings, not an LLM); causal questions are examined descriptively, not estimated; no cost or payback data; no saved views. See "Out of scope" in the acceptance criteria.
 
 ## License
-[MIT](LICENSE). The Archivo font keeps its own license, in `src/ui/fonts/ARCHIVO-LICENSE.txt`.
+The source code is under the [MIT License](LICENSE). Original written content, case studies, demonstration narratives, screenshots and visual assets are © 2026 Jesse Liebman, all rights reserved. [LICENSE-CONTENT.md](LICENSE-CONTENT.md) says which is which, including in files that hold both.
+
+The Archivo font has [its own license](src/ui/fonts/ARCHIVO-LICENSE.txt).
