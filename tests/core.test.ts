@@ -373,6 +373,9 @@ describe("AC-32..35 causal questions", () => {
     const share = (mo: string) => rows.filter((x) => x.channel === "Social Ads" && x.signup_month === mo && x.plan === "Season Pass").length / rows.filter((x) => x.channel === "Social Ads" && x.signup_month === mo).length;
     expect(mix).toContain(`${Math.round(share("2025-10") * 100)}%`);
     expect(mix).toContain(`${Math.round(share("2025-11") * 100)}%`);
+    // The short clue says the same numbers as the full write-up.
+    for (const e of r.canExamine) for (const n of [e.clue.from, e.clue.to]) if (n) expect(e.title.includes("day-30") ? e.detail.replace(/(\d+\.\d)%/g, (_, x) => `${Math.round(Number(x))}%`) : e.detail, e.clue.ask).toContain(n);
+    expect(r.canExamine.map((e) => e.clue.answer)).toEqual(["Yes. It beat every month before it.", "No. Just Social Ads.", "Yes. More of them paid up front.", "Less than the month before."]);
     expect(r.canExamine.find((e) => e.title.includes("day-30"))!.detail).toMatch(/cannot be measured/);
   });
   it("refuses, with guidance, when the period or the metric is missing (AC-35)", () => {
@@ -740,6 +743,7 @@ describe("AC-53..60 executive-first presentation", () => {
     expect(quiet.canExamine.map((e) => e.detail).join(" ")).toMatch(/inside the range/);
     expect(quiet.canExamine.map((e) => e.detail).join(" ")).toMatch(/larger move was in the other channels/);
     expect(quiet.canExamine.map((e) => e.detail).join(" ")).toMatch(/pass mix barely moved/);
+    expect(quiet.canExamine.map((e) => e.clue.answer).slice(0, 3)).toEqual(["No. Earlier months got there too.", "Yes, and by more.", "No. About the same mix."]);
     expect(at("2025-01", "TV Show").frame.but).toMatch(/no earlier month/);
     expect(JSON.stringify(at("2025-03", "TV Show"))).toMatch(/also old enough to measure at day 90/);
     expect(JSON.stringify(at("2025-11", "Social Ads"))).toMatch(/Day 90 cannot be measured for all November 2025/);

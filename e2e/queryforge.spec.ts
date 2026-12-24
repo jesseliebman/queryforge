@@ -87,8 +87,10 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await expect(steps.nth(2)).toContainText(/before proposing a controlled budget test/);
     await expect(page.locator(".steps3")).not.toContainText(/small shift/i);
 
-    // 5. Level 2: every caution is visible as a line; the reason is behind an expander.
+    // 5. Level 2: the cautions are counted, and one press shows every one as a line; the reason is behind an expander.
     const context = page.locator("#context");
+    await expect(context.locator("summary").first()).toHaveText("5 cautions");
+    await context.locator("summary").first().click();
     await expect(context).toContainText(/27% of players \(2,609 of 9,557\) are too new to evaluate/);
     await expect(context).toContainText(/Social Ads has a different pass mix/);
     await expect(context).toContainText(/Podcast has only \d+ players measured/);
@@ -247,9 +249,13 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
       } else if (ex.expect === "causal") {
         await expect(s).toHaveText(/^Causal question/);
         await page.locator("#dig > summary").click();
-        for (const h of ["What we know", "What we don't know"]) await expect(page.locator("#causal").getByRole("heading", { name: h })).toBeVisible();
+        // Short clues first. Everything else is one press further.
+        await expect(page.locator(".clues li")).toHaveCount(4);
+        await expect(page.locator(".clues")).toContainText("No. Just Social Ads.");
+        await expect(page.getByRole("region", { name: "What would settle it" })).toBeVisible();
+        await expect(page.locator("#causal .bands")).toBeHidden();
         await page.locator("#evidence > summary").click();
-        for (const h of ["What would establish causality", "What we can examine now"]) await expect(page.locator("#causal").getByRole("heading", { name: h })).toBeVisible();
+        for (const h of ["What we know", "What we don't know", "What would establish causality", "What we can examine now"]) await expect(page.locator("#causal").getByRole("heading", { name: h })).toBeVisible();
         await expect(results(page).locator("#answer .finding")).toHaveText("We know what changed, not why.");
         await expect(results(page)).toContainText(/Cause not established/);
         await expect(results(page).locator("li", { hasText: "Timing and baseline" })).toBeVisible();
@@ -503,18 +509,18 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
     }
   });
 
-  test("the opening shows one yellow button, the question box control and the case study at 345px (AC-90)", async ({ page }) => {
+  test("the opening shows one filled button, the question box control and the case study at 345px (AC-90)", async ({ page }) => {
     await page.setViewportSize({ width: 345, height: 740 });
     await visit(page);
-    const yellow = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("a, button, summary")].filter((e) => e.offsetParent && getComputedStyle(e).backgroundColor === "rgb(255, 207, 26)").length);
-    expect(yellow).toBe(1);
+    const filled = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("a, button, summary")].filter((e) => e.checkVisibility() && getComputedStyle(e).backgroundColor === "rgb(10, 71, 173)").length);
+    expect(filled).toBe(1);
     const own = page.locator("details.more > summary");
     await expect(own).toBeInViewport({ ratio: 1 });
     expect((await own.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(page.getByRole("link", { name: "How I built this" })).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(255, 255, 255)");
     // Every label has to be readable against its own button, not only pass on average.
-    for (const b of await page.locator(".askbox .example").all()) expect(await b.evaluate((e) => getComputedStyle(e).color)).toBe("rgb(20, 19, 17)");
+    for (const b of await page.locator(".askbox .example").all()) expect(await b.evaluate((e) => `${getComputedStyle(e).color} on ${getComputedStyle(e).backgroundColor}`)).toMatch(/^(rgb\(255, 255, 255\) on rgb\(10, 71, 173\)|rgb\(20, 19, 17\) on rgb\(255, 255, 255\))$/);
     await expect(page.locator(".askbox")).not.toContainText(/worth|value|return/i);
     await audit(page);
   });
@@ -700,6 +706,7 @@ test("opening the evidence adds at most 1,500px at 345px, and says each caution 
     await page.locator("#dig > summary").click();
     expect((await height()) - before, hash).toBeLessThanOrEqual(1500);
     if (hash.endsWith("=retention_d90")) {
+      await page.locator("#context > summary").click();
       const text = await page.locator("#dig").innerText();
       for (const once of [/2,609/g, /Podcast/g, /pass mix/g, /do not establish/g, /acquired player|acquisition costs/g]) expect(text.match(once), String(once)).toHaveLength(1);
     }

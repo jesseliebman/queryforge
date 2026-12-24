@@ -116,7 +116,7 @@ Principle: the amount of detail follows the reader's intent. Level 1 is the answ
 | AC-53 | Level 1 shows one finding, the two numbers that matter, and a visible "Result with caution" or "Trusted result" status, with no scrolling past process detail | U/E |
 | AC-54 | Level 1 states the single most consequential limitation in one sentence. The next decision is in the working | U/E |
 | AC-55 | Measurement, comparability and decision readiness are shown separately, in the working; there is no single confidence score and the phrase "high confidence" does not appear | U/E |
-| AC-56 | Level 2 shows each relevant caution (cohort maturity, comparability, sample size, causality, decision readiness) as a visible plain-language line, with the reason it matters behind an expander. No critical limitation depends on an interaction to be seen | U/E |
+| AC-56 | Level 2 shows each relevant caution (cohort maturity, comparability, sample size, causality, decision readiness) as a plain-language line, one press under a visible count of cautions, with the reason it matters behind an expander. The status "Result with caution" and the main limit are always on the answer | U/E |
 | AC-57 | Groups with too few players measured appear on the chart, marked, and are never ranked or named in the headline | U/E |
 | AC-58 | Level 3 holds the result table, interpretation, governed definitions, method, cohort composition, validation checks, SQL and audit export, and is closed until opened; the four-part decision brief still exists and is kept in the audit record | U/E |
 | AC-59 | Cohort composition is computed from the players actually measured | U |
@@ -149,7 +149,7 @@ Found by asking about 40 questions outside the advertised examples. Each one use
 | AC-75 | Everyday names ("the cartoon", "iPhone", "paid social") and phrasings ("retains best", "keep playing", "last month", "January to March") resolve to the governed value, and the reading is listed under the evidence | U |
 | AC-76 | A word the planner cannot act on stops the question and is named, with or without a preposition. It is never skipped | U |
 | AC-77 | Exclusions, shares of a count, month and quarter together, and "the lowest" with nothing to rank are refused with what would work instead | U |
-| AC-78 | A first-time visitor can finish the three questions by pressing one yellow button at a time, without scrolling back up. The second question is always the other meaning of the first (AC-85) | E |
+| AC-78 | A first-time visitor can finish the three questions by pressing one blue button at a time, without scrolling back up. The second question is always the other meaning of the first (AC-85) | E |
 | AC-79 | Pressing any control on the opening screen changes something visible where it was pressed. "Get an answer" with an empty box runs the example shown in it | E |
 | AC-80 | One thing at a time: the opening questions step aside for the answer, and "Start over" or the browser's Back brings them back. There is no tour. Nothing is stored | E |
 | AC-81 | A result that leaves out more than half of its players for being too new is "Result with caution", never "Trusted result", and its headline sentence says how many are missing | U |
@@ -161,12 +161,12 @@ Found by asking about 40 questions outside the advertised examples. Each one use
 
 | ID | Criterion | Test |
 |---|---|---|
-| AC-85 | After an answer about who stays, by channel, the yellow button asks the other meaning (playing leads to paying, paying to playing, 30 days to paying). The next screen shows the leader under each meaning, side by side, under both. Every number comes from the engine, nothing is claimed if the leader does not change, and the page says which single result the evidence and audit record cover | U/E |
+| AC-85 | After an answer about who stays, by channel, the blue button asks the other meaning (playing leads to paying, paying to playing, 30 days to paying). The next screen shows the leader under each meaning, side by side, under both. Every number comes from the engine, nothing is claimed if the leader does not change, and the page says which single result the evidence and audit record cover | U/E |
 | AC-86 | A question that is refused gives one plain sentence naming the word it stopped at, and two or three questions that run. A blocked cut or draft keeps its governed reason and its own button. Neither shows an evidence button, And / But / So, or advice to define, certify or register anything | U/E |
 | AC-87 | Each question, chosen meaning and result has its own address, held only after the "#". Back, Forward, reload and a copied link all show the same thing. A damaged or unknown address opens the start screen. Focus moves to the new content after every press, and the skip link leaves the address alone | U/E |
 | AC-88 | The first layer uses everyday names. Registry names stay in the evidence and the audit record. No gap is called more certain than the method note allows | U/E |
 | AC-89 | At 345px, opening the evidence adds at most 1,500px, and each caution is said once before anything else is opened. Everything else is still there, one press further in | E |
-| AC-90 | At 345x740 the opening shows one yellow button, a control at least 44px tall for your own question, and a link to the case study | E |
+| AC-90 | At 345x740 the opening shows one blue button, a control at least 44px tall for your own question, and a link to the case study | E |
 | AC-91 | "Who is worth paying for?" is refused, naming cost as what is missing. No opening text promises worth, value or return | U/E |
 | AC-92 | A shared link has a picture, a title and a description that are true of the app, and the tab has an icon | U |
 
