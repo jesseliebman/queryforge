@@ -29,6 +29,10 @@ manual builder ──────────────────► QuerySp
 | `planner.ts` | `Planner` interface (`plan`, `resolve`); `RuleBasedPlanner` with registry synonyms, concept triggers, causal triggers, an explicit unsupported-terms list |
 | `brief.ts` | Builds the four-part decision brief from the result, its checks and the registry's `informs` / `limits` / `evidenceNeeded` / `decisionCaution` |
 | `causal.ts` | Four-part causal response; every number from governed queries (timing, other channels, pass mix, day-30 retention) |
+| `compare.ts` | The leader under each meaning of "stick around", measured both ways. Returns nothing if the leader does not change |
+| `nearest.ts` | Questions close to a refused one. They are offered as buttons, never run in its place |
+| `frame.ts` | The And / But / So frame, and the plain reason a blocked query was not run |
+| `src/ui/route.ts` | Reads and writes the address. Anything it can't read becomes the start screen |
 | `audit.ts` | Audit record, Markdown rendering, replay against regenerated data, tamper detection |
 
 ## Check catalogue
@@ -64,7 +68,7 @@ One table, `players`: `player_id, signup_date, signup_month, signup_quarter, cha
 - **Cost and payback metrics**: would let the brief move from "does not justify moving budget" to a quantified comparison.
 
 ## Testing strategy
-`tests/core.test.ts` is grouped by acceptance-criteria ranges, with hand-computed counts and retention, a test that proves ratio-of-sums differs from average-of-ratios on this data, maturity and mix checks, brief content, causal numbers checked against the raw rows, and audit replay with tamper detection. `tests/a11y.test.ts` runs axe over every UI state in jsdom. `e2e/queryforge.spec.ts` runs the full journey, a keyboard-only journey, each outcome, axe with contrast, reflow and privacy in real Chrome.
+`tests/core.test.ts` is grouped by acceptance-criteria ranges, with hand-computed counts and retention, a test that proves ratio-of-sums differs from average-of-ratios on this data, maturity and mix checks, brief content, causal numbers checked against the raw rows, and audit replay with tamper detection. `tests/a11y.test.ts` runs axe over every UI state in jsdom. `e2e/queryforge.spec.ts` runs the full journey, a keyboard-only journey, each outcome, axe with contrast, addresses and focus, reflow and privacy, in real Chrome by default and in Firefox and WebKit through `E2E_BROWSER`. `tests/head.test.ts` checks the title, share tags, picture and icon.
 
 ## Statistical method, and what it does not show
 **Intervals.** Ratio-of-counts metrics (the three retention metrics) show a 95% Wilson score interval (z = 1.96) in `execute.ts`, computed per result row from that row's own counts: successes = the numerator count (for day-90 retention, players who are active at day 90), n = the denominator count (players at least 90 days old at the as-of date, matching the query's filters and the row's group). The interval answers one narrow question: how much would this one rate move from sampling noise alone if the players in the row were a random draw. It treats players as independent.

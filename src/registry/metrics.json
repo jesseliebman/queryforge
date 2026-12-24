@@ -651,7 +651,7 @@
         "still paying at day 90",
         "paying at day 90",
         "90 day paid retention",
-        "paid after 90 days"
+        "paid after 90 days", "still paying after 90 days", "still paying 90 days later", "paying after 90 days"
       ],
       "caveats": [
         "Counts payment, not usage.",

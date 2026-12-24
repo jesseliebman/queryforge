@@ -45,7 +45,7 @@ export function buildBrief(spec: QuerySpec, result: QueryResult, reg: Registry):
     if (a && b) {
       establishes.push(
         a[0] > b[1]
-          ? `The gap is ${gapText}, and the two 95% ranges do not overlap, so it is larger than sampling noise alone would explain.`
+          ? `The gap is ${gapText}, and the two 95% ranges do not overlap, so sampling noise alone is an unlikely explanation. This is not a formal test of the difference.`
           : `The gap is ${gapText}, but the 95% ranges overlap, so this data cannot separate them with confidence.`,
       );
     } else establishes.push(`The spread between highest and lowest is ${gapText}.`);

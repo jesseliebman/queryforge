@@ -1,5 +1,7 @@
 # Release readiness, 2026-12-23
 
+> A dated record of the 2026-12-23 release. Counts and wording below are from that day. [VERIFICATION.md](VERIFICATION.md) has the current ones.
+
 **Verdict: ready for the owner's acceptance review.** No known defect gives a wrong number or a misleading label. Merging and deploying wait for the owner.
 
 ## What was run
@@ -45,4 +47,4 @@ The metric definitions, the generated data and every calculated value are unchan
 
 ## Not verified
 
-Safari itself, real phones and a real screen reader. On Firefox 162, 44 of the 46 browser tests pass. The other two pass their keyboard step and then stop inside the axe plugin, which loses its connection to Firefox; axe run directly in Firefox on the same screen finds nothing. A scripted visit passes on Firefox and on WebKitGTK 2.52, which shares Safari's engine but is not Safari. A first-time person using it with nobody helping: that is Jean's run-through, and it can't be automated.
+Safari itself, real phones and a real screen reader. On Firefox 162, 44 of the 46 browser tests pass. The other two pass their keyboard step and then stop inside the axe plugin, which loses its connection to Firefox; axe run directly in Firefox on the same screen finds nothing. A scripted visit passes on Firefox and on WebKitGTK 2.52, which shares Safari's engine but is not Safari. A first-time person using it with nobody helping: that can't be automated.

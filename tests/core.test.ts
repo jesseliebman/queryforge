@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { AUDIT_VERSION, auditToMarkdown, buildCausalAudit, buildResultAudit, replayAudit } from "../src/core/audit";
 import { buildBrief } from "../src/core/brief";
 import { buildExecutive, cohortComposition } from "../src/core/executive";
-import { blockedFrame, refusedFrame } from "../src/core/frame";
+import { blockedReason } from "../src/core/frame";
+import { compareMeanings } from "../src/core/compare";
+import { nearestCauseQuestions } from "../src/core/nearest";
 import { analyzeCausal } from "../src/core/causal";
 import { AS_OF, DEFAULT_SEED, daysUntilAsOf, generatePlayers } from "../src/core/data";
 import { runQuery, wilson } from "../src/core/execute";
@@ -13,7 +15,8 @@ import { buildSql } from "../src/core/sql";
 import { hasFailure, validateResult, validateSpec } from "../src/core/validate";
 import type { QuerySpec, RawRegistry, Row } from "../src/core/types";
 import raw from "../src/registry/metrics.json";
-import { EXAMPLES } from "../src/ui/examples";
+import { EXAMPLES, STILL_PAYING, STILL_PLAYING } from "../src/ui/examples";
+import { decodeRoute, encodeRoute, type Route } from "../src/ui/route";
 
 const rows = generatePlayers();
 const spec = (p: Partial<QuerySpec>): QuerySpec => ({ metrics: ["players_signed_up"], dimensions: [], filters: [], ...p });
@@ -24,6 +27,19 @@ const ok = (p: PlanResult) => {
   if (p.status !== "ok") throw new Error(`expected ok, got ${p.status}`);
   return p;
 };
+
+/** Advice only the owner of a metric registry could follow. */
+const TELLS_THEM_TO_BUILD_IT = /registry|certif|register|define it|formula|propose/i;
+/** Every question offered in place of a refused one has to work when pressed. */
+function expectAllRun(from: string, questions: string[]) {
+  expect(questions.length, from).toBeGreaterThanOrEqual(2);
+  expect(questions.length, from).toBeLessThanOrEqual(3);
+  for (const q of questions) {
+    const p = plan(q);
+    if (p.status === "causal") expect(p.event, `${from} -> ${q}`).toBeTruthy();
+    else expect(runQuery(ok(p).spec, rows, registry).executed, `${from} -> ${q}`).toBe(true);
+  }
+}
 
 describe("AC-01..06 registry", () => {
   it("defines >= 10 metrics with governance and decision fields", () => {
@@ -559,12 +575,8 @@ describe("AC-74..77 the question asked is the question answered", () => {
     expect(refusal("What share of sign-ups are iOS?").reason).toMatch(/count here, not a "share"/);
     expect(refusal("Sign-ups by month and quarter").reason).toMatch(/not both at once/);
     expect(refusal("How many downloads by channel?").why).toBe("undefined");
-    for (const q of ["Weekend sign-ups", "Sign-ups by age"]) {
-      const p = refusal(q);
-      const f = refusedFrame(p.reason, p.suggestions, p.why, ["channel", "platform"]);
-      expect(f.left.lead).toBe("I can split results by channel and platform.");
-      expect(f.steps).toHaveLength(3);
-    }
+    // What would work instead is offered as questions, and each one runs.
+    for (const q of ["Weekend sign-ups", "Sign-ups by age"]) expectAllRun(q, refusal(q).suggestions);
   });
 });
 
@@ -697,7 +709,7 @@ describe("AC-53..60 executive-first presentation", () => {
     expect(counts.frame.and).toMatch(/brings \d+% of all sign-ups$/);
     expect(counts.frame.steps[0]!.title).toBe("Check retention");
   });
-  it("gives causal, blocked and refused answers the same frame (AC-69)", () => {
+  it("gives causal answers the same frame, and a blocked cut its governed reason (AC-69, AC-86)", () => {
     const c = analyzeCausal({ metricId: "players_signed_up", event: "2025-11", filters: [{ dimension: "channel", values: ["Social Ads"] }] }, rows, registry);
     expect(c.frame.and).toBe("the change is real in this data");
     expect(c.frame.but).toBe("nothing here shows what produced it");
@@ -709,24 +721,16 @@ describe("AC-53..60 executive-first presentation", () => {
     const blockedSpec = spec({ metrics: ["paid_retention_d90"], dimensions: ["plan"] });
     const out = runQuery(blockedSpec, rows, registry);
     expect(out.result).toBeUndefined();
-    const b = blockedFrame(blockedSpec, out.checks, registry);
-    expect(b.and).toBe("Day-90 paid retention is a certified metric");
-    expect(b.but).toMatch(/^Season Pass players pay up front/);
-    expect(b.so).toBe("run it without player type");
-    expect(b.right.lead).toMatch(/Comparing player types on who paid would mislead/);
-    expect(b.left.lead).toBe("Day-90 paid retention can be cut by channel, platform, month joined and quarter joined.");
-    expect(b.steps).toHaveLength(3);
-    for (const st of b.steps) expect(st.title + st.detail).not.toMatch(/[{}]|\(\)/);
+    const b = blockedReason(blockedSpec, out.checks, registry);
+    expect(b.headline).toMatch(/would mislead/);
+    expect(b.reason).toBe(registry.byId.get("paid_retention_d90")!.blockedDimensions!.plan);
+    expect(b.reason).toMatch(/^Season Pass players pay up front.+Comparing player types on who paid would mislead/);
 
     const draftSpec = spec({ metrics: ["activity_rate_d90_all"], dimensions: ["channel"] });
-    const d = blockedFrame(draftSpec, runQuery(draftSpec, rows, registry).checks, registry);
-    expect(d.but).toMatch(/is a draft, so it has no certified definition/);
-    expect(d.steps).toHaveLength(3);
-
-    const r = refusedFrame('"lifetime value" is not defined in the metric registry, so I won\'t guess a calculation for it.', ["Day-90 retention (active)", "Players signed up"]);
-    expect(r.but).toMatch(/^"lifetime value" is not defined/);
-    expect(r.left.lead).toBe("Day-90 retention (active), Players signed up.");
-    expect(r.steps.map((x) => x.title)).toEqual(["Name an owner", "Write the formula", "Add it to the registry"]);
+    const d = blockedReason(draftSpec, runQuery(draftSpec, rows, registry).checks, registry);
+    expect(d.headline).toMatch(/still a draft/);
+    expect(d.reason).toMatch(/^It understates every group that signed up recently/);
+    for (const x of [b, d]) expect(x.headline + x.reason).not.toMatch(TELLS_THEM_TO_BUILD_IT);
   });
   it("says a causal change is real only when it leaves the range earlier months covered (AC-72)", () => {
     const at = (event: string, ch: string) => analyzeCausal({ metricId: "players_signed_up", event, filters: [{ dimension: "channel", values: [ch] }] }, rows, registry);
@@ -760,13 +764,19 @@ describe("AC-53..60 executive-first presentation", () => {
     expect(pod.people).toEqual([]);
     for (const metric of ["retention_d30", "retention_d90", "paid_retention_d90"]) expect(JSON.stringify(exec(spec({ metrics: [metric] })).x.frame)).not.toMatch(/Is (Total|the leader)/);
   });
-  it("frames each kind of refusal truthfully (AC-70)", () => {
-    const none = refusedFrame("I couldn't match your question to any governed metric.", ["Players signed up"], "unmatched");
-    expect(none.and).not.toMatch(/understood/);
-    expect(none.but).toMatch(/^I /);
-    const scope = refusedFrame('This data cannot be split by "country".', [], "scope", ["channel", "plan"]);
-    expect(scope.left.lead).toBe("I can split results by channel and plan.");
-    for (const f of [none, scope]) expect(f.steps).toHaveLength(3);
+  it("gives every kind of refusal one plain sentence and two or three questions that run (AC-70, AC-86)", () => {
+    const kinds: Record<string, string> = { "What was our customer lifetime value by channel?": "undefined", "What's the weather?": "unmatched", "Day 90 retention by country": "scope", "Day 90 retention excluding Social Ads": "wording" };
+    for (const [q, why] of Object.entries(kinds)) {
+      const p = plan(q);
+      if (p.status !== "refused") throw new Error(`${q} was ${p.status}`);
+      expect(p.why, q).toBe(why);
+      expect(p.reason, q).toMatch(/^[^.]+\.$/);
+      expect(p.reason, q).not.toMatch(TELLS_THEM_TO_BUILD_IT);
+      expect(p.reason, q).not.toMatch(/governed|metric/);
+      expectAllRun(q, p.suggestions);
+    }
+    const weather = plan("What's the weather?");
+    expect(weather.status === "refused" && weather.reason).toContain('"weather"');
   });
   it("does not call a number trusted when most of the players it is about are too new to count (AC-81)", () => {
     const q4 = exec(spec({ metrics: ["retention_d90"], filters: [{ dimension: "signup_quarter", values: ["2025-Q4"] }] }));
@@ -785,7 +795,8 @@ describe("AC-53..60 executive-first presentation", () => {
     const why = (q: string) => { const p = RuleBasedPlanner.plan(q, registry); return p.status === "causal" ? p.reason : p.status; };
     expect(why("Why did retention drop in October?")).toMatch(/not .*retention/);
     expect(why("Why are sign-ups up?")).toMatch(/Name the month/);
-    expect(refusedFrame("Name the month.", [], "cause").steps).toHaveLength(3);
+    expectAllRun("cause", nearestCauseQuestions([]));
+    expectAllRun("cause", nearestCauseQuestions([{ dimension: "channel", values: ["Social Ads"] }]));
   });
   it("says when a too-early result can first be measured (AC-67)", () => {
     const { x } = exec(spec({ metrics: ["retention_d90"], filters: [{ dimension: "signup_month", values: ["2025-12"] }] }));
@@ -838,3 +849,84 @@ function buildResultAuditForHero() {
   if (r.status !== "ok") throw new Error("expected ok");
   return buildResultAudit({ question: "q", plan: r, spec: r.spec, rows: generatePlayers().length })!;
 }
+
+describe("AC-85 the winner depends on the meaning", () => {
+  it("compares the leader under each meaning, with every number from the engine", () => {
+    const c = compareMeanings(rows, registry)!;
+    expect(c.groups.map((g) => [g.label, g.playing.percent, g.paying.percent])).toEqual([["TV Show", "60%", "32%"], ["Social Ads", "34%", "50%"]]);
+    expect(c.groups.map((g) => [g.playing.leads, g.paying.leads])).toEqual([[true, false], [false, true]]);
+    for (const g of c.groups) {
+      const set = rows.filter((r) => r.channel === g.label && r.mature_d90 === 1);
+      expect(g.playing.value).toBeCloseTo(set.filter((r) => r.active_d90 === 1).length / set.length, 5);
+      expect(g.paying.value).toBeCloseTo(set.filter((r) => r.paid_d90 === 1).length / set.length, 5);
+      expect([g.playing.n, g.paying.n]).toEqual([set.length, set.length]);
+    }
+  });
+  it("claims nothing when the same channel leads both ways", () => {
+    expect(compareMeanings(rows.map((r) => ({ ...r, paid_d90: r.active_d90! })), registry)).toBeUndefined();
+    expect(compareMeanings([], registry)).toBeUndefined();
+  });
+  it("asks for each meaning by name", () => {
+    expect(ok(plan(STILL_PLAYING)).spec).toEqual({ metrics: ["retention_d90"], dimensions: ["channel"], filters: [] });
+    expect(ok(plan(STILL_PAYING)).spec).toEqual({ metrics: ["paid_retention_d90"], dimensions: ["channel"], filters: [] });
+  });
+});
+
+describe("AC-86, AC-91 refusals lead somewhere", () => {
+  it("answers the portfolio's question, and says cost is missing when asked who is worth paying for", () => {
+    const p = plan("Which channels bring customers who stick around?");
+    expect(p.status).toBe("clarify");
+    if (p.status === "clarify") expect(p.draft.dimensions).toEqual(["channel"]);
+    for (const q of ["Which customers are worth paying for?", "Which customers who stick around are worth paying for?", "Which channel has the most valuable players?", "What is the ROI by channel?"]) {
+      const w = plan(q);
+      expect(w.status, q).toBe("refused");
+      if (w.status === "refused") { expect(w.reason, q).toMatch(/doesn't record what a player costs/); expectAllRun(q, w.suggestions); }
+    }
+  });
+  it("offers the nearest question for a top three and for two retention days, without answering for them", () => {
+    const top = plan("Top 3 channels by day 90 retention");
+    const two = plan("Compare day 30 and day 90 retention by channel");
+    if (top.status !== "refused" || two.status !== "refused") throw new Error("expected refused");
+    expect(top.suggestions[0]).toBe("Which channel has the highest day 90 retention?");
+    expect(new Set(two.suggestions.slice(0, 2))).toEqual(new Set(["Who is still playing after 30 days, by channel?", "Who is still playing after 90 days, by channel?"]));
+    for (const p of [top, two]) expectAllRun("nearest", p.suggestions);
+  });
+  it("still refuses everything the data cannot answer, and every suggestion runs", () => {
+    for (const q of ["churn rate by plan", "CAC by channel", "Forecast sign-ups for next month", "Predict which player will leave", "Will player 42 stay?", "Day 90 retention by country", "Retention by gender", "Paid at day 90 by age", "Lowest sign-ups by region", "Paid at day 90 by player type in Germany", "Sign-ups by month and quarter", "What is the lowest day 90 retention?", "Average sign-ups per month", "tell me a joke", "?"]) {
+      const p = plan(q);
+      expect(p.status, q).toBe("refused");
+      if (p.status === "refused") expectAllRun(q, p.suggestions);
+    }
+  });
+});
+
+describe("AC-87 one address per screen", () => {
+  it("reads back exactly what it wrote", () => {
+    const routes: Route[] = [
+      { kind: "question", question: "Which channels bring customers who stick around?" },
+      { kind: "question", question: 'Who stays & pays = 100% #1 + "é"?', meaning: "retention_d90" },
+      { kind: "question", question: "Paid at day 90 by player type", without: ["plan"] },
+      { kind: "manual", metrics: ["retention_d30", "retention_d90"], by: ["channel", "plan"], only: { dimension: "platform", value: "iOS" }, draft: true },
+      { kind: "manual", metrics: [], by: [] },
+    ];
+    for (const r of routes) expect(decodeRoute(encodeRoute(r))).toEqual(r);
+    expect(encodeRoute({ kind: "start" })).toBe("");
+  });
+  it("treats anything damaged or unknown as the start screen", () => {
+    for (const h of ["", "#", "#main", "#q=", "#q=%E0%A4%A", "#q=a&q=b", "#q=a&nope=1", "#nope", "#q=a&draft=yes", "#q=" + "a".repeat(201), "#%%%"]) expect(decodeRoute(h), h).toEqual({ kind: "start" });
+  });
+});
+
+describe("AC-88 plain words that match the method", () => {
+  it("never calls a gap too big to be luck, in the page's text or the record", () => {
+    for (const metrics of [["retention_d30"], ["retention_d90"], ["paid_retention_d90"]])
+      for (const dimensions of [["channel"], ["platform"], ["channel", "platform"]]) {
+        const s = spec({ metrics, dimensions });
+        const out = runQuery(s, rows, registry);
+        const brief = buildBrief(s, out.result!, registry);
+        const x = buildExecutive(s, out.result!, brief, registry, rows);
+        expect(JSON.stringify([x, brief])).not.toMatch(/too big to be luck|larger than sampling noise alone/);
+        expect(x.definition).not.toMatch(/retention|active\)/i);
+      }
+  });
+});

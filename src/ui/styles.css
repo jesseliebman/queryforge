@@ -249,10 +249,10 @@ details.more > summary { cursor: pointer; font-size: 0.95rem; padding: 4px 0; }
 .steps-wrap { margin: 0 0 16px; }
 .steps-h { margin: 0 0 10px; font-size: 0.95rem;  color: var(--muted); }
 .steps3 { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; counter-reset: s; }
-.stepc { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px 18px; }
-.stepc::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 800; margin-bottom: 10px; }
-.stepc b { display: block; font-size: 1.02rem; line-height: 1.3; margin-bottom: 4px; }
-.stepc span { color: var(--muted); font-size: 0.95rem; }
+.stepc { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px 14px; }
+.stepc details.mini { margin: 0; } .stepc details.mini p { margin: 0 0 10px; color: var(--muted); }
+.stepc details.mini summary { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; font-size: 1rem; line-height: 1.25; }
+.stepc details.mini summary::before { counter-increment: s; content: counter(s); flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 800; }
 p.next { margin: 0 0 16px; }
 
 .early-n { font-size: clamp(2.6rem, 8vw, 4rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1; margin: 0 0 8px; color: #6b7482; }
@@ -265,7 +265,6 @@ p.next { margin: 0 0 16px; }
 .tl li b { display: block; font-size: 0.95rem;  color: var(--muted); }
 .actions { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
 .kind-blocked, .kind-refused { border-top-color: #c77700; }
-.kind-blocked .pp-sub, .kind-refused .pp-sub { margin-bottom: 10px; }
 
 @media (max-width: 720px) {
   .bands, .bands.three-bands, .steps3 { grid-template-columns: minmax(0, 1fr); }
@@ -277,15 +276,12 @@ p.next { margin: 0 0 16px; }
   .tl li { padding: 0 0 0 30px; }
   .tl li::before { top: 2px; }
 }
-.kind-refused .steps-h { margin-top: 22px; }
 .three-bands .band-lead { font-size: 0.95rem; font-weight: 500; }
 
 [aria-label="Results"] { scroll-margin-top: 12px; }
 
 /* v7: one frame for every question */
-.cutchip { display: inline-flex; gap: 10px; align-items: center; padding: 12px 16px; border: 2px dashed #c77700; border-radius: 10px; font-weight: 700; font-size: 1.1rem; background: #fffaf0; margin: 0 0 4px; }
-.cutchip span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #c77700; color: #fff; font-size: 0.95rem; }
-.kind-causal .facts, .kind-blocked .cutchip, .kind-refused .cutchip { margin-bottom: 4px; }
+.kind-causal .facts { margin-bottom: 4px; }
 
 /* One obvious thing to press: it is yellow, and it is where you already are. */
 .askbox h2 { font-size: clamp(1.9rem, 4vw, 2.9rem); font-weight: 850; font-stretch: 88%; line-height: 1.04; }
@@ -303,3 +299,41 @@ details.more { scroll-margin-top: 12px; } details.more > summary { font-size: 1r
 details.dig > summary.dig-btn { border-radius: 8px; border-width: 2px; } #clarify h2 { font-size: 1.4rem; font-weight: 850; font-stretch: 88%; line-height: 1.15; }
 details.more > summary { font-weight: 600; color: var(--ink); }
 [hidden] { display: none !important; }
+
+/* The same two channels under both meanings. A table, because it is one. */
+.versus { table-layout: fixed; border-top: 2px solid var(--ink); }
+.versus caption { padding: 0 0 8px; font-weight: 400; font-size: 1rem; color: var(--muted); }
+.versus th, .versus td { white-space: normal; background: none; padding: 10px 8px; vertical-align: top; line-height: 1.2; }
+.versus thead th { font-weight: 700; }
+.versus tbody th { font-size: 1.05rem; font-weight: 800; padding-left: 0; }
+.versus td b { display: block; font-size: clamp(1.8rem, 6vw, 2.6rem); font-weight: 800; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.versus tbody tr:last-child > * { border-bottom: 0; }
+.versus td small { font-size: 0.95rem; }
+.versus td.wins { background: var(--accent); color: #fff; }
+.versus .wins-tag { display: block; margin-top: 4px; font-weight: 800; }
+
+/* A question that wasn't answered: one reason, then questions that work. */
+.why-not { margin: 0; font-size: 1.15rem; }
+.ends.stacked { display: grid; gap: 10px; } .ends.stacked .btn { width: 100%; min-height: 52px; text-align: left; font-size: 1.05rem; padding: 12px 18px; }
+.stopped { margin-bottom: 16px; } .stopped summary { padding: 10px 0; } .stopped .checks { margin-top: 6px; }
+.scope-note { margin: 0; font-weight: 600; }
+
+/* The evidence: what holds up, what's unknown, the working. Short until something in it is opened. */
+.band .ctx-list { margin-top: 14px; gap: 0; } .band .ctx { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0; }
+.band ul.plain { margin: 0; }
+details.mini summary { padding: 4px 0; }
+.evidence-body h3 { margin: 20px 0 6px; font-size: 1rem; color: var(--muted); }
+.evidence-body .indicators { padding-top: 0; border-top: 0; } .evidence-body .next { margin: 14px 0 0; }
+#analysts > summary { min-height: 28px; } #analysts h3 { margin: 6px 0 0; } .registry { margin-top: 16px; }
+
+/* The opening is QueryForge's blue, like the card that leads here. Yellow stays the one thing to press. */
+.askbox h2:focus { outline: none; }
+.start { background: var(--accent); }
+.start .askbox, .start footer, .start .more { color: #fff; }
+.start .more-body, .start .example { color: var(--ink); } .start .example .n { color: var(--muted); }
+.start main :focus-visible { outline-color: var(--sun); }
+.start .ask .btn { border-color: #fff; }
+.quiet { margin: 14px 0 0; } .quiet a { display: inline-block; padding: 10px 0; color: #fff; font-weight: 600; }
+details.more > summary { display: inline-flex; align-items: center; min-height: 48px; padding: 10px 18px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; list-style: none; }
+details.more > summary::-webkit-details-marker { display: none; } details.more > summary::before { content: "+"; margin-right: 10px; font-weight: 800; } details.more[open] > summary::before { content: "\2212"; }
+@media (max-width: 720px) { .steps3 { gap: 8px; } .band { padding: 14px 14px; } .setup { margin-bottom: 0; } }

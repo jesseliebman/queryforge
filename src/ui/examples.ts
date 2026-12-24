@@ -8,6 +8,10 @@ export interface Example {
   choose?: string;
 }
 
+/** The two meanings the main path puts side by side. Each asks for one of them by name, and the page adds the other. */
+export const STILL_PLAYING = "Which channels bring players still playing after 90 days?";
+export const STILL_PAYING = "Which channels bring players still paying after 90 days?";
+
 /** Every example here must run in the deployed build; tests enforce the documented outcome. */
 export const EXAMPLES: Example[] = [
   { question: "Which channels bring us players who actually stick around?", expect: "clarify", note: "Ambiguous: you choose the definition", choose: "retention_d90" },
@@ -19,4 +23,5 @@ export const EXAMPLES: Example[] = [
   { question: "Day 90 activity rate including recent sign-ups by channel", expect: "blocked", note: "Draft metric, needs an explicit override" },
   { question: "What was our customer lifetime value by channel?", expect: "refused", note: "Undefined metric, so no guess" },
   { question: "Which channel has the lowest day 90 retention?", expect: "warning", note: "Leads with the lowest group, not the highest" },
+  { question: STILL_PAYING, expect: "warning", note: "Same players, opposite winner" },
 ];
