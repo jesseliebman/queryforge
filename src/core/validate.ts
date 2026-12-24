@@ -1,4 +1,4 @@
-import { isEffectivelyDraft } from "./registry";
+import { filterAllowed, isEffectivelyDraft } from "./registry";
 import type { Check, QueryResult, QuerySpec, Registry } from "./types";
 
 export const MAX_DIMENSIONS = 2;
@@ -46,7 +46,7 @@ export function validateSpec(spec: QuerySpec, reg: Registry): Check[] {
     const bad: string[] = [];
     for (const id of spec.metrics) {
       const m = reg.byId.get(id)!;
-      for (const d of [...spec.dimensions, ...spec.filters.map((f) => f.dimension)]) {
+      for (const d of [...spec.dimensions, ...spec.filters.filter((f) => !filterAllowed(m, f)).map((f) => f.dimension)]) {
         if (!m.dimensions.includes(d)) {
           const why = m.blockedDimensions?.[d];
           bad.push(`${m.label} cannot be cut by ${reg.dimensions[d]!.label}${why ? `. ${why}` : ""}`);

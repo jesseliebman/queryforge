@@ -106,7 +106,7 @@ function unread(question: string, text: string, known: string[], causal: boolean
   const year = rest.match(/\b(?:19|20)\d\d\b/g)?.find((y) => y !== "2025");
   if (year) return missing(year);
   const out = EXCLUDING.find((w) => has(rest, w));
-  if (out) return { why: "wording", reason: `I can't leave a group out of a result yet, so I stopped at "${typed(out)}" instead of answering for the wrong players.` };
+  if (out) return { why: "wording", reason: `I can't leave a group out of a result yet, and "${typed(out)}" asks me to.` };
   const left = leftWords(rest, (w) => causal && CAUSAL_FILLER.has(w));
   const cut = left.find((w) => MISSING_CUTS.includes(w));
   // A bare number belongs to the word after it ("day 60"), so name the number with it.
@@ -337,7 +337,7 @@ export const RuleBasedPlanner: Planner = {
     if (metrics.length === 0) {
       const covers = "I can only answer questions about who signed up, who stayed and who kept paying";
       const stopped = unknownWords(text, known)[0];
-      return { status: "refused", reason: stopped ? `${covers}, so I stopped at "${original(question, stopped)}".` : `${covers}.`, suggestions, why: "unmatched" };
+      return { status: "refused", reason: stopped ? `I don't know the word "${original(question, stopped)}" here: ${covers}.` : `${covers}.`, suggestions, why: "unmatched" };
     }
     const spec: QuerySpec = { metrics, dimensions: useDims, filters, ...(rank && { rank }) };
     return { status: "ok", spec, ...describe(metrics, { interpretation: [], assumptions }) };

@@ -134,6 +134,20 @@
 - The deploy workflow runs the type check, unit tests, build and browser tests, then uploads the same `dist/` the browser tests used.
 - Firefox and WebKit run in their own workflow. A failure is visible there but is not a required check.
 
+## ADR-032: Size, record and cause are separate statements
+- "The change is real" used to mean "outside the range so far". A small dip to a new low was real, and a 37% fall that landed inside the range was not unusual. `causal.ts` now asks every month whether the move is more than chance usually makes, and reports a record separately.
+- The wobble is the square root of the two counts added together. It treats sign-ups as independent, so it is the least wobble to expect. Moves between 1.96 and 3 wobbles are worded as a hint. The 3, the 10% for "back near the average" and the three earlier months are judgments, each one constant.
+- The average for "back near" leaves out the month before, so a spike doesn't raise the level it is judged against.
+
+## ADR-033: The reversal is explained by taking the passes out
+- Social Ads leads on paying because 45% of its players bought a prepaid pass. The third result counts free players only, and TV Show is ahead.
+- The registry still blocks comparing paying across player types. It now allows a filter to free players alone (`allowedFilters`), so this result goes through the same checks, SQL and audit record as any other. Rejected: a separate "free players" metric, which would repeat a definition.
+- In the generator a free player pays only while still playing, at one rate for every channel. So the result was built in, and the evidence and the record say so.
+- **Cost:** the registry fingerprint changed, so audit records saved before this say the registry has changed when replayed.
+
+## ADR-034: The next question comes before the evidence
+- On a phone it sat under the evidence button, off the first screen. It moved at every width, so the reading order and the keyboard order stay the same. At the end of the path the evidence comes first and the ways on come last.
+
 ## Later list
 LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; user-defined metrics.
 

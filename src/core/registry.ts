@@ -1,5 +1,5 @@
 import raw from "../registry/metrics.json";
-import type { RawMetric, RawRegistry, Registry } from "./types";
+import type { Filter, RawMetric, RawRegistry, Registry } from "./types";
 
 export class RegistryError extends Error {
   constructor(public problems: string[]) {
@@ -21,6 +21,10 @@ export function loadRegistry(input: RawRegistry): Registry {
     for (const d of Object.keys(m.blockedDimensions ?? {})) {
       if (!dims.has(d)) problems.push(`metric "${m.id}" blocks unknown dimension "${d}"`);
       if (m.dimensions.includes(d)) problems.push(`metric "${m.id}" both allows and blocks dimension "${d}"`);
+    }
+    for (const [d, values] of Object.entries(m.allowedFilters ?? {})) {
+      if (!m.blockedDimensions?.[d]) problems.push(`metric "${m.id}" allows a filter on "${d}", which it does not block`);
+      for (const v of values) if (!input.dimensions[d]?.values.includes(v)) problems.push(`metric "${m.id}" allows a filter on unknown value "${v}"`);
     }
     if (m.sampleBase && !byId.has(m.sampleBase)) problems.push(`metric "${m.id}" has missing sampleBase "${m.sampleBase}"`);
     if (m.definition.kind === "ratio") {
@@ -52,6 +56,16 @@ export function loadRegistry(input: RawRegistry): Registry {
 }
 
 export const registry: Registry = loadRegistry(raw as unknown as RawRegistry);
+
+/** One value of a blocked dimension, on its own, where the registry says that is not misleading. */
+export const filterAllowed = (m: RawMetric, f: Filter) => f.values.length === 1 && !!m.allowedFilters?.[f.dimension]?.includes(f.values[0]!);
+
+/** The metric as it reads for this query: its limits and story change when an allowed filter takes away what they warn about. */
+export function metricFor(reg: Registry, id: string, filters: Filter[]): RawMetric {
+  const m = reg.byId.get(id)!;
+  if (!m.whenFiltered || !filters.some((f) => filterAllowed(m, f))) return m;
+  return { ...m, limits: m.whenFiltered.limits, ...(m.story && { story: { ...m.story, ...m.whenFiltered.story } }) };
+}
 
 /** Metric ids a metric depends on (leaf components), including itself when it is a leaf. */
 export function leafIds(reg: Registry, id: string): string[] {

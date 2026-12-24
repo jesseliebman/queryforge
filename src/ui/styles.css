@@ -384,3 +384,25 @@ pre.sql { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; pad
 .short { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; } .short .line { color: var(--muted); }
 /* two takeaways: blue is what holds up, soft yellow is what nobody knows yet */
 .band { border: 0; border-radius: 8px; background: var(--tint); padding: 18px 20px; } .band.test { background: #fff3c4; } .band h3 { color: var(--ink); font-size: 1.05rem; } .band.test .ctx { border-top-color: #e3d49a; }
+
+/* whose demo this is, on every screen */
+.byline { flex: 1 0 100%; margin: -4px 0 0; color: #d6d3c8; font-size: 1rem; line-height: 1.45; } .top-inner .byline a { padding: 0; } @media (max-width: 700px) { .byline { order: 4; font-size: 0.95rem; margin: -2px 0 2px; } }
+
+/* a caution says what it is, so it can run to a second line under its own words */
+.pill-status { align-items: baseline; }
+
+/* the next question sits between the answer and the evidence */
+.nextq + .dig, .nextq + .stopped { margin-top: 20px; }
+
+/* the third result: every channel, with the two from the comparison before it picked out */
+.passfree thead > tr > :first-child { width: 46%; } .passfree th small { display: block; color: var(--muted); font-size: 0.95rem; } .passfree td b, .passfree .few { font-size: 1.25rem; line-height: 1.2; } .passfree .few { font-size: 0.95rem; color: var(--muted); } .passfree .pair { background: #fff; } .passfree .pair td:last-child b { color: var(--accent); }
+
+/* phones: less air around the answer, so the next question is on the first screen at 390 by 844 */
+@media (max-width: 720px) {
+  main.single:has(> .askbox[hidden]) { padding-top: 12px; } main.single > .askbox[hidden] ~ * { margin-top: 0; } main.single > .askbox[hidden] ~ .more { margin-top: 16px; }
+  .asked { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 8px; } .answer { padding: 14px 16px; margin-bottom: 0; } .nextq { margin-top: 12px; } .nextq p { margin-bottom: 4px; }
+  .pp-sub { margin-bottom: 6px; } .pp { padding: 10px 16px; gap: 8px; } .pp-row { gap: 2px; } .pp-who small { display: inline; margin-left: 8px; } .pp-key { margin-top: 8px; }
+  .versus caption { padding-bottom: 4px; } .vs-cell { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; } .vs-cell small { order: 3; flex-basis: 100%; } .versus .wins-tag { margin-top: 0; }
+  .versus:not(.passfree) thead td { width: 30%; } .versus th, .versus td { padding-block: 6px; } .eyebrow { margin-bottom: 2px; } .finding { margin-bottom: 4px; }
+  .abt { margin-top: 10px; padding-top: 8px; } .abt span:last-child { margin-top: 2px; } .dig { margin-top: 16px; }
+}

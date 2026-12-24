@@ -1,5 +1,6 @@
 import type { DecisionBrief } from "./brief";
 import { fmt, fmtRange, say } from "./format";
+import { metricFor } from "./registry";
 import { MIN_SAMPLE } from "./validate";
 import { runQuery } from "./execute";
 import { AS_OF } from "./data";
@@ -70,6 +71,8 @@ export interface ExecutiveSummary {
   isPercent: boolean;
   statusLabel: string;
   statusLevel: "pass" | "warn";
+  /** What the caution is, in one short sentence. Empty when every check passed. */
+  statusReason: string;
   indicators: Indicator[];
   keyCaveat: string;
   kind: ResultKind;
@@ -127,8 +130,26 @@ function comparabilityStatement(message: string): string {
     .join(" ");
 }
 
+/** The caution that matters most, in one sentence a first-time visitor can read. The rest are in the evidence. */
+function cautionReason(result: QueryResult, m: RawMetric, dims: string[]): string {
+  const warned = (code: string) => result.checks.find((c) => c.code === code && c.status === "warn");
+  if (warned("V103")) return "No players matched.";
+  if (warned("V008")) return "Nobody has checked this number yet.";
+  if (warned("V201")) return warned("V201")!.title === "No one old enough to measure" ? "Nobody joined long enough ago." : "Most of these players joined too recently to count.";
+  const mix = warned("V202")?.message.replace(/\. A gap between groups.*$/, "").split("; ") ?? [];
+  if (mix.length > 1) return "The groups are made up of different kinds of players.";
+  const [, group, share, value, overall, what] = mix[0]?.match(/^(.+?): (\d+)% (.+?) against (\d+)% overall \((.+)\)$/) ?? [];
+  if (group) return what !== "player type" ? `${say(group)} players joined at a different time of year.` : `A ${Number(share) > Number(overall) === (value !== "Free") ? "bigger" : "smaller"} share of ${say(group)} players paid up front.`;
+  if (warned("V102")) {
+    const small = result.rows.filter((r) => r.n < MIN_SAMPLE);
+    if (!dims.length) return "Too few players to rely on.";
+    return small.length > 1 ? `${small.length} groups have too few players to trust.` : `${label(small[0]!, dims)} has ${m.additive ? `fewer than ${MIN_SAMPLE} players` : "too few players to rank"}.`;
+  }
+  return "";
+}
+
 export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: DecisionBrief, reg: Registry, rows?: Row[]): ExecutiveSummary {
-  const m = reg.byId.get(spec.metrics[0]!)!;
+  const m = metricFor(reg, spec.metrics[0]!, spec.filters);
   const unit = reg.dataset.rowLabel;
   const dims = spec.dimensions;
   const isTime = dims.some((d) => d === "signup_month" || d === "signup_quarter");
@@ -246,8 +267,27 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
         andLine = !separate ? "the gap is small enough to be luck" : holds ? `${cov.values.join(" and ")} both show it` : thinCell ? `the gap looks bigger than luck, though there are too few ${unit} to check it inside every ${covWord}` : `the gap looks bigger than luck, though not inside every ${covWord}`;
       }
     }
+    // Paying can't be compared across player types, but it can be checked with the prepaid ones taken out.
+    const only = covDim && m.allowedFilters?.[covDim[0]]?.[0];
+    if (!keep && separate && covDim && only) {
+      const [covId, cov] = covDim;
+      const left = runQuery({ ...spec, filters: [...spec.filters, { dimension: covId, values: [only] }] }, rows, reg).result;
+      const [a, b] = [top!, bottom!].map((g) => left?.rows.find((r) => r.dims[spec.dimensions[0]!] === g.dims[spec.dimensions[0]!]));
+      if (a && b && a.n >= MIN_SAMPLE && b.n >= MIN_SAMPLE) {
+        const who = only.toLowerCase();
+        const reads = clearLead(a, b) ? "same" : clearLead(b, a) ? "opposite" : "unclear";
+        const others = cov.values.filter((v) => v !== only).join(" and ");
+        keep = {
+          lead: { same: `The gap is there among ${who} players too.`, opposite: `Among ${who} players, it's the other way round.`, unclear: `Among ${who} players, the gap isn't clear.` }[reads],
+          proofs: [{ value: `${pct0(a.values[m.id] as number)} vs ${pct0(b.values[m.id] as number)}`, label: `${cap(who)} players, ${label(top!, dims)} first` }],
+          note: `A ${others} counts as paying whether or not they still play.`,
+        };
+        andLine = { same: `${who} players show it too`, opposite: `${who} players show the opposite`, unclear: `it isn't clear among ${who} players` }[reads];
+      }
+    }
     if (!keep) {
-      keep = { lead: separate ? "The gap looks bigger than luck, though this is not a formal test." : "The gap is small enough to be luck.", proofs: [{ value: `${pct0(top!.values[m.id] as number)} vs ${pct0(bottom!.values[m.id] as number)}`, label: `${label(top!, dims)} and ${label(bottom!, dims)}` }], note: "Whether the same gap holds inside each player type could not be checked for this cut." };
+      const passesOut = spec.filters.some((f) => f.dimension === "plan" && f.values.length === 1);
+      keep = { lead: separate ? "The gap looks bigger than luck, though this is not a formal test." : "The gap is small enough to be luck.", proofs: [{ value: `${pct0(top!.values[m.id] as number)} vs ${pct0(bottom!.values[m.id] as number)}`, label: `${label(top!, dims)} and ${label(bottom!, dims)}` }], note: passesOut ? "Only one player type is counted, so a different mix of passes can't explain it." : "Whether the same gap holds inside each player type could not be checked for this cut." };
       andLine = separate ? "the gap looks bigger than luck" : "the gap is small enough to be luck";
     }
   }
@@ -413,6 +453,7 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
     scaleMax,
     isPercent,
     statusLabel: checks.some((c) => c.status === "warn") ? "Result with caution" : "Trusted result",
+    statusReason: cautionReason(result, m, dims),
     statusLevel: checks.some((c) => c.status === "warn") ? "warn" : "pass",
     indicators: [measurement, comparability, readiness],
     keyCaveat,

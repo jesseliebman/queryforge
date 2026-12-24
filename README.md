@@ -6,7 +6,7 @@
 
 ## What it demonstrates
 - **Question clarification.** Ambiguous words ("stick around", "retention") require an explicit governed definition (active at day 30, active at day 90, or paid at day 90) before anything is calculated. The options and the choice are recorded.
-- **The winner depends on the meaning.** TV Show players are the most likely to still be playing after 90 days. Social Ads players are the most likely to still be paying. The second step of the path puts both side by side.
+- **The winner depends on the meaning.** TV Show players are the most likely to still be playing after 90 days. Social Ads players are the most likely to still be paying. The second step of the path puts both side by side, and the third takes out the prepaid passes, which is what turned the result round. That is built into the made-up data, not a finding about real players.
 - **Metric registry.** One governed definition per metric (owner, status, allowed dimensions, caveats, and the decision each metric informs and its limits).
 - **Validation engine.** Coded checks before and after execution. Errors block; warnings annotate. Includes reconciliation to an independently computed total.
 - **Cohort comparability.** Retention only counts players old enough to measure (and says how many were excluded); a group whose plan or sign-up-quarter mix differs from the overall mix is flagged; ratios carry a 95% Wilson range.
@@ -37,8 +37,8 @@ Locally (Node 22+):
 ```powershell
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 114 tests: core engine, audit, addresses, share tags, and axe accessibility audits of every UI state
-npm run e2e      # 55 real-browser tests of the production build (uses your installed Chrome; E2E_CHANNEL=msedge for Edge, E2E_BROWSER=firefox or webkit)
+npm test         # unit tests: core engine, audit, addresses, share tags, and axe accessibility audits of every UI state
+npm run e2e      # real-browser tests of the production build (uses your installed Chrome; E2E_CHANNEL=msedge for Edge, E2E_BROWSER=firefox or webkit)
 npm run typecheck
 npm run build    # static site in dist/
 ```
@@ -56,7 +56,7 @@ src/core/        pure TypeScript domain logic (no DOM)
   planner.ts     Planner interface + rule-based implementation (ok / clarify / causal / refused)
   brief.ts       decision brief (establishes / does not / informs / evidence needed)
   causal.ts      four-part causal response, computed through the engine
-  compare.ts     the leader under each meaning of "stick around", side by side
+  compare.ts     the leader under each meaning of "stick around", side by side, then without prepaid passes
   nearest.ts     questions that work, offered when one is refused
   audit.ts       audit record, Markdown export, replay and tamper detection
 src/registry/metrics.json   the metric registry (metrics, dimensions, concepts, comparability rules)

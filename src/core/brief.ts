@@ -1,4 +1,5 @@
 import { fmt, fmtRange, say } from "./format";
+import { metricFor } from "./registry";
 import { MIN_SAMPLE } from "./validate";
 import type { QueryResult, QuerySpec, Registry, ResultRow } from "./types";
 
@@ -16,7 +17,7 @@ const uniq = (xs: string[]) => [...new Set(xs)];
 const label = (r: ResultRow, dims: string[]) => dims.map((d) => say(r.dims[d])).join(" · ");
 
 export function buildBrief(spec: QuerySpec, result: QueryResult, reg: Registry): DecisionBrief {
-  const metrics = spec.metrics.map((id) => reg.byId.get(id)!);
+  const metrics = spec.metrics.map((id) => metricFor(reg, id, spec.filters));
   const m = metrics[0]!;
   const unit = reg.dataset.rowLabel;
   const rows = result.rows;

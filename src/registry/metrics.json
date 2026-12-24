@@ -645,6 +645,23 @@
       "blockedDimensions": {
         "plan": "Season Pass players pay up front, so \"paid at day 90\" is nearly automatic for them. Comparing player types on who paid would mislead; compare them on who is still playing instead."
       },
+      "allowedFilters": {
+        "plan": ["Free"]
+      },
+      "whenFiltered": {
+        "limits": [
+          "Everyone who bought a Season Pass is left out, so this is not all of the paying players.",
+          "In this made-up data a free player pays only while still playing, at one rate for every channel. That builds this result in, so it says nothing about real players."
+        ],
+        "story": {
+          "but": "this data doesn't show the cost",
+          "so": "find the cost before moving money",
+          "open": {
+            "question": "Would real players do this?",
+            "note": "In this made-up data a free player pays only while still playing, at one rate for every channel. So the result was built in."
+          }
+        }
+      },
       "synonyms": [
         "paid at day 90",
         "paid retention",
