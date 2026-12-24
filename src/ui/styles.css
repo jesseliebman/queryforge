@@ -1,6 +1,6 @@
-@font-face { font-family: Archivo; src: url(./fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+@font-face { font-family: Overpass; src: url(./fonts/overpass.woff2) format("woff2"); font-weight: 100 900; font-display: swap; ascent-override: 97.5%; descent-override: 29%; unicode-range: U+0-B6, U+B8-FFFF; } /* Overpass swallows the space after a middle dot, so that one comes from the next font. */
 
-/* Family look shared with the portfolio and the other two apps: Archivo, ink, bone and yellow. Blue is QueryForge's own. */
+/* Family look shared with the portfolio and the other two apps: Overpass, ink, bone and yellow. Blue is QueryForge's own. */
 :root {
   --sun: #ffcf1a;
   --bg: #f4f3ee;
@@ -19,7 +19,7 @@
   --fail-bg: #fde8e8;
   --radius: 10px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-family: Archivo, system-ui, "Segoe UI", Arial, sans-serif;
+  font-family: Overpass, system-ui, "Segoe UI", Arial, sans-serif;
   color: var(--ink);
 }
 * { box-sizing: border-box; }
@@ -330,8 +330,8 @@ details.mini summary { padding: 4px 0; }
 :root { --tint: #eaf0fa; }
 body { background: #fff; } main.single { font-size: 1.0625rem; padding-top: 24px; }
 .line { display: block; } strong, b, th { font-weight: 500; }
-.card h2, .card h3, .band h3, .steps-h, .evidence-body h3 { font-weight: 600; }
-.brand h1 { font-size: 1.25rem; } .askbox h2, .finding, #clarify h2 { font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; } .askbox h2:focus { outline: none; }
+.card h2, .card h3, .band h3, .steps-h, .evidence-body h3 { font-weight: 650; }
+.brand h1 { font-size: 1.25rem; } .askbox h2, .finding, #clarify h2 { font-weight: 650; letter-spacing: -0.01em; line-height: 1.25; } .askbox h2:focus { outline: none; }
 .askbox h2 { font-size: clamp(1.625rem, 4vw, 2.5rem); } .finding { font-size: clamp(1.25rem, 3vw, 1.75rem); margin-bottom: 8px; } #clarify h2 { font-size: 1.25rem; }
 .setup { font-size: inherit; line-height: 1.5; }
 .do { font-weight: 500; margin: 18px 0 8px; } .askbox .chips { gap: 10px; margin-top: 0; } .askbox .example.chip { background: #fff; border: 1.5px solid var(--ink); padding: 10px 16px; min-height: 50px; } .askbox .example.chip.lead { background: var(--sun); } .example.chip .q, .askbox .example.chip .q { font-weight: 500; font-size: 1rem; }

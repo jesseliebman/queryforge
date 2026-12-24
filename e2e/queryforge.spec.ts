@@ -710,7 +710,7 @@ test("nothing on the main path wraps on a phone, and nothing is heavier than a h
     for (const e of document.querySelectorAll<HTMLElement>("header p, header a, h1, h2, main p, main button, main button strong, main summary, .plain-def, .eyebrow, .abt span, .line, .fact span, .pp-who, .pp-who small, .versus th, .versus b, .versus small")) {
       if (!e.innerText.trim() || !e.checkVisibility() || e.closest(".more-body")) continue;
       const style = getComputedStyle(e);
-      if (Number(style.fontWeight) > (/^H\d$/.test(e.tagName) || e.matches(".fact-v, .versus b, .pp-big") ? 600 : 500)) bad.push(`${where} is heavy: ${e.innerText}`);
+      if (Number(style.fontWeight) > (/^H\d$/.test(e.tagName) || e.matches(".fact-v, .versus b, .pp-big") ? 650 : 500)) bad.push(`${where} is heavy: ${e.innerText}`);
       // Boxes that hold other lines are measured line by line instead.
       if (e.matches(".eyebrow, .abt, .setup, .option, .pp-who, .quiet")) continue;
       const range = document.createRange();

@@ -8,6 +8,6 @@ pictures or other original material, except where the law or GitHub's Terms of
 Service allow it.
 
 Third-party materials are not covered by this notice and keep their own
-licenses. The Archivo font is under the SIL Open Font License, in
-src/ui/fonts/ARCHIVO-LICENSE.txt.
+licenses. The Overpass font is under the SIL Open Font License, in
+src/ui/fonts/OVERPASS-LICENSE.txt.
 Libraries installed by npm keep theirs.

@@ -99,7 +99,7 @@
 - Names, numbers and patterns are invented. Nothing comes from an employer.
 
 ## ADR-024: One family look across the portfolio
-- The three apps and the portfolio share a typeface (Archivo), ink, bone and yellow, and the same header. Each app keeps one colour of its own; QueryForge's is blue. A visitor should know it is one person's work and still know which app they are in.
+- The three apps and the portfolio share a typeface (Overpass), ink, bone and yellow, and the same header. Each app keeps one colour of its own; QueryForge's is blue. A visitor should know it is one person's work and still know which app they are in.
 
 ## ADR-025: "Trusted" needs most of the players
 - "Day 90 retention in Q4" was marked trusted while leaving out 98% of the players it was about, because every counted player was counted correctly. V201 now warns when more than half are too new. The calculation has not changed, only what the result is called.
