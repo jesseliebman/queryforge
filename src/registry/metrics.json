@@ -213,19 +213,19 @@
         "stayed past 90 days",
         "stayed past 30 days"
       ],
-      "prompt": "\"Sticking around\" can mean three different things. Which one do you mean?",
+      "prompt": "What counts as staying?",
       "options": [
         {
           "metricId": "retention_d30",
-          "plain": "Still playing 30 days after joining. The quick answer."
+          "plain": "Still playing after 30 days. The quick answer."
         },
         {
           "metricId": "retention_d90",
-          "plain": "Still playing 90 days after joining. A better sign that the game became a habit."
+          "plain": "Still playing after 90 days. A better sign of a habit."
         },
         {
           "metricId": "paid_retention_d90",
-          "plain": "Still a paying player 90 days after joining. Counts money, not play, and makes Season Passes look better than they are."
+          "plain": "Still paying after 90 days. Counts money, not play."
         }
       ]
     }
@@ -277,8 +277,8 @@
       "shortLabel": "sign-ups",
       "nextDecision": "Check whether the groups that bring the most sign-ups also keep them: ask for day-90 retention by the same cut.",
       "story": {
-        "but": "signing up is not the same as staying",
-        "so": "find out who stayed before calling the biggest group the best one",
+        "but": "signing up isn't staying",
+        "so": "find out who stayed",
         "open": {
           "question": "Do the groups that bring the most sign-ups also keep them?",
           "note": "Volume and retention can point in opposite directions."
@@ -523,10 +523,10 @@
       "shortLabel": "day-30 retention",
       "nextDecision": "Look at day-90 retention for the same groups before drawing conclusions about who stays.",
       "story": {
-        "headline": "{top} players are {more} likely to stick around than {bottom} players.",
-        "perTen": "Out of every 10 people who joined, here is how many were still playing 30 days later.",
-        "but": "we do not know what it cost to bring each player in",
-        "so": "find out the cost before moving any money",
+        "headline": "{top} keeps {more} players.",
+        "perTen": "How many of 10 still play at day 30:",
+        "but": "this data doesn't show the cost",
+        "so": "find the cost before moving money",
         "open": {
           "question": "Is {top} worth more money, or did it just reach people who already loved the dog?",
           "note": "This data has no acquisition costs and cannot say why players differ. A group can keep more players and still cost too much to be worth it."
@@ -600,10 +600,10 @@
       "shortLabel": "day-90 retention",
       "nextDecision": "Investigate whether the leading group's advantage holds after accounting for acquisition economics.",
       "story": {
-        "headline": "{top} players are {more} likely to stick around than {bottom} players.",
-        "perTen": "Out of every 10 people who joined, here is how many were still playing 90 days later.",
-        "but": "we do not know what it cost to bring each player in",
-        "so": "find out the cost before moving any money",
+        "headline": "{top} keeps {more} players.",
+        "perTen": "How many of 10 still play at day 90:",
+        "but": "this data doesn't show the cost",
+        "so": "find the cost before moving money",
         "open": {
           "question": "Is {top} worth more money, or did it just reach people who already loved the dog?",
           "note": "This data has no acquisition costs and cannot say why players differ. A group can keep more players and still cost too much to be worth it."
@@ -677,10 +677,10 @@
       "shortLabel": "day-90 paid retention",
       "nextDecision": "Compare payment with day-90 activity for the same groups before treating paid status as engagement.",
       "story": {
-        "headline": "{top} players are {more} likely to still be paying at day 90 than {bottom} players.",
-        "perTen": "Out of every 10 people who joined, here is how many were still paying 90 days later.",
-        "but": "paying is not the same as playing, and Season Pass players pay up front",
-        "so": "check who is still playing before celebrating",
+        "headline": "{top} keeps {more} paying.",
+        "perTen": "How many of 10 still pay at day 90:",
+        "but": "Season Pass players pay up front",
+        "so": "check who still plays",
         "open": {
           "question": "Is {top} keeping players, or just selling more Season Passes?",
           "note": "Season Pass players pay up front, so they can be paying and inactive. Payment status alone cannot tell the two apart."

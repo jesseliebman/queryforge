@@ -532,13 +532,13 @@ describe("AC-74..77 the question asked is the question answered", () => {
     expect(spec.rank).toBe("lowest");
     const measured = out.result!.rows.filter((r) => r.n >= 30);
     const min = measured.reduce((a, b) => ((a.values.retention_d90 as number) < (b.values.retention_d90 as number) ? a : b));
-    expect(x.headline).toBe(`${min.dims.channel} players are far less likely to stick around than TV Show players.`);
+    expect(x.headline).toBe(`${min.dims.channel} keeps far fewer players.`);
     expect(x.leader).toBe(min.dims.channel);
     expect(x.facts[0]!.label).toBe(min.dims.channel);
     expect(x.people.map((p) => [p.label, p.lead])).toEqual([[min.dims.channel, true], ["TV Show", false]]);
     expect(x.ranking[0]!.label).toBe(min.dims.channel);
     expect(out.result!.sql).toMatch(/ORDER BY 2 ASC/);
-    expect(answer("Which channel has the highest day 90 retention?").x.headline).toMatch(/^TV Show players are far more likely/);
+    expect(answer("Which channel has the highest day 90 retention?").x.headline).toMatch(/^TV Show keeps far more players/);
   });
   it("leads with the fewest for counts, including a tiny group, and for months (AC-74)", () => {
     const count = (col: string) => {
@@ -548,7 +548,7 @@ describe("AC-74..77 the question asked is the question answered", () => {
     };
     expect(answer("Which channel has the fewest sign-ups?").x.headline).toBe(`${count("channel")} brings the fewest sign-ups.`);
     expect(answer("Which month had the fewest sign-ups?").x.headline).toBe(`${say(count("signup_month"))} brought the fewest sign-ups.`);
-    expect(answer("Which channel retains worst?", "retention_d30").x.headline).toMatch(/^Social Ads players are .*less likely/);
+    expect(answer("Which channel retains worst?", "retention_d30").x.headline).toMatch(/^Social Ads keeps .*fewer players/);
   });
   it("resolves everyday names and phrasings (AC-75)", () => {
     for (const q of ["Which channel retains best?", "Which channel has the most loyal players?", "Which channels bring players who keep playing?", "Active players by channel"]) expect(plan(q).status, q).toBe("clarify");
@@ -592,7 +592,7 @@ describe("AC-53..60 executive-first presentation", () => {
     const { x, out } = exec(hero);
     const sorted = out.result!.rows.filter((r) => r.n >= 30).sort((a, b) => (b.values.retention_d90 as number) - (a.values.retention_d90 as number));
     expect(x.kind).toBe("compare");
-    expect(x.headline).toBe(`${sorted[0]!.dims.channel} players are far more likely to stick around than ${sorted[sorted.length - 1]!.dims.channel} players.`);
+    expect(x.headline).toBe(`${sorted[0]!.dims.channel} keeps far more players.`);
     expect(x.facts).toHaveLength(2);
     expect(x.facts[0]!.value).toBe(((sorted[0]!.values.retention_d90 as number) * 100).toFixed(1) + "%");
     expect(x.facts[1]!.label).toBe(sorted[sorted.length - 1]!.dims.channel);
@@ -663,11 +663,11 @@ describe("AC-53..60 executive-first presentation", () => {
     expect(x.people[0]!.outOfTen).toBe(Math.round((lead.values.retention_d90 as number) * 10));
     expect(x.people[0]!.percent).toBe(Math.round((lead.values.retention_d90 as number) * 100) + "%");
     expect(x.people[0]!.lead).toBe(true);
-    expect(x.perTen).toMatch(/^Out of every 10 people who joined, here is how many were still playing 90 days later\.$/);
+    expect(x.perTen).toMatch(/^How many of 10 still play at day 90:$/);
   });
   it("tells the story as and / but / so, and says whether the gap survives within the same plan (AC-64)", () => {
     const { x } = exec(hero);
-    expect(x.story).toEqual({ and: "Free and Season Pass players both show it", but: "we do not know what it cost to bring each player in", so: "find out the cost before moving any money" });
+    expect(x.story).toEqual({ and: "Free and Season Pass both show it", but: "this data doesn't show the cost", so: "find the cost before moving money" });
     const lead = rows.filter((r) => r.channel === "TV Show" && r.plan === "Season Pass" && r.mature_d90 === 1);
     const lag = rows.filter((r) => r.channel === "Social Ads" && r.plan === "Season Pass" && r.mature_d90 === 1);
     const rate = (set: typeof rows) => Math.round((set.filter((r) => r.active_d90 === 1).length / set.length) * 100);
@@ -711,8 +711,8 @@ describe("AC-53..60 executive-first presentation", () => {
   });
   it("gives causal answers the same frame, and a blocked cut its governed reason (AC-69, AC-86)", () => {
     const c = analyzeCausal({ metricId: "players_signed_up", event: "2025-11", filters: [{ dimension: "channel", values: ["Social Ads"] }] }, rows, registry);
-    expect(c.frame.and).toBe("the change is real in this data");
-    expect(c.frame.but).toBe("nothing here shows what produced it");
+    expect(c.frame.and).toBe("the change is real");
+    expect(c.frame.but).toBe("nothing here shows why");
     expect(c.frame.left.title).toBe("What we know");
     expect(c.frame.right.title).toBe("What we do not know");
     expect(c.frame.steps).toHaveLength(3);
@@ -734,7 +734,7 @@ describe("AC-53..60 executive-first presentation", () => {
   });
   it("says a causal change is real only when it leaves the range earlier months covered (AC-72)", () => {
     const at = (event: string, ch: string) => analyzeCausal({ metricId: "players_signed_up", event, filters: [{ dimension: "channel", values: [ch] }] }, rows, registry);
-    expect(at("2025-11", "Social Ads").frame.and).toBe("the change is real in this data");
+    expect(at("2025-11", "Social Ads").frame.and).toBe("the change is real");
     const quiet = at("2025-11", "TV Show");
     expect(quiet.frame.and).not.toMatch(/real/);
     expect(quiet.canExamine.map((e) => e.detail).join(" ")).toMatch(/inside the range/);
@@ -811,12 +811,12 @@ describe("AC-53..60 executive-first presentation", () => {
     const ok = out.result!.rows.filter((r) => r.n >= 30).sort((a, b) => (b.values.retention_d90 as number) - (a.values.retention_d90 as number));
     const separate = ok[0]!.ranges.retention_d90![0] > ok[ok.length - 1]!.ranges.retention_d90![1];
     expect(x.kind).toBe("compare");
-    if (separate) expect(x.headline).toMatch(/more likely to stick around/);
+    if (separate) expect(x.headline).toMatch(/more players/);
     else {
       expect(x.headline).toMatch(/too close to call\.$/);
       expect(x.story!.and).not.toMatch(/holds/);
     }
-    expect(exec(hero).x.headline).toMatch(/far more likely/);
+    expect(exec(hero).x.headline).toMatch(/far more players/);
   });
   it("describes cohort composition from the players actually measured (AC-59)", () => {
     const tables = cohortComposition(hero, rows, registry);

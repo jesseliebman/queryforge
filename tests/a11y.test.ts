@@ -71,7 +71,7 @@ describe("axe audit of every UI state", () => {
 
   it("draft override result", async () => {
     click(exampleButtons()[6]);
-    click([...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Run anyway")));
+    click([...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Run the draft anyway")));
     await wait();
     await audit("draft override");
   });
@@ -110,7 +110,7 @@ describe("screen-reader announcements and focus", () => {
     expect(status().textContent).toMatch(/needs a definition/);
     expect(document.querySelectorAll("#clarify .option")).toHaveLength(3);
     expect(document.getElementById("answer")).toBeNull();
-    expect(document.getElementById("clarify-h")?.textContent).toMatch(/Which one do you mean/);
+    expect(document.getElementById("clarify-h")?.textContent).toMatch(/What counts as staying/);
   });
   it("moves focus to the results region after a definition is chosen and announces a concise summary", () => {
     click(document.querySelector('.option[data-metric="retention_d90"]'));
@@ -136,7 +136,7 @@ describe("screen-reader announcements and focus", () => {
   });
   it("moves focus to the results region after the draft override re-renders the card", () => {
     click(exampleButtons()[6]);
-    click([...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Run anyway")));
+    click([...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Run the draft anyway")));
     expect(document.activeElement).toBe(document.querySelector('section[aria-label="Results"]'));
   });
   it("table has a caption and column headers", () => {

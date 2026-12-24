@@ -34,10 +34,10 @@ export function blockedReason(spec: QuerySpec, checks: Check[], reg: Registry): 
   const fails = checks.filter((c) => c.status === "fail");
   const metric = reg.byId.get(spec.metrics[0]!);
   const blocked = spec.dimensions.filter((d) => metric?.blockedDimensions?.[d]);
-  if (metric && blocked.length) return { headline: "I didn't run this, because the result would mislead.", reason: blocked.map((d) => metric.blockedDimensions![d]!).join(" ") };
+  if (metric && blocked.length) return { headline: "I didn't run it. It would mislead.", reason: blocked.map((d) => metric.blockedDimensions![d]!).join(" ") };
   if (metric && fails.length === 1 && fails[0]!.code === "V007") {
     const why = metric.caveats[0]?.replace(/^Draft:\s*/, "") ?? "nobody has checked it yet.";
-    return { headline: "I didn't run this, because the number is still a draft.", reason: `It ${why}` };
+    return { headline: "I didn't run it. It's still a draft.", reason: `It ${why}` };
   }
-  return { headline: "I couldn't run that, so nothing was calculated.", reason: fails.map((f) => f.message).join(" ") };
+  return { headline: "That can't run, so no number.", reason: fails.map((f) => f.message).join(" ") };
 }

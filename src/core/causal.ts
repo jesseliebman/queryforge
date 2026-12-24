@@ -171,7 +171,7 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
       ? { and: `${eventLabel} is on record`, but: "there is no earlier month to compare it with, so no change can be shown", so: "pick a later month, or bring in the year before" }
       : inRange
         ? { and: `the number for ${eventLabel} is on record`, but: "it sits inside the range earlier months already covered", so: "check there is a change worth explaining before looking for its cause" }
-        : { and: "the change is real in this data", but: "nothing here shows what produced it", so: "settle the cause before repeating the offer" }),
+        : { and: "the change is real", but: "nothing here shows why", so: "find the cause before repeating it" }),
     left: { title: "What we know", lead: know[0] ?? "The change is visible in the data.", note: know.length > 1 ? `${know.length - 1} more in the evidence below.` : undefined },
     right: { title: "What we do not know", lead: dontKnow[0]!, note: `${dontKnow.length - 1} more in the evidence below.` },
     steps: [
