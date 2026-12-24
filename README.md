@@ -2,7 +2,7 @@
 
 **From an ambiguous business question to a governed, decision-ready answer.** A fictional media company makes a cartoon, a movie and a game. All of them send people to the game, and a marketer asks, in plain words, which ones send players who stick around. QueryForge notices that "stick around" is ambiguous and makes them choose a governed definition. It then validates the analysis, answers with what the data establishes, what it does not, which decision it informs and what evidence would improve that decision, and exports an audit record that reproduces the result.
 
-> Portfolio project. **Fictional company (Moosetail Media: a cartoon, a movie and a game about a space dog), synthetic data, independently built.** No employer code, data, schemas, or branding. The "assistant" is a deterministic **rule-based planner, not an LLM**, and the UI, the audit record and this README say so.
+> Portfolio project. **Fictional company (Moosetail Media: a cartoon, a movie and a game about a space dog), synthetic data, built from scratch.** No employer code, data, schemas, or branding. The "assistant" is a deterministic **rule-based planner, not an LLM**, and the UI, the audit record and this README say so.
 
 ## What it demonstrates
 - **Question clarification.** Ambiguous words ("stick around", "retention") require an explicit governed definition (active at day 30, active at day 90, or paid at day 90) before anything is calculated. The options and the choice are recorded.
