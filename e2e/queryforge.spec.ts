@@ -398,11 +398,16 @@ test.describe("reflow (AC-49)", () => {
       await expect.poll(() => table.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
       await audit(page);
     });
-    test(`no horizontal page scroll at ${width}px, including the widest result`, async ({ page }) => {
+    test(`no horizontal page scroll at ${width}px${width === 375 ? " or 1280px" : ""}, including the widest result`, async ({ page }) => {
       await page.setViewportSize({ width, height: 700 });
       await visit(page);
       await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>("details.more").forEach((d) => (d.open = true)));
       const check = async (label: string) => {
+        if (width === 375) {
+          await page.setViewportSize({ width: 1280, height: 700 });
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${label} at 1280px`).toBeLessThanOrEqual(0);
+          await page.setViewportSize({ width, height: 700 });
+        }
         const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
         const wide = sw <= cw ? [] : await page.evaluate((limit) => [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > limit + 0.5).slice(0, 6).map((e) => `${e.tagName.toLowerCase()}.${e.className} right=${Math.round(e.getBoundingClientRect().right)}`), cw);
         expect(sw, `${label} at ${width}px; wider than the screen: ${wide.join(" | ")}`).toBeLessThanOrEqual(cw);
