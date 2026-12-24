@@ -29,7 +29,7 @@ manual builder ──────────────────► QuerySp
 | `planner.ts` | `Planner` interface (`plan`, `resolve`); `RuleBasedPlanner` with registry synonyms, concept triggers, causal triggers, an explicit unsupported-terms list |
 | `brief.ts` | Builds the four-part decision brief from the result, its checks and the registry's `informs` / `limits` / `evidenceNeeded` / `decisionCaution` |
 | `causal.ts` | Four-part causal response; every number from governed queries (timing, other channels, pass mix, day-30 retention) |
-| `compare.ts` | The leader under each meaning of "stick around", measured both ways. Returns nothing if the leader does not change |
+| `compare.ts` | The leader under each meaning of "stick around", measured both ways, then paying among free players only. Returns nothing if the leader does not change |
 | `nearest.ts` | Questions close to a refused one. They are offered as buttons, never run in its place |
 | `frame.ts` | The And / But / So frame, and the plain reason a blocked query was not run |
 | `src/ui/route.ts` | Reads and writes the address. Anything it can't read becomes the start screen |

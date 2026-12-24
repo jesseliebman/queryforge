@@ -15,7 +15,7 @@ Test column: `U` unit, `I` integration, `E` real-browser end-to-end (Playwright,
 | AC-02 | Registry loading rejects duplicates, unknown dimensions, ratios with missing components, ratios on dimensions a component lacks, and concepts that reference missing metrics | U |
 | AC-03 | At least one metric is `draft`; drafts (including via components) are blocked by default and allowed only with an explicit override that adds a warning | U |
 | AC-04 | Day-30 active, day-90 active, and paid-at-day-90 retention are each defined once, as ratios of counts of players old enough to measure | U |
-| AC-05 | A paid-at-day-90 metric cannot be cut by plan, and the block message gives the governed reason | U |
+| AC-05 | A paid-at-day-90 metric cannot be cut by plan, and the block message gives the governed reason. Free players may be shown on their own, because that compares nothing across plans. Season Pass players may not | U |
 | AC-06 | The UI lists metrics with status, owner, definition, caveats, and generated SQL fragment | M/E |
 
 ## B. Synthetic data
@@ -138,7 +138,7 @@ Found by asking about 40 questions outside the advertised examples. Each one use
 |---|---|---|
 | AC-70 | A cut, filter or year the data does not have (country, Germany, 2024, an unknown channel) is refused by name. It is never dropped in favour of a wider number | U/E |
 | AC-71 | Naming two groups compares them; a value already fixed by a filter is not also a grouping | U |
-| AC-72 | "Why did..." is a causal question. The change is called real only when the month falls outside the range of earlier months and differs from the month before by more than chance would (95%, counts treated as Poisson), and the supporting notes match the size and direction of the movement | U |
+| AC-72 | "Why did..." is a causal question. The answer keeps four things apart: the counted change; whether it is more than chance usually makes (counts treated as Poisson: past 1.96 wobbles it is, and up to 3 it is worded softly); whether the month is a new high or low, or back within 10% of the average before the month it moved from; and that the cause is unknown. The second is asked of every month, not only records. With fewer than three earlier months, no record, average or normal range is claimed. Nothing is called "real" | U/E |
 | AC-73 | No month is named the leader when ranges overlap; pass mix is not blamed without evidence; a single rate from under 30 players is not the headline | U |
 
 ## O. The question asked is the question answered (added after owner feedback)
@@ -149,7 +149,7 @@ Found by asking about 40 questions outside the advertised examples. Each one use
 | AC-75 | Everyday names ("the cartoon", "iPhone", "paid social") and phrasings ("retains best", "keep playing", "last month", "January to March") resolve to the governed value, and the reading is listed under the evidence | U |
 | AC-76 | A word the planner cannot act on stops the question and is named, with or without a preposition. It is never skipped | U |
 | AC-77 | Exclusions, shares of a count, month and quarter together, and "the lowest" with nothing to rank are refused with what would work instead | U |
-| AC-78 | A first-time visitor can finish the three questions by pressing one blue button at a time, without scrolling back up. The second question is always the other meaning of the first (AC-85) | E |
+| AC-78 | A first-time visitor can finish the path by pressing one blue button at a time, without scrolling back up. The second question is always the other meaning of the first (AC-85) | E |
 | AC-79 | Pressing any control on the opening screen changes something visible where it was pressed. "Get an answer" with an empty box runs the example shown in it | E |
 | AC-80 | One thing at a time: the opening questions step aside for the answer, and "Start over" or the browser's Back brings them back. There is no tour. Nothing is stored | E |
 | AC-81 | A result that leaves out more than half of its players for being too new is "Result with caution", never "Trusted result", and its headline sentence says how many are missing | U |
@@ -170,6 +170,10 @@ Found by asking about 40 questions outside the advertised examples. Each one use
 | AC-91 | "Who is worth paying for?" is refused, naming cost as what is missing. No opening text promises worth, value or return | U/E |
 | AC-92 | A shared link has a picture, a title and a description that are true of the app, and the tab has an icon | U |
 | AC-93 | Every answer with evidence has a "See the SQL" row, first in a list of rows that open one at a time. One press shows every query, with nothing else to open and no sideways scrolling | E |
+| AC-94 | From the reversal, one press on "Take out the prepaid passes" shows who still pays among free players: every channel, with counts and ranges, and small channels marked "Too few". It says a prepaid pass counts as paying even for someone who has quit. It is offered only if the result really turns round with the two ranges clear of each other. The evidence says the result was built into the made-up data | U/E |
+| AC-95 | Every screen, including one opened from a shared link, says whose demo this is, what it shows and how it was made, linking to the case study. At 345 and 390px it shows without scrolling, takes at most two lines at 390px, and leaves the first button on screen | E |
+| AC-96 | "Result with caution" is followed by one sentence naming the caution that matters most. Refusals and example notes use no inside terms | U/E |
+| AC-97 | The next question comes straight after the answer, before the evidence. At 390x844 it is on screen without scrolling on the first result and on the reversal | E |
 
 ## Out of scope for this phase
 LLM planner, backend or API keys, multiple datasets, joins, user-written SQL, authentication, saved dashboards, cost/payback metrics, real statistical causal inference.

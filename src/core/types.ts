@@ -24,6 +24,10 @@ export interface RawMetric {
   dimensions: string[];
   /** Dimensions deliberately disallowed, with the governed reason shown when someone tries. */
   blockedDimensions?: Record<string, string>;
+  /** Values of a blocked dimension that may still be filtered to on their own, because that compares nothing across it. */
+  allowedFilters?: Record<string, string[]>;
+  /** What to say instead when such a filter is on, because the usual limits and story no longer fit. */
+  whenFiltered?: { limits: string[]; story: Pick<NonNullable<RawMetric["story"]>, "but" | "so" | "open"> };
   synonyms: string[];
   caveats: string[];
   format: MetricFormat;

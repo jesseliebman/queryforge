@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { EXAMPLES, STILL_PAYING, STILL_PLAYING } from "../src/ui/examples";
+import { EXAMPLES, PAYING_WITHOUT_PASSES, STILL_PAYING, STILL_PLAYING } from "../src/ui/examples";
 
 /**
  * Real-browser tests of the production build: the complete visitor journey (ambiguous question, definition,
@@ -495,6 +495,12 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
         await expect(page.locator("#answer")).toContainText("Season Pass players pay up front");
         await expect(page.locator("#answer")).not.toContainText(/worth|better/i);
 
+        // The third result, one press on: the same paying question without the prepaid passes (AC-94).
+        await expect(page.locator("#next-question")).toHaveText("Take out the prepaid passes");
+        await page.locator("#next-question").click();
+        await expect(page.locator("#answer h2")).toHaveText("Now TV Show beats Social Ads.");
+        await expect(page.locator("#answer h2")).toBeInViewport({ ratio: 1 });
+
         await page.locator("#next-question").click();
         await expect(page.locator("#answer h2")).toBeInViewport({ ratio: 1 });
         await expect(page.locator("#answer")).toContainText("Cause not established");
@@ -643,7 +649,7 @@ test.describe("every screen has its own address (AC-87)", () => {
     await expect(results(page)).toBeFocused();
     await page.locator("[data-metric=retention_d90]").click();
     await expect(results(page)).toBeFocused();
-    for (let i = 0; i < 2; i++) { await page.locator("#next-question").click(); await expect(results(page)).toBeFocused(); }
+    for (let i = 0; i < 3; i++) { await page.locator("#next-question").click(); await expect(results(page)).toBeFocused(); }
     await page.getByRole("button", { name: "Start over" }).click();
     expect(await seenFocus(page)).toBe("H2");
     await page.goto("/#q=" + encodeURIComponent("What's the weather?"));
@@ -705,7 +711,7 @@ test.describe("a no is as clear as a yes (AC-86)", () => {
 test("opening the evidence adds at most 1,500px at 345px, and says each caution once (AC-89)", async ({ page }) => {
   await page.setViewportSize({ width: 345, height: 740 });
   const height = () => page.evaluate(() => document.documentElement.scrollHeight);
-  for (const hash of [`q=${encodeURIComponent(HERO.question)}&meaning=retention_d30`, `q=${encodeURIComponent(HERO.question)}&meaning=retention_d90`, `q=${encodeURIComponent(HERO.question)}&meaning=paid_retention_d90`, ...[STILL_PAYING, STILL_PLAYING, ...EXAMPLES.filter((e) => ["clean", "warning", "causal"].includes(e.expect)).map((e) => e.question)].map((q) => `q=${encodeURIComponent(q)}`)]) {
+  for (const hash of [`q=${encodeURIComponent(HERO.question)}&meaning=retention_d30`, `q=${encodeURIComponent(HERO.question)}&meaning=retention_d90`, `q=${encodeURIComponent(HERO.question)}&meaning=paid_retention_d90`, ...[STILL_PAYING, STILL_PLAYING, PAYING_WITHOUT_PASSES, ...EXAMPLES.filter((e) => ["clean", "warning", "causal"].includes(e.expect)).map((e) => e.question)].map((q) => `q=${encodeURIComponent(q)}`)]) {
     await page.goto("about:blank");
     await page.goto("/#" + hash);
     const before = await height();
@@ -716,6 +722,106 @@ test("opening the evidence adds at most 1,500px at 345px, and says each caution 
       const text = await page.locator("#dig").innerText();
       for (const once of [/2,609/g, /Podcast/g, /pass mix/g, /do not establish/g, /acquired player|acquisition costs/g]) expect(text.match(once), String(once)).toHaveLength(1);
     }
+  }
+});
+
+test.describe("the third result: the prepaid passes taken out (AC-94)", () => {
+  const URL = "/#q=" + encodeURIComponent(PAYING_WITHOUT_PASSES);
+  const ROWS = [/^TV Show945 free32%18%16 to 21$/, /^App Store Search1,901 free30%15%14 to 17$/, /^Friend Invite404 free29%14%11 to 18$/, /^Movie Trailer1,156 free26%12%10 to 14$/, /^Social Ads874 free50%10%8 to 12$/, /^Podcast16 freeToo fewToo few$/];
+  const shown = async (page: Page) => {
+    await expect(page.locator("#answer h2")).toHaveText("Now TV Show beats Social Ads.");
+    await expect(page.locator("#passfree tbody tr")).toHaveText(ROWS);
+    await expect(page.locator("#answer")).toContainText("45% of Social Ads players bought a pass.");
+    await expect(page.locator(".abt")).toHaveText("And a prepaid pass counts as paying. But it counts even if they've quit. So check how they paid, then pick.");
+  };
+
+  test("the whole path at 390px, by keyboard alone, with Back and reload", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await visit(page);
+    const press = async (selector: string) => {
+      for (let i = 0; i < 40; i++) {
+        await page.keyboard.press("Tab");
+        if (await page.locator(selector).evaluate((e) => e === document.activeElement)) return page.keyboard.press("Enter");
+      }
+      throw new Error(`Tab never reached ${selector}`);
+    };
+    await press(".example.lead");
+    await press("[data-metric=retention_d90]");
+    await expect(page.locator("#next-question")).toBeInViewport({ ratio: 1 });
+    await press("#next-question");
+    await expect(page.locator("#answer h2")).toHaveText("Same players, opposite winner.");
+    await expect(page.locator("#next-question")).toBeInViewport({ ratio: 1 });
+    await press("#next-question");
+    await expect(results(page)).toBeFocused();
+    await shown(page);
+    await page.reload();
+    await shown(page);
+    await page.goBack();
+    await expect(page.locator("#answer h2")).toHaveText("Same players, opposite winner.");
+    await page.goForward();
+    await shown(page);
+  });
+
+  for (const width of [320, 345, 390, 1280])
+    test(`a shared link opens it at ${width}px, with nothing sideways and no accessibility violations`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("about:blank");
+      await page.goto(URL);
+      await shown(page);
+      await openEvidence(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      await expect(page.locator("#part-sql pre")).toContainText("plan IN ('Free')");
+      await expect(results(page)).toContainText("So the result was built in.");
+      await audit(page);
+    });
+});
+
+test.describe("why questions keep size, record and cause apart (AC-72)", () => {
+  const READS: [string, string, string, string][] = [
+    ["Why did sign-ups drop in June?", "665", "The lowest month so far.", "And it's down 35 players from May. But chance alone can move it that much. So don't look for a cause yet."],
+    ["Why did sign-ups jump in August?", "886", "Not a new high.", "And chance rarely moves it this much. But the numbers don't show why. So find the cause before acting on it."],
+    ["Why did sign-ups drop in December?", "733", "Back near the average before November.", "And chance rarely moves it this much. But the numbers don't show why. So find the cause before acting on it."],
+  ];
+  for (const [q, value, place, story] of READS)
+    test(q, async ({ page }) => {
+      await page.goto("/#q=" + encodeURIComponent(q));
+      await expect(page.locator(".kind-causal .fact-v").first()).toHaveText(value);
+      await expect(page.locator("#place")).toHaveText(place);
+      await expect(page.locator(".abt")).toHaveText(story);
+      await expect(page.locator("#answer")).toContainText("Cause not established");
+      for (const width of [320, 345, 390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+        await audit(page);
+      }
+    });
+});
+
+test.describe("the first screen says whose demo it is (AC-95)", () => {
+  for (const [width, height] of [[345, 740], [390, 844]] as const)
+    test(`the line, the case study and the first button all show at ${width}px, and on a shared link`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const line = page.locator("#byline");
+      await visit(page);
+      await expect(line).toHaveText("A demo by Jesse Liebman. It shows how the answer changes with what you mean. How I made it");
+      await expect(page.locator(".example.lead")).toBeInViewport({ ratio: 1 });
+      for (const hash of ["", "#q=" + encodeURIComponent(STILL_PAYING), "#q=" + encodeURIComponent(EXAMPLES[4]!.question)]) {
+        await page.goto("about:blank");
+        await page.goto("/" + hash);
+        await expect(line).toBeInViewport({ ratio: 1 });
+        await expect(line.getByRole("link", { name: "How I made it" })).toHaveAttribute("href", "https://jesseliebman.github.io/jesse-liebman-portfolio/case-studies/queryforge/");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+        await audit(page);
+      }
+    });
+});
+
+test("each caution on an answer says what it is, in one sentence (AC-96)", async ({ page }) => {
+  const cautioned = [`q=${encodeURIComponent(HERO.question)}&meaning=retention_d90`, ...[...EXAMPLES.filter((e) => e.expect === "warning").map((e) => e.question), PAYING_WITHOUT_PASSES].map((q) => "q=" + encodeURIComponent(q))];
+  for (const hash of cautioned) {
+    await page.goto("about:blank");
+    await page.goto("/#" + hash);
+    await expect(page.locator(".pill-status"), hash).toHaveText(/^!Result with caution\. [A-Z0-9][^.]+\.$/);
   }
 });
 
@@ -730,11 +836,13 @@ test("nothing on the main path wraps on a phone, and nothing is heavier than a h
       const style = getComputedStyle(e);
       if (Number(style.fontWeight) > (/^H\d$/.test(e.tagName) || e.matches(".fact-v, .versus b, .pp-big") ? 650 : 500)) bad.push(`${where} is heavy: ${e.innerText}`);
       // Boxes that hold other lines are measured line by line instead.
-      if (e.matches(".eyebrow, .abt, .setup, .option, .pp-who, .quiet")) continue;
+      if (e.matches(".eyebrow, .abt, .setup, .option, .pp-who, .passfree tbody th, .quiet")) continue;
+      // Its wording is agreed across the three apps and doesn't fit one line. It gets two, and no more (AC-95).
+      const most = e.matches(".byline") ? 2.6 : 1.6;
       const range = document.createRange();
       range.selectNodeContents(e);
       const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
-      if (range.getBoundingClientRect().height > line * 1.6) bad.push(`${where} wraps: ${e.innerText}`);
+      if (range.getBoundingClientRect().height > line * most) bad.push(`${where} wraps: ${e.innerText}`);
     }
     return bad;
   }, at);
@@ -746,6 +854,6 @@ test("nothing on the main path wraps on a phone, and nothing is heavier than a h
     bad.push(...await look(m));
     if (m !== "retention_d90") await page.goBack();
   }
-  for (const at of ["both meanings", "why"]) { await page.locator("#next-question").click(); bad.push(...await look(at)); }
+  for (const at of ["both meanings", "without passes", "why"]) { await page.locator("#next-question").click(); bad.push(...await look(at)); }
   expect(bad).toEqual([]);
 });

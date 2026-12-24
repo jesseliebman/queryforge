@@ -5,7 +5,7 @@ import { buildBrief } from "../core/brief";
 import { analyzeCausal, type CausalResponse } from "../core/causal";
 import { buildExecutive, cohortComposition, plainName, type ContextItem, type ExecutiveSummary, type Frame } from "../core/executive";
 import { blockedReason } from "../core/frame";
-import { compareMeanings, PAYING, PLAYING, type MeaningCell, type MeaningComparison } from "../core/compare";
+import { compareMeanings, PAYING, PLAYING, withoutPasses, type MeaningCell, type MeaningComparison, type PassFreeComparison } from "../core/compare";
 import { generatePlayers } from "../core/data";
 import { runQuery } from "../core/execute";
 import { fmt, fmtRange } from "../core/format";
@@ -15,7 +15,7 @@ import { nearestCauseQuestions } from "../core/nearest";
 import { metricSql } from "../core/sql";
 import { MIN_SAMPLE } from "../core/validate";
 import type { Check, ExecutionOutcome, QueryResult, QuerySpec } from "../core/types";
-import { EXAMPLES, STILL_PAYING, STILL_PLAYING } from "./examples";
+import { EXAMPLES, PAYING_WITHOUT_PASSES, STILL_PAYING, STILL_PLAYING } from "./examples";
 import { decodeRoute, encodeRoute, MAX_QUESTION, type Route } from "./route";
 
 const rows = generatePlayers();
@@ -49,6 +49,8 @@ const state: {
   causal?: CausalResponse;
   /** Both meanings of "stick around", when the question on screen is one half of that pair. */
   comparison?: MeaningComparison;
+  /** The paying result with the prepaid passes taken out, when that is the question on screen. */
+  passFree?: PassFreeComparison;
   /** Set while the visitor is choosing a definition. */
   pending?: { draft: Draft; clarification: Clarification };
   /** Whether "See the evidence" and the evidence section are open, kept across re-renders. */
@@ -77,6 +79,7 @@ function reset() {
   state.brief = undefined;
   state.causal = undefined;
   state.comparison = undefined;
+  state.passFree = undefined;
   state.pending = undefined;
 }
 
@@ -127,6 +130,7 @@ function load(r: Route): boolean {
   state.plan = plan;
   execute(plan.spec);
   if (state.question === STILL_PLAYING || state.question === STILL_PAYING) state.comparison = compareMeanings(rows, registry);
+  if (state.question === PAYING_WITHOUT_PASSES) state.passFree = withoutPasses(rows, registry);
   return true;
 }
 
@@ -263,7 +267,7 @@ function rankChart(x: ExecutiveSummary): HTMLElement | null {
   return el("div", { class: "rank" }, el("ol", { class: "rk" }, ...items), el("p", { class: "rk-axis" }, `Scale ${axis}. Lines show the 95% range where one applies.`));
 }
 
-/** The opening questions. Between them the path adds the other meaning of "stick around", so it is three questions long. */
+/** The opening questions. Between them the path adds the other meaning of "stick around", and then the same result without the prepaid passes. */
 const FIRST = EXAMPLES[0]!;
 const CAUSE = EXAMPLES[4]!;
 const PORTFOLIO = "https://jesseliebman.github.io/jesse-liebman-portfolio/";
@@ -297,7 +301,7 @@ const longDate = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateStrin
 const cap1 = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 function statusPill(x: ExecutiveSummary): HTMLElement {
-  return el("span", { class: `pill-status ${x.statusLevel}` }, el("span", { "aria-hidden": "true" }, x.statusLevel === "warn" ? "!" : "✓"), x.statusLabel);
+  return el("span", { class: `pill-status ${x.statusLevel}` }, el("span", { "aria-hidden": "true" }, x.statusLevel === "warn" ? "!" : "✓"), el("span", {}, x.statusLabel, x.statusReason && `. ${x.statusReason}`));
 }
 
 function peopleRows(x: ExecutiveSummary): HTMLElement {
@@ -357,7 +361,7 @@ function othersLine(x: ExecutiveSummary, spec: QuerySpec): HTMLElement | null {
 
 /** The same two channels under both meanings. Every number comes from the engine. */
 function comparisonTable(c: MeaningComparison): HTMLElement {
-  const cell = (m: MeaningCell) => el("td", { class: m.leads ? "wins" : "" }, el("b", {}, m.percent), el("small", {}, m.range), m.leads && el("span", { class: "wins-tag" }, "Leads"));
+  const cell = (m: MeaningCell) => el("td", { class: m.leads ? "wins" : "" }, el("div", { class: "vs-cell" }, el("b", {}, m.percent), el("small", {}, m.range), m.leads && el("span", { class: "wins-tag" }, "Leads")));
   return el(
     "table",
     { class: "versus", id: "versus" },
@@ -375,6 +379,30 @@ function renderComparison(x: ExecutiveSummary, c: MeaningComparison, spec: Query
     "Same players, opposite winner.",
     [el("p", { class: "pp-sub" }, "The winner depends on the meaning."), comparisonTable(c), el("p", { class: "pp-key" }, "The small numbers are likely ranges."), othersLine(x, spec)],
     storyLine({ and: "both count the same players", but: "Season Pass players pay up front", so: "pick the meaning first" }),
+  );
+}
+
+/** Every channel, before and after the prepaid passes are taken out. The two compared before are picked out. */
+function renderPassFree(x: ExecutiveSummary, p: PassFreeComparison): HTMLElement {
+  const [first, second] = p.pair;
+  const few = el("span", { class: "few" }, "Too few");
+  const table = el(
+    "table",
+    { class: "versus passfree", id: "passfree" },
+    el("caption", {}, "Still paying after 90 days"),
+    el("thead", {}, el("tr", {}, el("td", {}), el("th", { scope: "col" }, "Everyone"), el("th", { scope: "col" }, "Free only"))),
+    el("tbody", {}, ...p.rows.map((r) => el("tr", { class: p.pair.includes(r.label) ? "pair" : "" },
+      el("th", { scope: "row" }, el("span", { class: "line" }, r.label), el("small", {}, `${r.n.toLocaleString("en-US")} free`)),
+      el("td", {}, r.everyone ? el("b", {}, r.everyone) : few.cloneNode(true)),
+      el("td", {}, r.free ? el("b", {}, r.free.percent) : few, r.free && el("small", {}, r.free.range))))),
+  );
+  return answerCard(
+    "kind-versus",
+    "Prepaid passes taken out",
+    statusPill(x),
+    `Now ${first} beats ${second}.`,
+    [el("p", { class: "pp-sub" }, `${p.passShare} of ${second} players bought a pass.`), table, el("p", { class: "pp-key" }, "The small numbers are likely ranges."), el("p", { class: "pp-key" }, "Where they overlap, it's too close to call.")],
+    storyLine({ and: "a prepaid pass counts as paying", but: "it counts even if they've quit", so: "check how they paid, then pick" }),
   );
 }
 
@@ -475,11 +503,12 @@ function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: Quer
       "div",
       { class: "dig-body" },
       state.comparison && el("p", { class: "scope-note" }, `This evidence covers ${thisHalf()}`),
+      state.passFree && el("p", { class: "scope-note" }, "This evidence covers free players only."),
       ...renderFrame({ title: x.frame.left.title, body: cardBody(x.frame.left) }, { title: x.frame.right.title, body: [...cardBody(x.frame.right, !x.openNoteRepeats), context] }, x.frame.steps),
       renderEvidence(plan, spec, r, outcome, x),
     ),
   );
-  return [state.comparison ? renderComparison(x, state.comparison, spec) : renderAnswer(x, spec), dig];
+  return [state.passFree ? renderPassFree(x, state.passFree) : state.comparison ? renderComparison(x, state.comparison, spec) : renderAnswer(x, spec), dig];
 }
 
 /** The three limits in the record (`dontKnow`), said short. */
@@ -493,7 +522,7 @@ function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
     ...(s.change ? [{ v: s.change, l: "Change", n: "" }] : []),
   ];
   const pill = el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "?"), "Cause not established");
-  const answer = answerCard("kind-causal", `Sign-ups from ${s.scope}`, pill, "We know what changed, not why.", [el("div", { class: "facts" }, ...numbers.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.v), el("span", { class: "fact-l" }, f.l), f.n && el("span", { class: "fact-n" }, f.n))))], storyLine(c.frame));
+  const answer = answerCard("kind-causal", `Sign-ups from ${s.scope}`, pill, "We know what changed, not why.", [el("div", { class: "facts" }, ...numbers.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.v), el("span", { class: "fact-l" }, f.l), f.n && el("span", { class: "fact-n" }, f.n)))), c.change && el("p", { class: "pp-key", id: "place" }, c.change.placeText)], storyLine(c.frame));
   const dig = remembered(
     "dig",
     { class: "dig" },
@@ -573,21 +602,22 @@ const seen = new Set<"meanings" | "cause">();
 
 /**
  * The next yellow button. After "who sticks around, by channel" it is always the other meaning of the same question,
- * because that is where the winner changes. After that, the cause question.
+ * because that is where the winner changes. After that, the same result without the prepaid passes, which is why it
+ * changes, and then the cause question.
  */
-function nextStep(): { lead: string; question: string } | undefined {
-  const { spec, comparison, causal } = state;
-  if (comparison) seen.add("meanings");
+function nextStep(): { lead: string; question: string; label?: string } | undefined {
+  const { spec, comparison, causal, passFree } = state;
+  if (comparison || passFree) seen.add("meanings");
   if (causal && state.question === CAUSE.question) seen.add("cause");
   const metric = spec?.metrics[0];
   const byChannel = state.outcome?.result && spec!.metrics.length === 1 && spec!.dimensions.join() === "channel" && !spec!.filters.length;
   if (!comparison && byChannel && registry.byId.get(metric!)?.maturity) return { lead: metric === "retention_d30" ? "Now ask who still pays:" : `Now ask who still ${metric === PLAYING ? "pays" : "plays"}:`, question: metric === PAYING ? STILL_PLAYING : STILL_PAYING };
+  if (comparison && withoutPasses(rows, registry)) return { lead: "Now see why it changed:", question: PAYING_WITHOUT_PASSES, label: "Take out the prepaid passes" };
   if (!seen.has("meanings")) return { lead: "Try this one:", question: FIRST.question };
   if (!seen.has("cause")) return { lead: "Now try this one:", question: CAUSE.question };
   return undefined;
 }
 
-/** Ends every answer with one thing to do next, so nobody has to go back up the page. */
 /** The end of the demo is never a dead end: the other two apps by the question each answers, then the way home. */
 const OTHERS = [
   ["pf", "Why do people quit early?", "ProductFoundry", "https://jesseliebman.github.io/productfoundry-ai/"],
@@ -597,11 +627,19 @@ const onward = (): HTMLElement => el("section", { class: "onward", "aria-labelle
   el("ul", {}, ...OTHERS.map(([c, ask, name, href]) => el("li", {}, el("a", { class: `go ${c}`, href }, el("strong", {}, ask), el("span", {}, name))))),
   el("p", {}, el("a", { id: "home", href: PORTFOLIO }, "Back to Jesse's site")));
 
-function renderNext(): HTMLElement {
+/**
+ * An answer and the one thing to do next. The next question comes straight after the answer, before the evidence, so a
+ * phone shows it without scrolling. At the end of the path the evidence comes first and the ways on come last.
+ */
+function withNext([answer, ...evidence]: HTMLElement[]): HTMLElement[] {
   const next = nextStep();
+  return next ? [answer!, renderNext(next), ...evidence] : [answer!, ...evidence, renderNext(next)];
+}
+
+function renderNext(next: ReturnType<typeof nextStep>): HTMLElement {
   return next
-    ? el("div", { class: "nextq" }, el("p", {}, next.lead), el("button", { class: "btn lead", type: "button", id: "next-question", onclick: () => ask(next.question) }, next.question))
-    : el("div", { class: "nextq" }, el("p", {}, "You've asked all three."), el("div", { class: "ends" }, el("a", { class: "btn lead", href: CASE_STUDY }, "How I built this"), el("button", { class: "btn another", type: "button", id: "another", onclick: moreQuestions }, "Try another")), onward());
+    ? el("div", { class: "nextq" }, el("p", {}, next.lead), el("button", { class: "btn lead", type: "button", id: "next-question", onclick: () => ask(next.question) }, next.label ?? next.question))
+    : el("div", { class: "nextq" }, el("p", {}, "You've asked them all."), el("div", { class: "ends" }, el("a", { class: "btn lead", href: CASE_STUDY }, "How I built this"), el("button", { class: "btn another", type: "button", id: "another", onclick: moreQuestions }, "Try another")), onward());
 }
 
 function renderResults() {
@@ -622,7 +660,7 @@ function renderResults() {
   if (plan.status === "causal") {
     if (state.causal) {
       statusEl.textContent = "Causal question. This is what we know, what we don't, what would establish causality, and what we can examine now.";
-      resultsHost.append(...renderCausalExecutive(state.causal), renderNext());
+      resultsHost.append(...withNext(renderCausalExecutive(state.causal)));
     } else {
       statusEl.textContent = "Not answered: " + plan.reason;
       resultsHost.append(...renderRefused(plan.reason ?? "", nearestCauseQuestions(plan.filters)));
@@ -645,7 +683,7 @@ function renderResults() {
       ? `Result with caution: ${passes} passed, ${warns} warning${warns > 1 ? "s" : ""}`
       : `Trusted result: all ${passes} checks passed`;
   statusEl.textContent = outcome.result ? `${summary}. ${outcome.result.rows.length} row${outcome.result.rows.length === 1 ? "" : "s"} returned.` : summary;
-  resultsHost.append(...(outcome.result ? renderExecutive(plan, spec, outcome, state.brief!) : renderBlocked(spec, outcome)), renderNext());
+  resultsHost.append(...withNext(outcome.result ? renderExecutive(plan, spec, outcome, state.brief!) : renderBlocked(spec, outcome)));
 }
 
 /* ---------- sidebar: examples, manual builder, registry ---------- */
@@ -741,6 +779,7 @@ function mount() {
       { class: "top-inner" },
       el("div", { class: "brand" }, el("h1", {}, "QueryForge")),
       el("p", { class: "made-up" }, "Moosetail Media is made up."), el("a", { href: PORTFOLIO }, "← Jesse's site"),
+      el("p", { class: "byline", id: "byline" }, "A demo by Jesse Liebman. It shows how the answer changes with what you mean. ", el("a", { href: CASE_STUDY }, "How I made it")),
     ),
   );
 

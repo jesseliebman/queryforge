@@ -5,11 +5,13 @@ Last updated 2026-12-24. Criteria are in [ACCEPTANCE_CRITERIA.md](ACCEPTANCE_CRI
 ## Automated
 | Gate | Result |
 |---|---|
-| `npm test` | 114 tests passing: 88 core, audit and addresses (`tests/core.test.ts`), 24 accessibility (`tests/a11y.test.ts`, axe over every UI state) and 2 share tags and icon (`tests/head.test.ts`) |
-| `npm run e2e` | 55 real-browser tests (Playwright driving Chrome against the production build) passing |
+| `npm test` | All pass: core, audit and addresses (`tests/core.test.ts`), accessibility (`tests/a11y.test.ts`, axe over every UI state), and share tags and icon (`tests/head.test.ts`) |
+| `npm run e2e` | All pass: real-browser tests (Playwright driving Chrome against the production build) |
 | `npm run typecheck` | clean (`strict`, `noUncheckedIndexedAccess`) |
 | `npm run build` | succeeds |
 | Mutation check | Lightening the muted text colour made the contrast E2E fail (`color-contrast` on three elements); reverted |
+
+Test counts are left out on purpose, because a number kept by hand goes out of date. Each run prints its own.
 
 ## The complete journey (AC-46), in a real browser
 `e2e/queryforge.spec.ts` "ambiguous question → definition → validated result → decision brief → audit export that matches the screen":
@@ -45,16 +47,17 @@ A second test completes the same journey with the keyboard alone (Tab and Enter;
 | AC-89 | Met | E2E at 345px over every kind of answer. The paying comparison adds about 1,470px |
 | AC-90..92 | Met | E2E at 345x740 with axe and contrast; unit tests for the wording, tags, picture size and icon |
 | AC-93 | Met | E2E: one press on "See the SQL" shows all four queries for a why question, and each matches the saved record |
+| AC-94..97 | Met | unit tests against raw rows; E2E: the whole path at 390px by keyboard alone with Back and reload, the shared link at 320, 345, 390 and 1280px with axe, the byline at 345 and 390px, and each caution |
 | AC-51 | Met | typecheck, unit, build and E2E pass locally; CI runs them on every pull request |
 | AC-52 | Met | README, ARCHITECTURE, DECISIONS (ADR-012..018) and this log updated |
 
 ## Other browsers
-The Cross-browser workflow runs the same 55 browser tests on every pull request and on demand. It is not a required check. One retry is allowed, as in CI.
+The Cross-browser workflow runs the same browser tests on every pull request and on demand. It is not a required check. One retry is allowed, as in CI.
 
 | Date (UTC) | Browser | Playwright | System | Passed | Skipped | Needed a retry |
 |---|---|---|---|---|---|---|
-| 2026-12-24 | Firefox 162.0.1 | 1.66.1 | Ubuntu 26.04 | 55 of 55 | 0 | 0 |
-| 2026-12-24 | WebKit 27.2 | 1.66.1 | Ubuntu 26.04 | 55 of 55 | 0 | 0 |
+| 2026-12-24 | Firefox 162.0.1 | 1.66.1 | Ubuntu 26.04 | All | 0 | 0 |
+| 2026-12-24 | WebKit 27.2 | 1.66.1 | Ubuntu 26.04 | All | 0 | 0 |
 
 No test was skipped, so there is no reason to record. In an earlier check on Firefox 162, two tests stopped when the axe plugin lost its connection to the browser. That did not happen in this run. If it comes back, record it here instead of skipping the test.
 
@@ -68,6 +71,9 @@ A second pass the same day asked 44 more. It fixed the four that remained: "lowe
 
 ## Small new lows and highs (2026-12-24)
 "Why did sign-ups drop in June?" was told the change was real because June (665) was the lowest month so far. It is 35 below May (700), and chance alone moves two months that size by up to about 72. The answer now says the dip could be luck. The same rule changes April overall, June from ads, April from the TV show, and two podcast months with four or fewer sign-ups between them and the month before. February and November overall, and August and November from ads, are still called real.
+
+## Every month asked the same question (2026-12-24)
+This replaces the rule above. August (+22%) and December (−37%) were still told "No. Earlier months got there too", because only records were tested against chance. Now every month is, and a record is a separate statement. February, August, November and December read as more than chance, October as only just more, and the rest as ordinary. December also reads as back near the average before November. There is one unit test for each month, and June, August and December are read in a browser.
 
 ## Known gaps
 - The planner stops at words it does not know, so some harmless wordings are refused. The refusal names the word.

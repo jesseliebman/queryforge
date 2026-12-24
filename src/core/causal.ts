@@ -23,8 +23,21 @@ export interface CausalSummary {
   change?: string;
 }
 
+/**
+ * Two separate readings of one month's change. Neither says what caused it.
+ * size: is the move from the month before more than chance usually makes? "slight" is only just over the line.
+ * place: where the month sits against the ones before it. "unsure" means too few of them to say.
+ */
+export interface ChangeReading {
+  size: "clear" | "slight" | "ordinary";
+  place: "high" | "low" | "back" | "inside" | "unsure";
+  placeText: string;
+}
+
 export interface CausalResponse {
   summary: CausalSummary;
+  /** Missing when there is no month before to compare with. */
+  change?: ChangeReading;
   /** The shared frame: And / But / So, two takeaways, three steps. */
   frame: Frame;
   metricId: string;
@@ -46,8 +59,20 @@ const prevMonth = (ym: string) => {
 const pctChange = (from: number, to: number) => (from === 0 ? null : (to - from) / from);
 /** A rise or fall this large in Season Pass share is worth pointing at; less than this is the usual month-to-month wobble. */
 const MIX_SHIFT = 0.1;
-/** Two monthly counts differ by more than chance usually moves them (Poisson counts, 95%). Every metric a "why" question can follow is a count. */
-const beyondLuck = (a: number, b: number) => Math.abs(a - b) > 1.96 * Math.sqrt(a + b);
+/**
+ * How far apart two monthly counts are, in units of the wobble chance gives them (Poisson counts). Every metric a "why"
+ * question can follow is a count. It treats sign-ups as independent, so it is the least wobble to expect.
+ */
+const wobbles = (a: number, b: number) => (a === b ? 0 : Math.abs(a - b) / Math.sqrt(a + b));
+/** Past this, chance alone does it less than one time in twenty. */
+const BEYOND_CHANCE = 1.96;
+/** Past this, it is said without a hedge. Between the two it is only just over the line, and worded that way. */
+const WELL_BEYOND = 3;
+/** Fewer earlier months than this can't show what a normal month, a record or an average looks like. */
+const ENOUGH_MONTHS = 3;
+/** "Back near the average" means within this share of it. */
+const NEAR = 0.1;
+const mean = (xs: number[]) => xs.reduce((s, v) => s + v, 0) / xs.length;
 const signed = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(Math.round(x * 100))}%`;
 
 function series(spec: QuerySpec, rows: Row[], reg: Registry): { result?: QueryResult; byMonth: Map<string, { v: number | null; n: number }> } {
@@ -75,32 +100,59 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
   const t = series(target, rows, reg);
   const ev = t.byMonth.get(event);
   const earlier = [...t.byMonth.entries()].filter(([k]) => k < event).map(([, x]) => x.v).filter((v): v is number => v !== null);
-  const baseline = earlier.length ? earlier.reduce((s, v) => s + v, 0) / earlier.length : null;
   const pv = prev ? t.byMonth.get(prev) : undefined;
-  // Is there anything to explain? A month inside the range earlier months already covered may be ordinary movement.
-  const inRange = !!ev && ev.v !== null && earlier.length > 0 && ev.v >= Math.min(...earlier) && ev.v <= Math.max(...earlier);
-  // A new high or low by a handful of players isn't a change either. A month with no row had nobody in it.
-  const couldBeLuck = !!ev && ev.v !== null && baseline !== null && !inRange && !beyondLuck(ev.v, pv?.v ?? 0);
-  const newHigh = !!ev && ev.v !== null && ev.v > Math.max(...earlier);
+  const now = ev?.v ?? null;
+  // A month with no row had nobody in it.
+  const before = pv?.v ?? 0;
+  const monthOnly = (ym: string) => monthName(ym).split(" ")[0]!;
+  const word = now !== null && now > before ? "rise" : "dip";
+  // The usual level leaves the month before out, or a spike would drag up the very average it is judged against.
+  const usual = [...t.byMonth.entries()].filter(([k]) => prev !== null && k < prev).map(([, x]) => x.v).filter((v): v is number => v !== null);
+  let change: ChangeReading | undefined;
+  if (now !== null && prev && earlier.length) {
+    const w = wobbles(now, before);
+    const size = w > WELL_BEYOND ? "clear" : w > BEYOND_CHANCE ? "slight" : "ordinary";
+    const place =
+      earlier.length < ENOUGH_MONTHS ? "unsure"
+        : now > Math.max(...earlier) ? "high"
+          : now < Math.min(...earlier) ? "low"
+            : size !== "ordinary" && usual.length >= ENOUGH_MONTHS && Math.abs(now - mean(usual)) <= NEAR * mean(usual) ? "back"
+              : "inside";
+    const placeText = {
+      unsure: "Too few earlier months to know what's normal.",
+      high: "The highest month so far.",
+      low: "The lowest month so far.",
+      back: `Back near the average before ${monthOnly(prev)}.`,
+      inside: now === before ? "The same as the month before." : `Not a new ${word === "rise" ? "high" : "low"}.`,
+    }[place];
+    change = { size, place, placeText };
+  }
   if (ev && ev.v !== null) {
     if (pv && pv.v !== null) {
       const ch = pctChange(pv.v, ev.v);
       know.push(`${m.label} (${scope}) was ${fmt(ev.v, m.format)} in ${eventLabel}, against ${fmt(pv.v, m.format)} in ${monthName(prev!)}${ch === null ? "" : ` (${signed(ch)})`}.`);
     } else know.push(`${m.label} (${scope}) was ${fmt(ev.v, m.format)} in ${eventLabel}.`);
-    if (baseline !== null) {
+    if (change?.place === "unsure") know.push(`Only ${earlier.length} earlier ${earlier.length === 1 ? "month is" : "months are"} on record, too few to say what a normal month looks like.`);
+    else if (change) {
       const all = [...t.byMonth.values()].map((x) => x.v).filter((v): v is number => v !== null);
       const rank = all.filter((v) => v > ev.v!).length + 1;
-      know.push(`The average for the earlier months of 2025 was ${fmt(baseline, m.format)}. ${eventLabel} ranks ${rank} of ${all.length} months.`);
+      know.push(`The average for the ${change.place === "back" ? `months before ${monthName(prev!)}` : "earlier months of 2025"} was ${fmt(mean(change.place === "back" ? usual : earlier), m.format)}. ${eventLabel} ranks ${rank} of ${all.length} months.`);
     }
   } else know.push(`There is no ${m.label.toLowerCase()} value for ${scope} in ${eventLabel}.`);
+  const sizeText = {
+    clear: "That is well beyond what chance usually does to two months this size. Size alone does not say why it happened.",
+    slight: "That is only a little beyond what chance usually does to two months this size, so it is a hint and not a finding.",
+    ordinary: "Chance alone can move two months this size by that much, so there may be nothing to explain.",
+  };
   examine.push({
     title: "Timing and baseline",
-    detail: ev && baseline !== null && ev.v !== null ? `${eventLabel} is ${signed(pctChange(baseline, ev.v) ?? 0)} against the average of the earlier months. ${inRange ? "That is inside the range the earlier months already covered, so there may be nothing unusual to explain." : couldBeLuck ? `That is outside the range of every earlier month, but the difference from ${monthName(prev!)} is no bigger than chance alone could make, so there may be nothing unusual to explain.` : "That is outside the range of every earlier month, but timing alone does not say why it happened."}` : "Not enough earlier months to set a baseline.",
+    detail: change ? `${eventLabel} was ${fmt(now, m.format)}, against ${fmt(before, m.format)} the month before. ${sizeText[change.size]} ${change.placeText}` : now === null ? `Nobody is on record for ${eventLabel}, so there is nothing to compare.` : "There is no earlier month to compare it with.",
     clue: {
-      ask: "Was it unusual?",
-      answer: !ev || ev.v === null || baseline === null ? "Too few earlier months to say." : inRange ? "No. Earlier months got there too." : couldBeLuck ? `Hardly. A ${newHigh ? "rise" : "dip"} this small could be luck.` : newHigh ? "Yes. It beat every month before it." : "Yes. Every month before it was higher.",
-      to: ev && ev.v !== null && baseline !== null ? signed(pctChange(baseline, ev.v) ?? 0) : "n/a",
-      of: "Against the average month",
+      ask: "Was it more than chance?",
+      answer: !change ? (now === null ? "Nobody to compare." : "No earlier month to compare.") : { clear: "Yes. Chance rarely moves it this much.", slight: "Probably, but only just.", ordinary: now === before ? "No. Nothing moved." : `No. A ${word} this small is ordinary.` }[change.size],
+      from: change && fmt(before, m.format),
+      to: change ? fmt(now, m.format) : "n/a",
+      of: `${m.additive && metricId === "players_signed_up" ? "Sign-ups" : m.label}, against the month before`,
     },
     spec: target,
     sql: runQuery(target, rows, reg).result?.sql ?? "",
@@ -189,13 +241,15 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
     "Whether the extra players are worth what they cost. Cost and revenue per player are not in this data.",
   ];
   const frame: Frame = {
-    ...(!ev || ev.v === null || baseline === null
+    ...(now === null
+      ? { and: `nobody is on record for ${eventLabel}`, but: "an empty month can't be compared", so: "pick a month with more players" }
+      : !change
       ? { and: `${eventLabel} is on record`, but: "there is no earlier month to compare it with, so no change can be shown", so: "pick a later month, or bring in the year before" }
-      : inRange
-        ? { and: `the number for ${eventLabel} is on record`, but: "it sits inside the range earlier months already covered", so: "check there is a change worth explaining before looking for its cause" }
-        : couldBeLuck
-          ? { and: `${eventLabel} was the ${newHigh ? "highest" : "lowest"} month so far`, but: `the ${newHigh ? "rise" : "dip"} from ${monthName(prev!)} is small enough to be luck`, so: "check there is a change worth explaining before looking for its cause" }
-          : { and: "the change is real", but: "nothing here shows why", so: "find the cause before repeating it" }),
+      : change.size === "ordinary"
+        ? { and: now === before ? `it's the same as ${monthOnly(prev!)}` : `it's ${word === "rise" ? "up" : "down"} ${fmt(Math.abs(now - before), m.format)} ${Math.abs(now - before) === 1 ? "player" : unit} from ${monthOnly(prev!)}`, but: "chance alone can move it that much", so: "don't look for a cause yet" }
+        : change.size === "slight"
+          ? { and: "it's a little more than chance usually makes", but: "the numbers don't show why", so: "treat it as a hint, not a finding" }
+          : { and: "chance rarely moves it this much", but: "the numbers don't show why", so: "find the cause before acting on it" }),
     left: { title: "What we know", lead: know[0] ?? "The change is visible in the data.", note: know.length > 1 ? `${know.length - 1} more in the evidence below.` : undefined },
     right: { title: "What we do not know", lead: dontKnow[0]!, note: `${dontKnow.length - 1} more in the evidence below.` },
     steps: [
@@ -207,6 +261,7 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
 
   return {
     summary,
+    change,
     frame,
     metricId,
     event,
