@@ -208,8 +208,8 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
   else if (kind === "single" && isPercent && result.rows[0]?.values[m.id] != null && result.rows[0].n >= MIN_SAMPLE) people = [person(result.rows[0]!, true)];
   if (kind === "compare" && m.story?.headline) {
     const ratio = (top!.values[m.id] as number) / ((bottom!.values[m.id] as number) || 1);
-    const more = `${separate && ratio >= 1.5 ? "far " : ""}${low ? "less" : "more"}`;
-    headline = separate ? m.story!.headline!.replace("{top}", label(lead!, dims)).replace("{bottom}", label(other!, dims)).replace("{more}", more) : `${label(top!, dims)} and ${label(bottom!, dims)} are too close to call.`;
+    const more = `${separate && ratio >= 1.5 ? "far " : ""}${low ? "fewer" : "more"}`;
+    headline = separate ? m.story!.headline!.replace("{top}", label(lead!, dims)).replace("{more}", more) : `${label(top!, dims)} and ${label(bottom!, dims)} are too close to call.`;
   }
   const perTen = m.story?.perTen ?? "";
 
@@ -243,12 +243,12 @@ export function buildExecutive(spec: QuerySpec, result: QueryResult, brief: Deci
           : holds
           ? { lead: "The gap is not just about who bought a pass.", proofs, note: `${label(top!, dims)} first. Free or Season Pass, the gap is about the same, so passes do not explain it.` }
           : { lead: "The gap looks bigger than luck, though this is not a formal test.", proofs, note: thinCell ? `Too few ${unit} to test it inside every ${covWord}, so ${covWord} mix could still explain part of it.` : `It is not clear inside every ${covWord}, so ${covWord} mix could explain part of it.` };
-        andLine = !separate ? "the gap is small enough to be luck" : holds ? `${cov.values.join(" and ")} players both show it` : thinCell ? `the gap looks bigger than luck, though there are too few ${unit} to check it inside every ${covWord}` : `the gap looks bigger than luck, though not inside every ${covWord}`;
+        andLine = !separate ? "the gap is small enough to be luck" : holds ? `${cov.values.join(" and ")} both show it` : thinCell ? `the gap looks bigger than luck, though there are too few ${unit} to check it inside every ${covWord}` : `the gap looks bigger than luck, though not inside every ${covWord}`;
       }
     }
     if (!keep) {
       keep = { lead: separate ? "The gap looks bigger than luck, though this is not a formal test." : "The gap is small enough to be luck.", proofs: [{ value: `${pct0(top!.values[m.id] as number)} vs ${pct0(bottom!.values[m.id] as number)}`, label: `${label(top!, dims)} and ${label(bottom!, dims)}` }], note: "Whether the same gap holds inside each player type could not be checked for this cut." };
-      andLine = separate ? "the gap looks bigger than luck, though this is not a formal test" : "the gap is small enough to be luck";
+      andLine = separate ? "the gap looks bigger than luck" : "the gap is small enough to be luck";
     }
   }
   const story = kind === "compare" && m.story && andLine ? { and: andLine, but: m.story.but, so: m.story.so } : undefined;

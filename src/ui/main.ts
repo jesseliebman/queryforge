@@ -34,6 +34,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
   return node;
 }
 
+/** One short sentence to a line, so nothing has to be read as a block. */
+const lines = (...t: string[]) => t.map((x) => el("span", { class: "line" }, `${x} `));
 const ICON: Record<Check["status"], string> = { pass: "✓", warn: "!", fail: "✕" };
 const STATUS_WORD: Record<Check["status"], string> = { pass: "Passed", warn: "Warning", fail: "Failed" };
 
@@ -336,7 +338,7 @@ function earlyVisual(x: ExecutiveSummary): HTMLElement {
 
 const sentence = (t: string) => t.replace(/\.$/, "") + ". ";
 function storyLine(f: Pick<Frame, "and" | "but" | "so">): HTMLElement {
-  return el("p", { class: "abt" }, el("span", {}, "And "), sentence(f.and), el("span", {}, "But "), sentence(f.but), el("span", {}, "So "), sentence(f.so).trim());
+  return el("p", { class: "abt" }, el("span", {}, `And ${sentence(f.and)}`), el("span", {}, `But ${sentence(f.but)}`), el("span", {}, `So ${sentence(f.so)}`.trim()));
 }
 
 /** The one card every result uses: label and status, the finding, a visual that fits the question, then the story or the reason. */
@@ -358,30 +360,29 @@ function comparisonTable(c: MeaningComparison): HTMLElement {
   return el(
     "table",
     { class: "versus", id: "versus" },
-    el("caption", {}, "Of players who joined at least 90 days ago"),
-    el("thead", {}, el("tr", {}, el("td", {}), el("th", { scope: "col" }, "Still playing after 90 days"), el("th", { scope: "col" }, "Still paying after 90 days"))),
+    el("caption", {}, "90 days after joining"),
+    el("thead", {}, el("tr", {}, el("td", {}), el("th", { scope: "col" }, "Still playing"), el("th", { scope: "col" }, "Still paying"))),
     el("tbody", {}, ...c.groups.map((g) => el("tr", {}, el("th", { scope: "row" }, g.label), cell(g.playing), cell(g.paying)))),
   );
 }
 
 function renderComparison(x: ExecutiveSummary, c: MeaningComparison, spec: QuerySpec): HTMLElement {
-  const first = c.groups[0]!;
   return answerCard(
     "kind-versus",
-    "Two meanings of “stick around”",
+    "Two meanings of “staying”",
     statusPill(x),
     "Same players, opposite winner.",
-    [el("p", { class: "pp-sub" }, "Who wins depends on which meaning you pick."), comparisonTable(c), el("p", { class: "pp-key" }, rangeText(first.playing.range, `${first.label} players still playing`)), othersLine(x, spec)],
-    storyLine({ and: "both columns count the same players", but: "Season Pass players pay up front, so still paying doesn't always mean still playing", so: "agree on the meaning before you compare channels" }),
+    [el("p", { class: "pp-sub" }, "The winner depends on the meaning."), comparisonTable(c), el("p", { class: "pp-key" }, "The small numbers are likely ranges."), othersLine(x, spec)],
+    storyLine({ and: "both count the same players", but: "Season Pass players pay up front", so: "pick the meaning first" }),
   );
 }
 
-const rangeText = (range: string, who: string) => `${range} is the likely range for the true figure for ${who}.`;
+const rangeText = (range: string, who: string) => `Likely range for ${who}: ${range}.`;
 
 function renderAnswer(x: ExecutiveSummary, spec: QuerySpec): HTMLElement {
   let visual: Child[];
   const ranged = x.people.find((p) => p.range);
-  if ((x.kind === "compare" || x.kind === "single") && x.people.length) visual = [el("p", { class: "pp-sub" }, x.perTen), peopleRows(x), ranged && el("p", { class: "pp-key" }, x.kind === "single" ? `${ranged.range} is the likely range for the true figure.` : rangeText(ranged.range, ranged.label)), othersLine(x, spec)];
+  if ((x.kind === "compare" || x.kind === "single") && x.people.length) visual = [el("p", { class: "pp-sub" }, x.perTen), peopleRows(x), ranged && el("p", { class: "pp-key" }, x.kind === "single" ? `Likely range: ${ranged.range}.` : rangeText(ranged.range, ranged.label)), othersLine(x, spec)];
   else if (x.kind === "early") visual = [earlyVisual(x)];
   else visual = [el("div", { class: "facts" }, ...x.facts.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.value), el("span", { class: "fact-l" }, f.label), el("span", { class: "fact-n" }, f.note)))), rankChart(x)];
   return answerCard(`kind-${x.kind}`, x.definition, statusPill(x), x.headline, visual, storyLine(x.frame));
@@ -465,7 +466,7 @@ function renderEvidence(plan: Extract<PlanResult, { status: "ok" }>, spec: Query
   );
 }
 
-const DIG_LABEL = "See the evidence, and what to do next";
+const DIG_LABEL = "See the evidence";
 
 function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: QuerySpec, outcome: ExecutionOutcome, brief: DecisionBrief): HTMLElement[] {
   const r = outcome.result!;
@@ -489,12 +490,12 @@ function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: Quer
 function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
   const s = c.summary;
   const numbers = [
-    { v: s.event.value, l: s.event.label, n: `${s.metricLabel}, ${s.scope}` },
-    ...(s.previous ? [{ v: s.previous.value, l: s.previous.label, n: "for comparison" }] : []),
-    ...(s.change ? [{ v: s.change, l: "Change", n: `${s.previous?.label ?? "earlier"} to ${s.event.label}` }] : []),
+    { v: s.event.value, l: s.event.label, n: "" },
+    ...(s.previous ? [{ v: s.previous.value, l: s.previous.label, n: "" }] : []),
+    ...(s.change ? [{ v: s.change, l: "Change", n: "" }] : []),
   ];
   const pill = el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "?"), "Cause not established");
-  const answer = answerCard("kind-causal", `A “why” question · ${plainName({ id: c.metricId, label: s.metricLabel })} · ${s.scope}`, pill, "The data shows what changed, not why.", [el("div", { class: "facts" }, ...numbers.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.v), el("span", { class: "fact-l" }, f.l), el("span", { class: "fact-n" }, f.n))))], storyLine(c.frame));
+  const answer = answerCard("kind-causal", `Sign-ups from ${s.scope}`, pill, "We know what changed, not why.", [el("div", { class: "facts" }, ...numbers.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.v), el("span", { class: "fact-l" }, f.l), f.n && el("span", { class: "fact-n" }, f.n))))], storyLine(c.frame));
   const [bands, steps] = renderFrame({ title: "What we know", body: [list(c.know)] }, { title: "What we don't know", body: [list(c.dontKnow)] }, c.frame.steps);
   const dig = remembered(
     "dig",
@@ -533,7 +534,7 @@ function renderBlocked(spec: QuerySpec, outcome: ExecutionOutcome): HTMLElement[
   const { headline, reason } = blockedReason(spec, outcome.checks, registry);
   const actions: HTMLElement[] = [];
   const rerun = (change: { draft?: true; without?: string[] }) => () => { if (route.kind !== "start") go({ ...route, ...change }); };
-  if (draftOnly) actions.push(el("button", { class: "btn secondary", type: "button", onclick: rerun({ draft: true }) }, "Run anyway with draft metric"));
+  if (draftOnly) actions.push(el("button", { class: "btn secondary", type: "button", onclick: rerun({ draft: true }) }, "Run the draft anyway"));
   if (blockedDims.length) actions.push(el("button", { class: "btn secondary", type: "button", onclick: rerun({ without: blockedDims }) }, `Run it without ${blockedDims.map((d) => registry.dimensions[d]!.label.toLowerCase()).join(" and ")}`));
   const cut = `${metric ? plainName(metric) : "No number chosen"}${spec.dimensions.length ? " · by " + spec.dimensions.map((d) => registry.dimensions[d]?.label.toLowerCase()).join(" and ") : ""}`;
   const pill = el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "✕"), "Not calculated");
@@ -548,7 +549,7 @@ function renderRefused(reason: string, questions: string[]): HTMLElement[] {
   const pill = el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "✕"), "No guess made");
   const [first, ...others] = questions;
   return [
-    answerCard("kind-refused", "Not answered", pill, "I can't answer that one yet.", [], el("p", { class: "why-not" }, reason)),
+    answerCard("kind-refused", "Not answered", pill, "I can't answer that one.", [], el("p", { class: "why-not" }, reason)),
     el(
       "div",
       { class: "nextq" },
@@ -565,7 +566,7 @@ function renderClarification(p: { draft: Draft; clarification: Clarification }):
     return el("button", { class: "option", type: "button", "data-metric": o.metricId, onclick: () => { if (route.kind === "question") go({ ...route, meaning: o.metricId }); } }, el("strong", {}, first), el("span", { class: "plain-def" }, rest.join(" ")));
   });
   statusEl.textContent = `This question needs a definition. ${c.prompt}`;
-  return el("div", { class: "card", id: "clarify" }, el("h2", { id: "clarify-h" }, c.prompt), el("div", { class: "choices", role: "group", "aria-labelledby": "clarify-h" }, ...options));
+  return el("div", { class: "card", id: "clarify" }, el("h2", { id: "clarify-h" }, c.prompt), el("p", { class: "do" }, "Pick one. It can change the winner."), el("div", { class: "choices", role: "group", "aria-labelledby": "clarify-h" }, ...options));
 }
 
 /** Opens the question box, ready to type in. */
@@ -589,7 +590,7 @@ function nextStep(): { lead: string; question: string } | undefined {
   if (causal && state.question === CAUSE.question) seen.add("cause");
   const metric = spec?.metrics[0];
   const byChannel = state.outcome?.result && spec!.metrics.length === 1 && spec!.dimensions.join() === "channel" && !spec!.filters.length;
-  if (!comparison && byChannel && registry.byId.get(metric!)?.maturity) return { lead: metric === "retention_d30" ? "Now ask who is still paying:" : `Now ask who is still ${metric === PLAYING ? "paying" : "playing"} instead:`, question: metric === PAYING ? STILL_PLAYING : STILL_PAYING };
+  if (!comparison && byChannel && registry.byId.get(metric!)?.maturity) return { lead: metric === "retention_d30" ? "Now ask who still pays:" : `Now ask who still ${metric === PLAYING ? "pays" : "plays"}:`, question: metric === PAYING ? STILL_PLAYING : STILL_PAYING };
   if (!seen.has("meanings")) return { lead: "Try this one:", question: FIRST.question };
   if (!seen.has("cause")) return { lead: "Now try this one:", question: CAUSE.question };
   return undefined;
@@ -600,7 +601,7 @@ function renderNext(): HTMLElement {
   const next = nextStep();
   return next
     ? el("div", { class: "nextq" }, el("p", {}, next.lead), el("button", { class: "btn lead", type: "button", id: "next-question", onclick: () => ask(next.question) }, next.question))
-    : el("div", { class: "nextq" }, el("p", {}, "You've asked all three."), el("div", { class: "ends" }, el("a", { class: "btn lead", href: CASE_STUDY }, "Read how I built this"), el("button", { class: "btn another", type: "button", id: "another", onclick: moreQuestions }, "Try another")));
+    : el("div", { class: "nextq" }, el("p", {}, "You've asked all three."), el("div", { class: "ends" }, el("a", { class: "btn lead", href: CASE_STUDY }, "How I built this"), el("button", { class: "btn another", type: "button", id: "another", onclick: moreQuestions }, "Try another")));
 }
 
 function renderResults() {
@@ -729,7 +730,7 @@ let opening: HTMLElement;
 
 /* ---------- boot ---------- */
 function mount() {
-  input = el("input", { type: "text", id: "q", placeholder: "e.g. Which channels bring us players who stick around?", "aria-label": "Ask a question about the data", autocomplete: "off", maxlength: String(MAX_QUESTION) });
+  input = el("input", { type: "text", id: "q", placeholder: "Type a question", "aria-label": "Ask a question about the data", autocomplete: "off", maxlength: String(MAX_QUESTION) });
   const form = el("form", { class: "ask", onsubmit: (e) => { e.preventDefault(); ask(input.value.trim() || FIRST.question); } }, input, el("button", { class: "btn", type: "submit" }, "Get an answer"));
 
   const header = el(
@@ -743,9 +744,9 @@ function mount() {
     ),
   );
 
-  opening = el("div", { class: "askbox" }, el("h2", { tabindex: "-1" }, "Which players stay?"), el("p", { class: "setup" }, "Moosetail Media makes a game about a space dog. A cartoon, a movie and ads all send it players. Some stay and some are gone in a week. Press a question to see who stays."), buildChips(), el("p", { class: "quiet" }, el("a", { href: CASE_STUDY }, "Read how I built this")));
+  opening = el("div", { class: "askbox" }, el("h2", { tabindex: "-1" }, "Which players stay?"), el("p", { class: "setup" }, ...lines("Moosetail Media makes a space dog game.", "A cartoon, a movie and ads bring players.", "Some leave within a week.")), el("p", { class: "do" }, "Press one to start:"), buildChips(), el("p", { class: "quiet" }, el("a", { href: CASE_STUDY }, "How I built this")));
   const main = el("main", { id: "main", tabindex: "-1", class: "single" }, opening, statusEl, resultsHost, buildMore(form));
-  const footer = el("footer", {}, "All data is synthetic, and nothing you type is sent anywhere. Your question becomes part of this page's address, so anyone you give the link to can read it. The part that reads your question is rule-based, not an LLM. No employer data or code.");
+  const footer = el("footer", {}, ...lines("All data is synthetic.", "No employer data or code.", "It's rule-based, not an LLM.", "Nothing you type is sent anywhere.", "But a link you share shows your question."));
 
   app.replaceChildren(header, main, footer);
 

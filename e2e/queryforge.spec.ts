@@ -44,11 +44,11 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await expect(status(page)).toHaveText(/needs a definition/);
     await expect(clarify.getByRole("button")).toHaveCount(3);
     await expect(results(page).locator("table")).toHaveCount(0);
-    await expect(clarify).toContainText(/Still playing 90 days/);
-    await expect(clarify).toContainText(/Still a paying player 90 days after joining/);
+    await expect(clarify).toContainText(/Still playing after 90 days/);
+    await expect(clarify).toContainText(/Still paying after 90 days/);
 
     // 3. Choose "active at day 90".
-    await clarify.getByRole("button", { name: /^Still playing 90 days after joining/ }).click();
+    await clarify.getByRole("button", { name: /^Still playing after 90 days/ }).click();
     await expect(results(page)).toBeFocused();
     await expect(status(page)).toHaveText(/^Result with caution:/);
     await expect(results(page)).toContainText(/you chose this definition/i);
@@ -57,7 +57,7 @@ test.describe("the complete visitor journey (AC-46)", () => {
     const answer = page.locator("#answer");
     await expect(page.locator("#dig")).not.toHaveAttribute("open", "");
     await expect(page.locator("#context")).toBeHidden(); // nothing but the answer until asked
-    await expect(answer.getByRole("heading", { level: 2 })).toHaveText("TV Show players are far more likely to stick around than Social Ads players.");
+    await expect(answer.getByRole("heading", { level: 2 })).toHaveText("TV Show keeps far more players.");
     // The comparison is people out of ten, with the exact rate beside it.
     await expect(answer.locator(".pp-row.lead svg.on")).toHaveCount(6);
     await expect(answer.locator(".pp-row.lag svg.on")).toHaveCount(3);
@@ -67,9 +67,9 @@ test.describe("the complete visitor journey (AC-46)", () => {
     // The story: and / but / so.
     // Everyday words on the answer; the registry name is in the evidence and the record.
     await expect(answer.locator(".eyebrow")).toContainText("Still playing after 90 days · by channel");
-    await expect(answer.locator(".pp-key").first()).toHaveText("57 to 63 is the likely range for the true figure for TV Show.");
+    await expect(answer.locator(".pp-key").first()).toHaveText("Likely range for TV Show: 57 to 63.");
     await expect(answer.locator("#others")).toHaveText("Four more channels are in the evidence.");
-    await expect(answer.locator(".abt")).toHaveText("And Free and Season Pass players both show it. But we do not know what it cost to bring each player in. So find out the cost before moving any money.");
+    await expect(answer.locator(".abt")).toHaveText("And Free and Season Pass both show it. But this data doesn't show the cost. So find the cost before moving money.");
     await expect(answer).not.toContainText(/high confidence/i);
     // One press away: two takeaways, three proportionate steps, then everything behind the answer.
     await expect(page.locator(".bands")).toBeHidden();
@@ -152,7 +152,7 @@ test.describe("the complete visitor journey (AC-46)", () => {
     await page.getByRole("button", { name: "Start over" }).focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab"); // the second one, day 90 active
-    await expect(page.getByRole("button", { name: /^Still playing 90 days after joining/ })).toBeFocused();
+    await expect(page.getByRole("button", { name: /^Still playing after 90 days/ })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(results(page)).toBeFocused();
     await expect(page.locator("#answer")).toBeVisible();
@@ -213,7 +213,7 @@ test.describe("keyboard use", () => {
   test("the draft-metric override is reachable by keyboard and moves focus to Results", async ({ page }) => {
     await example(page, EXAMPLES[6]!.question).click();
     await expect(status(page)).toHaveText(/^Blocked:/);
-    const run = page.getByRole("button", { name: "Run anyway with draft metric" });
+    const run = page.getByRole("button", { name: "Run the draft anyway" });
     await run.focus();
     await page.keyboard.press("Enter");
     await expect(results(page)).toBeFocused();
@@ -250,7 +250,7 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
         for (const h of ["What we know", "What we don't know"]) await expect(page.locator("#causal").getByRole("heading", { name: h })).toBeVisible();
         await page.locator("#evidence > summary").click();
         for (const h of ["What would establish causality", "What we can examine now"]) await expect(page.locator("#causal").getByRole("heading", { name: h })).toBeVisible();
-        await expect(results(page).locator("#answer .finding")).toHaveText("The data shows what changed, not why.");
+        await expect(results(page).locator("#answer .finding")).toHaveText("We know what changed, not why.");
         await expect(results(page)).toContainText(/Cause not established/);
         await expect(results(page).locator("li", { hasText: "Timing and baseline" })).toBeVisible();
         await expect(page.getByRole("button", { name: /Download audit record \(JSON\)/ })).toBeVisible();
@@ -332,7 +332,7 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
     for (const ex of EXAMPLES.filter((e) => e.expect !== "refused" && e.expect !== "blocked")) {
       await example(page, ex.question).click();
       if (ex.expect === "clarify") {
-        await page.getByRole("button", { name: /^Still playing 90 days after joining/ }).click();
+        await page.getByRole("button", { name: /^Still playing after 90 days/ }).click();
       }
       const where = `${ex.expect}: ${ex.question}`;
       const answer = page.locator("#answer");
@@ -340,7 +340,7 @@ test.describe("what a visitor sees for each kind of question (AC-44)", () => {
       await expect(answer.locator(".abt"), where).toContainText(/^And .+But .+So .+/);
       await expect(page.locator(".bands > section"), where).toHaveCount(2);
       await expect(page.locator(".steps3 .stepc"), where).toHaveCount(3);
-      await expect(page.locator("#dig > summary"), where).toHaveText("See the evidence, and what to do next");
+      await expect(page.locator("#dig > summary"), where).toHaveText("See the evidence");
       await page.locator("#dig > summary").click();
       // Same order on the page: answer, the evidence, takeaways, steps.
       const order = await page.evaluate(() => ["#answer", "#dig", ".bands", ".steps-wrap"].map((q) => document.querySelector(q)!.getBoundingClientRect().top));
@@ -370,7 +370,7 @@ test.describe("accessibility in a real browser, including colour contrast (AC-48
       await expect(status(page)).not.toHaveText("");
       await audit(page);
       if (ex.expect === "clarify") {
-        await page.getByRole("button", { name: /^Still playing 90 days after joining/ }).click();
+        await page.getByRole("button", { name: /^Still playing after 90 days/ }).click();
         await audit(page); // radio checked, button enabled
         await audit(page);
         await openEvidence(page);
@@ -379,7 +379,7 @@ test.describe("accessibility in a real browser, including colour contrast (AC-48
       }
     }
     await example(page, EXAMPLES[6]!.question).click();
-    await page.getByRole("button", { name: "Run anyway with draft metric" }).click();
+    await page.getByRole("button", { name: "Run the draft anyway" }).click();
     await audit(page);
   });
 });
@@ -390,7 +390,7 @@ test.describe("reflow (AC-49)", () => {
       await page.setViewportSize({ width, height: 700 });
       await visit(page);
       await page.locator(".example.lead").click();
-      await page.getByRole("button", { name: /^Still playing 90 days after joining/ }).click();
+      await page.getByRole("button", { name: /^Still playing after 90 days/ }).click();
       await openEvidence(page);
       const table = page.getByRole("region", { name: "Query result" });
       await table.focus();
@@ -398,11 +398,16 @@ test.describe("reflow (AC-49)", () => {
       await expect.poll(() => table.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
       await audit(page);
     });
-    test(`no horizontal page scroll at ${width}px, including the widest result`, async ({ page }) => {
+    test(`no horizontal page scroll at ${width}px${width === 375 ? " or 1280px" : ""}, including the widest result`, async ({ page }) => {
       await page.setViewportSize({ width, height: 700 });
       await visit(page);
       await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>("details.more").forEach((d) => (d.open = true)));
       const check = async (label: string) => {
+        if (width === 375) {
+          await page.setViewportSize({ width: 1280, height: 700 });
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${label} at 1280px`).toBeLessThanOrEqual(0);
+          await page.setViewportSize({ width, height: 700 });
+        }
         const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
         const wide = sw <= cw ? [] : await page.evaluate((limit) => [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > limit + 0.5).slice(0, 6).map((e) => `${e.tagName.toLowerCase()}.${e.className} right=${Math.round(e.getBoundingClientRect().right)}`), cw);
         expect(sw, `${label} at ${width}px; wider than the screen: ${wide.join(" | ")}`).toBeLessThanOrEqual(cw);
@@ -412,7 +417,7 @@ test.describe("reflow (AC-49)", () => {
         await example(page, ex.question).click();
         await check(ex.question);
         if (ex.expect === "clarify") {
-          await page.getByRole("button", { name: /^Still playing 90 days after joining/ }).click();
+          await page.getByRole("button", { name: /^Still playing after 90 days/ }).click();
           await check("chosen result");
           await openEvidence(page);
           await check("chosen result with the evidence open");
@@ -474,14 +479,14 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
         await expect(versus).toBeInViewport({ ratio: 1 });
         await expect(versus.locator("tbody tr").nth(0)).toHaveText(/^TV Show60%57 to 63Leads32%29 to 35$/);
         await expect(versus.locator("tbody tr").nth(1)).toHaveText(/^Social Ads34%32 to 3750%47 to 52Leads$/);
-        await expect(page.locator("#answer")).toContainText("Who wins depends on which meaning you pick.");
+        await expect(page.locator("#answer")).toContainText("The winner depends on the meaning.");
         await expect(page.locator("#answer")).toContainText("Season Pass players pay up front");
         await expect(page.locator("#answer")).not.toContainText(/worth|better/i);
 
         await page.locator("#next-question").click();
         await expect(page.locator("#answer h2")).toBeInViewport({ ratio: 1 });
         await expect(page.locator("#answer")).toContainText("Cause not established");
-        await expect(page.getByRole("link", { name: "Read how I built this" }).last()).toHaveAttribute("href", /case-studies\/queryforge\/$/);
+        await expect(page.getByRole("link", { name: "How I built this" }).last()).toHaveAttribute("href", /case-studies\/queryforge\/$/);
         await page.getByRole("button", { name: "Try another" }).press("Enter");
         await expect(page.getByLabel("Ask a question about the data")).toBeFocused();
         await expect(page.locator(".more-body button").first()).toBeInViewport({ ratio: 1 });
@@ -506,8 +511,8 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
     const own = page.locator("details.more > summary");
     await expect(own).toBeInViewport({ ratio: 1 });
     expect((await own.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await expect(page.getByRole("link", { name: "Read how I built this" })).toBeInViewport({ ratio: 1 });
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(10, 71, 173)");
+    await expect(page.getByRole("link", { name: "How I built this" })).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(255, 255, 255)");
     // Every label has to be readable against its own button, not only pass on average.
     for (const b of await page.locator(".askbox .example").all()) expect(await b.evaluate((e) => getComputedStyle(e).color)).toBe("rgb(20, 19, 17)");
     await expect(page.locator(".askbox")).not.toContainText(/worth|value|return/i);
@@ -557,10 +562,10 @@ test.describe("every screen has its own address (AC-87)", () => {
     await page.locator("#next-question").click();
     await expect(heading(page)).toHaveText("Same players, opposite winner.");
     await page.goBack();
-    await expect(heading(page)).toHaveText(/^TV Show players are far more likely/);
+    await expect(heading(page)).toHaveText(/^TV Show keeps far more players/);
     await expect(results(page)).toBeFocused();
     await page.goBack();
-    await expect(heading(page)).toHaveText(/three different things/);
+    await expect(heading(page)).toHaveText(/What counts as staying/);
     await page.goBack();
     await expect(page.locator(".askbox")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Which players stay?" })).toBeFocused();
@@ -586,7 +591,7 @@ test.describe("every screen has its own address (AC-87)", () => {
     await page.locator("[data-metric=paid_retention_d90]").click();
     expect(new URL(page.url()).search).toBe("");
     await same(() => page.reload());
-    for (const [q, press] of [[EXAMPLES[5]!.question, "Run it without player type"], [EXAMPLES[6]!.question, "Run anyway with draft metric"]] as const) {
+    for (const [q, press] of [[EXAMPLES[5]!.question, "Run it without player type"], [EXAMPLES[6]!.question, "Run the draft anyway"]] as const) {
       await page.goto("/#q=" + encodeURIComponent(q));
       await page.getByRole("button", { name: press }).click();
       await expect(results(page)).toBeFocused();
@@ -648,7 +653,7 @@ test.describe("every screen has its own address (AC-87)", () => {
     await page.goto("/#q=" + encodeURIComponent('<img src=x onerror="window.__pwned=1"> retention'));
     await expect(page.locator(".asked")).toContainText("<img src=x");
     await expect(page.locator("main img")).toHaveCount(0);
-    await expect(page.locator("footer")).toContainText("Your question becomes part of this page's address");
+    await expect(page.locator("footer")).toContainText("a link you share shows your question");
   });
 });
 
@@ -699,4 +704,35 @@ test("opening the evidence adds at most 1,500px at 345px, and says each caution 
       for (const once of [/2,609/g, /Podcast/g, /pass mix/g, /do not establish/g, /acquired player|acquisition costs/g]) expect(text.match(once), String(once)).toHaveLength(1);
     }
   }
+});
+
+/** Say less: one short sentence to a line, and every line fits a phone. The evidence is folded away, and may run on. */
+test("nothing on the main path wraps on a phone, and nothing is heavier than a heading", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page);
+  const look = (at: string) => page.evaluate((where) => {
+    const bad: string[] = [];
+    for (const e of document.querySelectorAll<HTMLElement>("header p, header a, h1, h2, main p, main button, main button strong, main summary, .plain-def, .eyebrow, .abt span, .line, .fact span, .pp-who, .pp-who small, .versus th, .versus b, .versus small")) {
+      if (!e.innerText.trim() || !e.checkVisibility() || e.closest(".more-body")) continue;
+      const style = getComputedStyle(e);
+      if (Number(style.fontWeight) > (/^H\d$/.test(e.tagName) || e.matches(".fact-v, .versus b, .pp-big") ? 650 : 500)) bad.push(`${where} is heavy: ${e.innerText}`);
+      // Boxes that hold other lines are measured line by line instead.
+      if (e.matches(".eyebrow, .abt, .setup, .option, .pp-who, .quiet")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
+      if (range.getBoundingClientRect().height > line * 1.6) bad.push(`${where} wraps: ${e.innerText}`);
+    }
+    return bad;
+  }, at);
+  const bad = await look("start");
+  await page.locator(".example.lead").click();
+  bad.push(...await look("meanings"));
+  for (const m of ["retention_d30", "paid_retention_d90", "retention_d90"]) {
+    await page.locator(`[data-metric=${m}]`).click();
+    bad.push(...await look(m));
+    if (m !== "retention_d90") await page.goBack();
+  }
+  for (const at of ["both meanings", "why"]) { await page.locator("#next-question").click(); bad.push(...await look(at)); }
+  expect(bad).toEqual([]);
 });
