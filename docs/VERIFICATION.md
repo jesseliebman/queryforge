@@ -44,6 +44,7 @@ A second test completes the same journey with the keyboard alone (Tab and Enter;
 | AC-88 | Met | unit tests over three rates and three cuts, and the E2E journey |
 | AC-89 | Met | E2E at 345px over every kind of answer. The paying comparison adds about 1,470px |
 | AC-90..92 | Met | E2E at 345x740 with axe and contrast; unit tests for the wording, tags, picture size and icon |
+| AC-93 | Met | E2E: one press on "See the SQL" shows all four queries for a why question, and each matches the saved record |
 | AC-51 | Met | typecheck, unit, build and E2E pass locally; CI runs them on every pull request |
 | AC-52 | Met | README, ARCHITECTURE, DECISIONS (ADR-012..018) and this log updated |
 

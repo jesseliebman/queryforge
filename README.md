@@ -43,7 +43,7 @@ npm run typecheck
 npm run build    # static site in dist/
 ```
 
-Suggested walkthrough (about a minute): press the yellow button, choose "Still playing 90 days after joining", then press the next yellow button and see the winner change. Open the evidence to read the checks and download the audit record. Then try the blocked "Paid at day 90 by player type".
+Suggested walkthrough (about a minute): press the blue button, choose "Still playing 90 days after joining", then press the next blue button and see the winner change. Open the evidence to see the SQL, read the checks and save the record. Then try the blocked "Paid at day 90 by player type".
 
 ## Project layout
 ```

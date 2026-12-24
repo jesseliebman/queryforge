@@ -66,7 +66,7 @@ Test column: `U` unit, `I` integration, `E` real-browser end-to-end (Playwright,
 ## G. Causal questions
 | ID | Criterion | Test |
 |---|---|---|
-| AC-32 | A causal question ("did X cause Y", "because of", "impact of") returns a four-part response: what we know, what we don't know, what would establish causality, what we can examine now | U/E |
+| AC-32 | A causal question ("did X cause Y", "because of", "impact of") returns a four-part response: what we know, what we don't know, what would establish causality, what we can examine now. The screen says it short, as clues, what would settle it and what we don't know. The record has it in full | U/E |
 | AC-33 | "What we know" and each "what we can examine now" item are computed with the governed engine over the data (before/after levels, other channels over the same period, pass mix, downstream retention), not written as static text | U |
 | AC-34 | The response never states or implies that the promotion caused the change | U |
 | AC-35 | A causal question with no identifiable period or metric is refused with guidance, not guessed | U |
@@ -128,7 +128,7 @@ Principle: the amount of detail follows the reader's intent. Level 1 is the answ
 | AC-65 | Next steps are in proportion to the evidence: economics, then cohort refresh, then an evaluation; no budget test is proposed before economics | U/E |
 | AC-66 | The visual in the middle follows the question (people, bars over time, timeline, numbers, blocked cut); counts get no people and no compare-only story | U/E |
 | AC-67 | A too-early result says when it can first and fully be measured, and is n/a, not 0% | U/E |
-| AC-69 | Every answer, including a causal one, uses the same frame in the same order: finding, visual, And / But / So, then one fold holding what holds up, what's unknown, three steps and the working. A question that is refused or blocked has no answer to frame, so it follows AC-86 instead | U/E |
+| AC-69 | Every answer, including a causal one, uses the same frame in the same order: finding, visual, And / But / So, then one fold holding what holds up, what's unknown, three steps and the rows of working. A causal answer holds four clues and what would settle it in place of the takeaways and steps. A question that is refused or blocked has no answer to frame, so it follows AC-86 instead | U/E |
 | AC-68 | A gap inside sampling noise is called too close to call, not a leader | U |
 
 ## N. Questions nobody scripted (added in release review)
@@ -169,6 +169,7 @@ Found by asking about 40 questions outside the advertised examples. Each one use
 | AC-90 | At 345x740 the opening shows one blue button, a control at least 44px tall for your own question, and a link to the case study | E |
 | AC-91 | "Who is worth paying for?" is refused, naming cost as what is missing. No opening text promises worth, value or return | U/E |
 | AC-92 | A shared link has a picture, a title and a description that are true of the app, and the tab has an icon | U |
+| AC-93 | Every answer with evidence has a "See the SQL" row, first in a list of rows that open one at a time. One press shows every query, with nothing else to open and no sideways scrolling | E |
 
 ## Out of scope for this phase
 LLM planner, backend or API keys, multiple datasets, joins, user-written SQL, authentication, saved dashboards, cost/payback metrics, real statistical causal inference.
