@@ -406,3 +406,34 @@ pre.sql { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; pad
   .versus:not(.passfree) thead td { width: 30%; } .versus th, .versus td { padding-block: 6px; } .eyebrow { margin-bottom: 2px; } .finding { margin-bottom: 4px; }
   .abt { margin-top: 10px; padding-top: 8px; } .abt span:last-child { margin-top: 2px; } .dig { margin-top: 16px; }
 }
+
+/* Two pictures. Each row carries its own name and numbers, so there is no legend, and shape does the work before colour does. */
+.picture { margin-top: 18px; } .picture h2 { margin: 0; font-size: clamp(1.25rem, 3vw, 1.75rem); font-weight: 650; line-height: 1.25; } .picture h3 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.picture .verdict { margin: 0; } .pic-note { margin: 0; color: var(--muted); font-size: 0.95rem; } .picture .as-table { margin-top: 8px; } .picture .as-table summary { min-height: 44px; padding: 10px 0; } .as-table tbody th { background: none; }
+.mo { list-style: none; margin: 10px 0; padding: 12px 14px; background: var(--tint); border-radius: 8px; }
+.mo-row { display: grid; grid-template-columns: 2.1em minmax(0, 1fr) 2.7em 5em; gap: 10px; align-items: center; min-height: 26px; font-size: 0.95rem; }
+.mo-row.asked-for { background: #fff; box-shadow: 0 0 0 1.5px var(--ink); border-radius: 4px; margin-inline: -6px; padding-inline: 6px; }
+.mo-row.out .mo-value, .mo-label { font-weight: 500; } .mo-value { text-align: right; font-variant-numeric: tabular-nums; } .mo-label { white-space: nowrap; }
+.mo-track { position: relative; height: 16px; margin-inline: 6px; } .mo-track::before { content: ""; position: absolute; left: -6px; right: -6px; top: 7.5px; height: 1px; background: #a9b7d1; }
+.mo-range { position: absolute; top: 1px; bottom: 1px; min-width: 4px; background: #6d7b93; border-radius: 3px; }
+.mo-dot { position: absolute; top: 3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); } .mo-row.out .mo-dot { background: var(--accent); border-color: var(--accent); border-radius: 0; transform: rotate(45deg); }
+.every-channel { margin: 24px 0; padding: 20px 24px; border: 1px solid var(--line); border-radius: var(--radius); }
+.switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; } .switch input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.both { list-style: none; margin: 10px 0; padding: 14px; background: var(--tint); border-radius: 8px; display: grid; gap: 14px; } .both-who { font-size: 0.95rem; color: var(--muted); } .both-who strong { color: var(--ink); font-size: 1rem; }
+.both-line { display: grid; grid-template-columns: 3.8em minmax(0, 1fr) 7.2em; gap: 10px; align-items: center; min-height: 26px; font-size: 0.95rem; }
+.both-track { position: relative; height: 14px; background: #fff; border-radius: 4px; } .both-bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; box-sizing: border-box; }
+.plays .both-bar { background: var(--accent); } .pays .both-bar { background: #fff; border: 2px solid var(--accent); }
+.both-range { position: absolute; top: 5px; height: 4px; background: var(--ink); box-shadow: 0 0 0 1px #fff; }
+.both-value { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; } .both-value small { font-size: 0.95rem; font-weight: 400; color: var(--muted); }
+.choose { margin: 6px 0 0; padding-left: 20px; } .every-channel h3 { margin-top: 12px; }
+@media (max-width: 720px) { .every-channel { padding: 16px; } .mo { padding-inline: 10px; } .both { padding: 12px; } .mo-row, .both-line { gap: 8px; } }
+@media (forced-colors: active) { .mo-range, .mo-dot, .both-bar, .both-range { forced-color-adjust: none; } }
+
+/* The visitor's own costs. */
+.picture > p { margin: 0; } .cost-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .cost-box { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.cost-box input { width: 7.5em; min-height: 44px; padding: 8px 10px; border: 1.5px solid var(--ink); border-radius: 8px; background: #fff; text-align: right; font-variant-numeric: tabular-nums; } .cost-box input[aria-invalid] { border-color: var(--fail); border-width: 2.5px; }
+.cost-out { font-size: 0.95rem; } .cost-out .both-track { display: block; margin: 8px 0 4px; } .cost-out .both-bar { background: var(--accent); } .cost-out small { display: inline-block; font-size: 0.95rem; color: var(--muted); } .cost-problem { color: var(--fail); font-weight: 500; } #cost .verdict { font-weight: 500; margin-top: 10px; }
+#cost .both + p { margin-top: 10px; } #cost .both + p + p { margin-bottom: 10px; }
+
+/* On a narrow phone the case study link moves up beside "Moosetail Media is made up.", so the byline keeps to two lines. In em, so larger text falls back to wrapping. */
+@media (min-width: 19.5em) and (max-width: 24em) { .byline { position: relative; } .top-inner .byline a { position: absolute; right: 0; bottom: calc(100% - 2px); padding: 1px 0; } }

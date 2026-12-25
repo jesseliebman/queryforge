@@ -150,6 +150,25 @@
 ## ADR-034: The next question comes before the evidence
 - On a phone it sat under the evidence button, off the first screen. It moved at every width, so the reading order and the keyboard order stay the same. At the end of the path the evidence comes first and the ways on come last.
 
+## ADR-035: The picture of a year uses the month-before rule
+- "Is this unusual?" got a sentence. The picture shows each month against the counts that rule calls ordinary, found by solving the same inequality. `readMonth` in `causal.ts` serves the picture and the written answer, so they can't disagree.
+- The bar is "normal monthly ups and downs", not "the normal range". It moves with the month before, so December's bar sits high because November was high. AC-72 also bars a normal range from fewer than three months.
+- Rejected: one fixed band across the year. It would need a second rule, and would call some months unusual that the written answer calls ordinary.
+- Months run down the page, so every label fits beside its own row at 320px.
+- **Cost:** the answer is longer, so on a phone the next question after a "why" is further down.
+
+## ADR-036: Every channel sits under the reversal, not in it
+- The reversal shows two channels and must fit a phone with the next button (AC-97). The picture of all six comes after that button and before the evidence.
+- Both pictures are plain elements and CSS. No charting library: they add about 2 kB gzipped of script.
+- The switch replaces the address instead of adding to history, so Back still leaves the screen in one press.
+- **Cost:** the picture uses four queries, and the evidence and the record still cover one result, as ADR-028 says.
+
+## ADR-037: The visitor brings the cost
+- Answers ended with "find the cost" and stopped. The data still has none, so the visitor types it, and the app only divides by the share kept that is already on screen. The boxes start empty, because an example would be read as a fact.
+- "Wins under" uses the ends of the likely ranges, the rule every other lead uses. So a channel can look cheaper and still be too close to call, and typing one cent under the limit always makes it win.
+- Typed costs may be somebody's real ones. They are an exception to ADR-029: not in the address, so a reload or a shared link starts empty.
+- **Cost:** cheapest per player kept isn't the same as worth it. What a player brings in is still unknown, and the page says so.
+
 ## Later list
 LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; user-defined metrics.
 

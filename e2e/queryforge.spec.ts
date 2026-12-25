@@ -826,6 +826,166 @@ test.describe("why questions keep size, record and cause apart (AC-72)", () => {
     });
 });
 
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+test.describe("is this month unusual? (AC-101)", () => {
+  const LABELS = ["", "Well below", "", "", "", "", "", "Well above", "", "Just below", "Well above", "Well below"];
+  for (const width of [320, 345, 390, 1280])
+    test(`twelve months, each labelled by the written rule, at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      for (const [month, verdict] of [["August", "Yes. Look into it."], ["October", "Maybe. It's only a hint."], ["June", "No. Leave it."], ["January", "No earlier month to compare."]] as const) {
+        await page.goto("/#q=" + encodeURIComponent(`Why did sign-ups change in ${month}?`));
+        const pic = page.locator("#months");
+        await expect(pic.getByRole("heading")).toHaveText(`Is ${month} unusual?`);
+        await expect(pic.locator(".verdict")).toHaveText(verdict);
+        await expect(pic.locator(".mo-label")).toHaveText(LABELS);
+        await expect(pic.locator(".asked-for .mo-name")).toHaveText(month.slice(0, 3));
+      }
+      // What is drawn agrees with the label: a labelled mark's middle is outside its bar, any other is inside. No label is cut off.
+      const drawn = await page.locator(".mo-row").evaluateAll((l) => l.map((r) => {
+        const [dot, bar, label] = [".mo-dot", ".mo-range", ".mo-label"].map((q) => r.querySelector<HTMLElement>(q));
+        const d = dot!.getBoundingClientRect(), b = bar?.getBoundingClientRect(), x = d.left + d.width / 2;
+        return { out: !!b && (x < b.left - 0.5 || x > b.right + 0.5), labelled: !!label!.textContent, fits: label!.scrollWidth <= label!.clientWidth, round: getComputedStyle(dot!).borderRadius !== "0px" };
+      }));
+      expect(drawn).toHaveLength(12);
+      for (const d of drawn) expect([d.out, !d.round, d.fits]).toEqual([d.labelled, d.labelled, true]); // the shape changes too, not only the colour
+      await page.locator("#months-table > summary").press("Enter");
+      const table = page.getByRole("region", { name: "Every month against its range" });
+      await expect(table.locator("tbody tr")).toHaveCount(12);
+      await expect(table.locator("tbody tr").last()).toHaveText(/December733.+Well below.*Back near the average before November\./);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await audit(page);
+    });
+});
+
+test.describe("who stays, and who pays? (AC-102)", () => {
+  const HASH = "/#q=" + encodeURIComponent(STILL_PAYING);
+  const paying = (page: Page) => page.locator("#every-channel .pays .both-value").allInnerTexts();
+  for (const width of [320, 345, 390, 1280])
+    test(`every channel, both ways, and the switch by keyboard, at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(HASH);
+      const pic = page.locator("#every-channel");
+      const box = page.getByRole("switch", { name: "Leave out prepaid passes" });
+      await expect(pic.locator(".both-who")).toHaveText(["TV Show 1,143 players", "App Store Search 2,317 players", "Friend Invite 498 players", "Movie Trailer 1,379 players", "Social Ads 1,593 players", "Podcast 18 players"]);
+      await expect(pic.locator(".both > li").last()).toContainText("Too few players to compare.");
+      await expect(pic.locator(".both > li").last()).not.toContainText("%");
+      await expect(pic.locator(".verdict")).toHaveText(["Most still playing: TV Show.", "Most still paying: Social Ads."]);
+      expect(await paying(page)).toEqual(["32% 29 to 35", "30% 28 to 32", "29% 25 to 33", "26% 24 to 28", "50% 47 to 52"]);
+      await pic.locator("#both-table > summary").press("Enter");
+      await audit(page);
+
+      await box.focus();
+      await page.keyboard.press("Space");
+      await expect(box).toBeChecked();
+      await expect(box).toBeFocused();
+      await expect(status(page)).toHaveText("Free players only. Most still playing: TV Show. Most still paying: too close to call.");
+      await expect(pic.locator("#both-table")).toHaveAttribute("open", "");
+      await expect(pic.locator("#both-table tbody tr").last()).toHaveText("Podcast16Too fewToo fewToo fewToo few");
+      const free = await paying(page);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await audit(page);
+
+      // The same numbers as the result that takes the passes out.
+      await page.locator("#next-question").click();
+      const third = await page.locator("#passfree tbody tr").evaluateAll((l) => l.map((r) => [...r.querySelectorAll("td:last-child b, td:last-child small")].map((e) => e.textContent).join(" ")).filter(Boolean));
+      expect([...free].sort()).toEqual([...third].sort());
+    });
+
+  test("the switch survives reload and a shared link, and Back leaves in one press", async ({ page, context }) => {
+    await visit(page);
+    await page.goto(HASH);
+    const box = page.locator("#passes-out");
+    await box.check();
+    expect(page.url()).toContain("passes=out");
+    await page.reload();
+    await expect(box).toBeChecked();
+    const other = await context.newPage();
+    await other.goto(page.url());
+    await expect(other.locator("#every-channel .verdict").last()).toHaveText("Most still paying: too close to call.");
+    await box.uncheck();
+    expect(page.url()).not.toContain("passes");
+    await page.goBack();
+    await expect(page.locator(".askbox")).toBeVisible();
+    // It means nothing on any other question.
+    await other.goto("about:blank");
+    await other.goto("/#q=" + encodeURIComponent(EXAMPLES[1]!.question) + "&passes=out");
+    await expect(other.locator(".askbox")).toBeVisible();
+  });
+});
+
+test.describe("what would a player have to cost? (AC-103)", () => {
+  const HASH = `/#q=${encodeURIComponent(HERO.question)}&meaning=retention_d90`;
+  const box = (page: Page, c: string) => page.getByRole("textbox", { name: `Your cost per player for ${c}, in dollars` });
+  for (const width of [320, 345, 390, 1280])
+    test(`the visitor's own costs, by keyboard, at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(HASH);
+      const cost = page.locator("#cost");
+      const verdict = page.locator("#cost-verdict");
+      await expect(cost.getByRole("textbox")).toHaveCount(5); // none for the channel with 18 players
+      for (const b of await cost.getByRole("textbox").all()) { await expect(b).toHaveValue(""); expect(await b.getAttribute("placeholder")).toBeNull(); }
+      await expect(cost).not.toContainText(/\$\d/);
+      await expect(cost).toContainText("This data has no costs.");
+      await expect(cost).toContainText("Type yours, per player.");
+      await expect(cost).toContainText("Cheapest isn't always worth it.This data can't say what players bring in.");
+      await expect(cost.locator("li").last()).toHaveText("Podcast 18 playersToo few players to work it out.");
+      await audit(page);
+
+      await box(page, "TV Show").focus();
+      await page.keyboard.type("6");
+      await expect(verdict).toHaveText("Type one more to compare.");
+      for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+      await expect(box(page, "Social Ads")).toBeFocused();
+      await page.keyboard.type("4");
+      await expect(verdict).toHaveText("Your numbers: TV Show wins.");
+      await expect(cost.locator("li").first()).toContainText("$9.95 per player kept");
+      // The flip is where the page says it is.
+      const ads = cost.locator("li").nth(4);
+      const limit = Number((await ads.locator(".cost-wins").innerText()).match(/^Wins under \$([\d.]+) a player\.$/)![1]);
+      await box(page, "Social Ads").fill((limit - 0.01).toFixed(2));
+      await expect(verdict).toHaveText("Your numbers: Social Ads wins.");
+      await box(page, "Social Ads").fill((limit + 0.01).toFixed(2));
+      await expect(verdict).toHaveText("Your numbers: too close to call.");
+      await box(page, "Social Ads").press("Tab");
+      await expect(status(page)).toHaveText("Your numbers: too close to call.");
+
+      await box(page, "Friend Invite").fill("4,50");
+      await expect(box(page, "Friend Invite")).toHaveAttribute("aria-invalid", "true");
+      await expect(cost).toContainText("Type a number, like 4.50.");
+      for (const c of ["TV Show", "App Store Search", "Friend Invite", "Movie Trailer", "Social Ads"]) await box(page, c).fill("1,000,000");
+      await page.locator("#cost-table > summary").press("Enter");
+      await expect(page.locator("#cost-table tbody tr")).toHaveCount(6);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await audit(page);
+    });
+
+  test("costs stay out of the address, the record and storage, and a reload starts empty", async ({ page }) => {
+    await page.goto(HASH);
+    const url = page.url();
+    await box(page, "TV Show").fill("7.77");
+    await box(page, "Social Ads").fill("0");
+    await expect(page.locator("#cost-verdict")).toHaveText("Your numbers: Social Ads wins.");
+    await expect(page.locator("#cost li").first()).toContainText("Can't win at these costs.");
+    expect(page.url()).toBe(url);
+    expect(await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length)).toBe(0);
+    await openEvidence(page);
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.locator("#dl-json").click()]);
+    expect(readFileSync(await dl.path(), "utf8")).not.toContain("7.77");
+    await page.reload();
+    await expect(box(page, "TV Show")).toHaveValue("");
+  });
+
+  test("it's there for who stays and who pays by channel, and nowhere else", async ({ page }) => {
+    for (const [hash, n] of [[`q=${encodeURIComponent(HERO.question)}&meaning=paid_retention_d90`, 1], [`q=${encodeURIComponent(HERO.question)}&meaning=retention_d30`, 1], ["q=" + encodeURIComponent(STILL_PAYING), 0], ["q=" + encodeURIComponent(PAYING_WITHOUT_PASSES), 0], ["q=" + encodeURIComponent(EXAMPLES[1]!.question), 0], ["q=" + encodeURIComponent(EXAMPLES[2]!.question), 0]] as const) {
+      await page.goto("about:blank");
+      await page.goto("/#" + hash);
+      await expect(page.locator("#answer")).toBeVisible();
+      await expect(page.locator("#cost"), hash).toHaveCount(n);
+    }
+  });
+});
+
 test.describe("the first screen says whose demo it is (AC-95)", () => {
   for (const [width, height] of [[345, 740], [390, 844]] as const)
     test(`the line, the case study and the first button all show at ${width}px, and on a shared link`, async ({ page }) => {
@@ -843,6 +1003,23 @@ test.describe("the first screen says whose demo it is (AC-95)", () => {
         await audit(page);
       }
     });
+});
+
+test("the line about whose demo it is takes two lines on every phone, and its link covers nothing (AC-95)", async ({ page }) => {
+  for (const width of [320, 345, 375, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+    await visit(page);
+    const got = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const line = document.querySelector("#byline")!, link = line.querySelector("a")!.getBoundingClientRect();
+      const boxes = (n: Node) => { const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()]; };
+      const words = [...boxes(document.querySelector(".made-up")!), ...boxes(line.firstChild!), ...boxes(document.querySelector(".top-inner > a")!)];
+      const tops = new Set([...boxes(line.firstChild!), ...boxes(line.querySelector("a")!)].map((r) => Math.round(r.top)).filter((t) => t >= line.getBoundingClientRect().top - 2));
+      return { lines: tops.size, covered: words.some((w) => w.left < link.right && w.right > link.left && w.top + 3 < link.bottom && w.bottom - 3 > link.top) };
+    });
+    expect(got, `${width}px`).toEqual({ lines: 2, covered: false });
+    await audit(page);
+  }
 });
 
 test("each caution on an answer says what it is, in one sentence (AC-96)", async ({ page }) => {
