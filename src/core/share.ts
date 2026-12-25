@@ -19,6 +19,6 @@ export const printed = (r: Report) => [...new Set([...r.panels.flatMap((p) => p.
 
 /** The private numbers a report would give away, in its charts and tables or in its words. Empty means it's safe to send. */
 export function leaks(launch: Launch, report: Report, ledger: Ledger): Entry[] {
-  const words = [report.headline, report.might, report.panelNote, ...report.notCovered, ...report.grids.flatMap((g) => [g.title, g.note, ...g.rows.map((r) => r.label)]), ...report.leads.flatMap((l) => [l.label, l.what, l.next])].join("\n");
+  const words = [report.headline, report.might, report.decide ?? "", report.panelNote, ...report.notCovered, ...report.grids.flatMap((g) => [g.title, g.note, ...g.rows.map((r) => r.label)]), ...report.leads.flatMap((l) => [l.label, l.what, l.next])].join("\n");
   return [...new Set([...printed(report).map((id) => ledger.get(id)).filter((e) => isPrivate(launch, e)), ...privateIn(launch, words, ledger)])];
 }

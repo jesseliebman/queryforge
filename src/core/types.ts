@@ -49,7 +49,7 @@ export interface Launch {
   /** The outside company that gets its own copy, if there is one. */
   partner?: string;
   /** What a visitor can break: the source that loads late, a query for a column that isn't there, and a file somebody sends. */
-  trials: { late: string; bad: { ask: string; hint: string; query: Query }; file?: string };
+  trials: { late: string; bad: { ask: string; hint: string; query: Query }; file?: string; /** One store's day to make strange: the total it should come to. */ odd?: { table: string; store: string; day: string; column: string; total: number } };
 }
 
 export interface Run { id: string; queries: Query[]; paste: string; window: { start: string; end: string } }
@@ -66,7 +66,7 @@ export interface Way { id: string; label: string; bars: { label: string; entry: 
 export interface Compare { title: string; /** The name to follow from one way to the next. */ follow: string; ways: Way[]; note: string }
 /** One thing the email can lead with. The person picks; the tool doesn't. */
 export interface Lead { id: string; label: string; what: string; next: string }
-export interface Report { headline: string; might: string; panels: Bars[]; /** Each panel gets its own scale, because they cover different lengths of time. */ ownScale?: boolean; panelNote: string; trend?: Trend; /** The first table with the columns that stay inside. Only our own copy prints it. */ inside?: Grid; compare?: Compare; grids: Grid[]; notCovered: string[]; leads: Lead[] }
+export interface Report { headline: string; might: string; /** What would change a decision, and that this alone shouldn't. */ decide?: string; panels: Bars[]; /** Each panel gets its own scale, because they cover different lengths of time. */ ownScale?: boolean; panelNote: string; trend?: Trend; /** The first table with the columns that stay inside. Only our own copy prints it. */ inside?: Grid; /** One line in words that stays inside. An `entry` is a number people can press. */ ours?: (string | { entry: string })[]; compare?: Compare; grids: Grid[]; notCovered: string[]; leads: Lead[] }
 
 /** Counted by our tracking, passed on by someone else, or a rate that hints without proving. */
 export type Kind = "Counted" | "As reported" | "A hint";
@@ -78,6 +78,11 @@ export interface Drill { filter: string; only: string[]; by: string[]; start: Ch
 /** One version of the checked numbers, for one group of readers. */
 export interface Output { id: string; label: string; who: string; /** The follow-up that has to be added first. */ with?: string; drill?: Drill }
 
+/** Something nobody has decided yet: who should, and what they'd need to know. */
+export interface Undecided { decides: string; note: string }
+/** The product side of the build brief. A string is known. Anything else is still to be decided. */
+export interface Plan { who: string; decision: string; refresh: string | Undecided; owner: string | Undecided; cost: string | Undecided; worked: string | Undecided }
+
 /** Everything that belongs to one launch: its sources and queries, its made-up rows, its math, and its words. */
 export interface Kit {
   launch: Launch;
@@ -85,5 +90,6 @@ export interface Kit {
   report: (results: Results) => { ledger: Ledger; checks: Check[]; report: Report };
   /** The first one is the report. */
   outputs: Output[];
+  plan: Plan;
   words: { name: string; question: string; problem: string; connect: string; emailSubject: string; emailUnknown: string };
 }

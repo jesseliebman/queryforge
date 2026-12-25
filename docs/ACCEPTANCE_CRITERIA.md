@@ -51,3 +51,11 @@ U: unit test. E: real-browser test.
 | WH-01 | The first screen says what goes in, what comes out and why it's hard | E |
 | WH-02 | Each step says whether AI, a rule or a person acts. AI's part is always said to be done ahead of time | E |
 | WH-03 | Once the pilot's files pass, it shows what it shares with the game launch and what changed. It doesn't repeat the six steps | E |
+| CK-01 | A newer version that takes the credit away counts in both credit queries. An assist beside a credited row doesn't take the credit, and the old form of the query is stopped | U |
+| CK-02 | A store's day outside its own usual range warns without stopping, names the store, day, number and range in the check and under the headline, and says who leads without it. The normal data doesn't trip it | U, E |
+| CK-03 | The pilot's headline is the three-week change, worked out from the data and held to the luck rule. It says how much the newest players could matter | U, E |
+| CK-04 | The cost per store visitor is only on our copy, and says when luck could explain the change | U, E |
+| CK-05 | The game's report says what answer would change the decision, and the store named follows the data | U, E |
+| CK-06 | The build brief says who it's for and what it decides. Anything undecided says so, and who should decide | U |
+| CK-07 | The email check reads spelled-out amounts and plain cause words, and says what it can't catch | U, E |
+| CK-08 | At 345 and 320 pixels every number in the pilot's file cards and weekly tables shows whole, and a wrong pick answers beside the card that was pressed | E |

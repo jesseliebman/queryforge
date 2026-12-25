@@ -9,9 +9,9 @@ import { type Intake, intake } from "../core/intake";
 import { type Ledger, strays, whole } from "../core/ledger";
 import { land, MISTAKES } from "../core/inbox";
 import { isPrivate, privateIn, sourcesOf } from "../core/share";
-import { badColumn, halfFile, lastWeek, lateSource } from "../core/trials";
+import { badColumn, halfFile, lastWeek, lateSource, oddDay } from "../core/trials";
 import type { Choice, Compare, Kit, Launch, Meaning, Report, Results } from "../core/types";
-import { draftEmail } from "../core/email";
+import { BLIND, causes, draftEmail } from "../core/email";
 import { KITS } from "../launches";
 import { type Child, el } from "./dom";
 import { drillView, gridTable, type Num } from "./drill";
@@ -165,18 +165,18 @@ function check(): Child[] {
         () => { state.file = null; }, sheet ? () => peek("The query result", sheet.columns, sheet.rows.map((x) => x.map((c) => (c === null ? "" : String(c)))), () => download("results.csv", sheet.csv, "text/csv")) : null),
       ...files.map((t) => need(t.label, t.file.format.toUpperCase(), state.files[t.name], button(`Use ${t.file.name}`, () => take(fileText(t)), "btn small"),
         () => { delete state.files[t.name]; }, () => peek(t.label, t.file.heads, (state.files[t.name]?.rows.length ? state.files[t.name]! : takeFile(t, fileText(t), launch.window)).rows.map((x) => t.columns.map((c) => x[c.name]!)), () => download(t.file.name, fileText(t), t.file.format === "pdf" ? "application/pdf" : "text/csv")))));
-    const fix = () => { if (state.file && !state.file.ok && state.sheet) state.file = intake(state.sheet.csv, r); for (const t of files) if (state.files[t.name]?.ok === false) state.files[t.name] = takeFile(t, fileText(t), launch.window); state.tried = ""; render(); };
+    const fix = () => { if (state.file && state.sheet && (!state.file.ok || state.tried)) state.file = intake(state.sheet.csv, r); for (const t of files) if (state.files[t.name]?.ok === false) state.files[t.name] = takeFile(t, fileText(t), launch.window); state.tried = ""; render(); };
     const fixable = files.some((t) => state.files[t.name]?.ok === false) || !!state.sheet;
     const passed = all.filter((c) => c.status === "pass"), loud = all.filter((c) => c.status !== "pass").sort((a, b) => Number(b.status === "fail") - Number(a.status === "fail"));
     out.replaceChildren(...(state.tried ? [el("p", { class: "tried" }, el("strong", {}, `You tried: ${state.tried}.`))] : []),
       loud.length ? checkList(loud) : "",
       stopped ? el("div", {}, el("p", { class: "problem" }, "No report until this is fixed."), fixable ? row(button("Use the right file", fix)) : null)
-        : h.ready ? row(button("See the report", () => go("report")))
+        : h.ready ? row(button("See the report", () => go("report")), state.tried && state.sheet ? button("Use the right file", fix, "btn secondary") : null)
         : all.length ? el("p", { class: "hint" }, `Still waiting for ${waiting.join(" and ")}.`) : "",
       passed.length ? el("details", { class: "more" }, el("summary", {}, `${passed.length} ${passed.length === 1 ? "check" : "checks"} passed`), checkList(passed)) : "");
     paintNav();
     if (lost) (out.querySelector<HTMLElement>(".btn") ?? needs.querySelector<HTMLElement>("li:not(.ok) .btn") ?? needs.querySelector<HTMLElement>(".btn"))?.focus();
-    if (all.length) say(stopped ? "A check stopped the report." : h.ready ? `${all.length} checks done. The report is ready.` : `Still waiting for ${waiting.join(" and ")}.`);
+    if (all.length) say(stopped ? "A check stopped the report." : h.ready ? `${all.length} checks done. The report is ready.${loud.length ? ` Careful: ${loud.map((c) => c.label).join(". ")}.` : ""}` : `Still waiting for ${waiting.join(" and ")}.`);
   };
   /** One file. Whatever state it's in, it can be looked at, and once it's in it can be taken out again. */
   const need = (label: string, format: string, got: Intake | FileIn | null | undefined, use: HTMLElement, remove: () => void, look: (() => void) | null) =>
@@ -211,7 +211,8 @@ function check(): Child[] {
     el("details", { class: "trials", open: !!state.tried }, el("summary", {}, el("h3", {}, "Try to break it")), el("p", { class: "hint" }, "Hand it a bad file and see if it notices."), row(
       trial("Last week's file", async () => (await loadDesk(launch, route.kit.data))(lastWeek(launch, route.add).paste).csv),
       trial("Data that stops a day early", async () => (await sideDesk(launch, lateSource(launch, route.kit.data())))(r.paste).csv),
-      trial("A download that stopped partway", async () => halfFile((await loadDesk(launch, route.kit.data))(r.paste).csv)))),
+      trial("A download that stopped partway", async () => halfFile((await loadDesk(launch, route.kit.data))(r.paste).csv)),
+      launch.trials.odd ? trial("A day with two extra zeros", async () => (await sideDesk(launch, oddDay(launch, route.kit.data())))(r.paste).csv) : null)),
   ];
 }
 
@@ -264,13 +265,14 @@ function email(report: Report, ledger: Ledger): HTMLElement {
     const test = () => {
       const bad = strays(text.value, ledger, allowed);
       const inside = launch.partner ? privateIn(launch, text.value, ledger) : [];
-      verdict.className = `verdict ${bad.length || inside.length ? "bad" : "good"}`;
-      verdict.textContent = inside.length ? `Not for ${launch.partner}: ${inside.map((e) => `${e.text} (${sourcesOf(launch, e).find((t) => t.internal)!.label.toLowerCase()})`).join(", ")}` : bad.length ? `Not in the report: ${bad.join(", ")}` : "Every number here is in the report.";
+      const claims = causes(text.value), said = [inside.length ? `Not for ${launch.partner}: ${inside.map((e) => `${e.text} (${sourcesOf(launch, e).find((t) => t.internal)!.label.toLowerCase()})`).join(", ")}` : "", bad.length ? `Not in the report: ${bad.join(", ")}` : "", claims.length ? `The report can't show why something happened. Check: ${claims.join(", ")}` : ""].filter(Boolean);
+      verdict.className = `verdict ${said.length ? "bad" : "good"}`;
+      verdict.textContent = said.join(". ") || "Every number here is in the report.";
     };
     text.addEventListener("input", test);
     test();
     const copied = el("span", { class: "hint", role: "status" });
-    out.replaceChildren(el("label", { for: "email" }, "Change anything you like."), text, verdict,
+    out.replaceChildren(el("label", { for: "email" }, "Change anything you like."), text, verdict, el("p", { class: "hint" }, BLIND),
       row(button("Copy the email", () => void navigator.clipboard.writeText(text.value).then(() => { copied.textContent = "Copied."; }, () => { text.select(); copied.textContent = "Select and copy it yourself. Your browser didn't allow it."; }), "btn secondary"), copied),
       el("p", { class: "hint" }, "Nothing is sent from here."));
   };
@@ -357,6 +359,7 @@ function reportStep(): Child[] {
       title(report.headline),
       el("p", { class: "voice" }, report.might),
       careful.length ? checkList(careful) : null,
+      report.decide ? el("p", { class: "decide" }, report.decide) : null,
       el("div", { class: "panels" }, ...report.panels.map((p, i) => el("section", { class: "panel" }, el("h3", {}, p.title), el("ul", {}, ...p.bars.map((b) => el("li", {}, el("span", { class: "bar-name" }, b.label), el("span", { class: "track", "aria-hidden": "true" }, bar(ledger.get(b.entry).value, max[i]!)), num(ledger, b.entry))))))),
       el("p", { class: "hint" }, report.panelNote, el("span", { class: "no-print" }, " Press any number to see where it comes from.")),
       el("section", { class: "cannot" }, el("h3", {}, "What this report can't tell you"), el("ul", { class: "plain" }, ...report.notCovered.map((n) => el("li", {}, n)))),

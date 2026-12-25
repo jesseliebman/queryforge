@@ -22,7 +22,7 @@ Each step says who acts: AI, a rule or a person. AI's part was done ahead of tim
 
 The ads team has its own version, with spend. An ad is called cheapest only if it beats every other ad, counting the people whose link had no campaign against it.
 
-**The build brief** is for when people keep asking: the sources, joins, rules, checks, definitions and SQL that a team would need to automate it.
+**The build brief** is for when people keep asking: who it's for, what it decides and what is still to be decided, then the sources, joins, rules, checks, definitions and SQL a team would need to automate it.
 
 ## The partner pilot
 A second, shorter demo with its own question: **what can we send the partner?** It has two steps.
@@ -34,7 +34,7 @@ A second, shorter demo with its own question: **what can we send the partner?** 
 - **A drilldown** filters by date, channel and row. Every number still opens its formula and source.
 - **What carries over** is shown once the files pass: the same process as the game, with different sources and readers.
 
-"Try to break it" on steps 3 and 5 of the game lets a visitor hand over something wrong: a missing column, last week's file, data that stops a day early or a half download. The pilot hides a day missing, last week's file or a wrong total. The ordinary checks catch each one.
+"Try to break it" on steps 3 and 5 of the game lets a visitor hand over something wrong: a missing column, last week's file, data that stops a day early, a half download or a day with two extra zeros. The pilot hides a day missing, last week's file or a wrong total. The ordinary checks catch each one. The extra zeros only warn, because a strange day can be true.
 
 ## What is real and what is simulated
 | Part | Status |

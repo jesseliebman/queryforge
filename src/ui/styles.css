@@ -318,3 +318,27 @@ dialog.receipt::backdrop { background: rgb(20 19 17 / 0.55); }
 @media print { .copy, .copy.ours { border: 0; padding: 0; box-shadow: none; } }
 /* On a phone the last column holds the number a finding rests on, so the table is tightened until it fits. */
 @media (max-width: 520px) { .copy .findings > .finding-row > .table-wrap :is(th, td) { padding-inline: 5px; } .copy .findings .chip { display: inline-block; margin-left: 0; white-space: normal; } }
+/* Three weeks and up to nine measures: on its side it fits a phone, on both copies. */
+.week-table tbody th { white-space: nowrap; }
+@media screen and (max-width: 900px) {
+  .week-table table { display: grid; grid-auto-flow: column; grid-template: repeat(var(--measures), auto) / minmax(0, 1fr) repeat(var(--weeks), auto); }
+  .week-table :is(thead, tbody, tr) { display: contents; }
+  .week-table :is(th, td) { display: flex; align-items: center; min-width: 0; padding: 7px 3px; border-bottom: 1px solid var(--line); }
+  .week-table thead th.n, .week-table thead th { justify-content: flex-start; text-align: left; line-height: 1.25; }
+  .week-table tbody :is(th, td) { justify-content: flex-end; text-align: right; }
+  .week-table tbody th { min-width: 0; white-space: normal; }
+  .week-table tr > :first-child { align-items: flex-end; border-bottom: 2px solid var(--ink); font-size: 15px; }
+  .week-table .grid tr > :not(:first-child):not(:last-child) { border-bottom: 1px solid var(--line); }
+  .week-table tr > :last-child { border-bottom: 0; }
+}
+@media screen and (max-width: 520px) {
+  .week-table tbody th { width: 0; min-width: 100%; }
+  .week-table thead th { font-size: 14px; }
+  .week-table .number { min-width: 0; padding: 1px 2px; font-size: 16px; }
+  /* A file's own total has to be readable to the last digit. */
+  .page { padding-inline: 0; } .page table { font-size: 14px; } .page th { font-size: 14px; } .page :is(th, td) { padding-inline: 5px; }
+}
+@media screen and (max-width: 340px) { .week-table :is(th, td) { padding-inline: 1px; } .week-table thead th { font-size: 13px; } .week-table .number { font-size: 15px; padding-inline: 1px; } }
+.landed .tried { margin: 0; }
+.only-us .number { padding-inline: 0; }
+.decide { margin: 0 0 22px; } .checks + .decide { margin-top: 20px; }

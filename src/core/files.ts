@@ -1,5 +1,5 @@
 import { parseCsv, toCsv } from "./csv";
-import { days } from "./dates";
+import { days, short } from "./dates";
 import { readPdf, writePdf } from "./pdf";
 import type { Cell, Check, FileShape, Launch, Table } from "./types";
 
@@ -35,7 +35,7 @@ export function takeFile(t: FileTable, text: string, window: Launch["window"]): 
   const rows = lines.map((r) => Object.fromEntries(t.columns.map((c, i) => [c.name, r[at[i]!] ?? ""])));
   const day = t.columns.find((c) => c.means === "day")!.name;
   const has = new Set(rows.map((r) => r[day])), want = days(window), lost = want.filter((d) => !has.has(d));
-  if (lost.length) return stop("dates", `${t.label}: days are missing`, `Nothing for ${lost.length > 3 ? `${lost.length} days` : lost.join(", ")}. The report runs to ${window.end}.`);
+  if (lost.length) return stop("dates", `${t.label}: days are missing`, `${lost.length > 3 ? `${lost.length} days are` : `${lost.map(short).join(" and ").replace(/ and (?=.* and )/g, ", ")} ${lost.length === 1 ? "is" : "are"}`} missing. The report needs every day through ${short(window.end)}.`);
   for (const col of t.file.sums) {
     const i = t.columns.findIndex((c) => c.name === col), head = t.file.heads[i]!;
     const sum = rows.reduce((s, r) => s + Number(r[col]), 0), says = Number(total?.[at[i]!]);
