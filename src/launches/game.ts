@@ -216,11 +216,11 @@ function bySource(sources: Source[], untracked: { people: Entry }[]): { picture:
   const bars = (xs: Source[], key: "links" | "people" | "rate") => xs.map((s) => ({ label: s.name, entry: s[key].id }));
   return {
     picture: {
-      title: "Which source would you put more into?", follow: busy.name,
+      title: "Which source brings people to a store?", follow: busy.name,
       ways: [
-        { id: "links", label: "Clicks on our links", bars: bars(links, "links"), verdict: verdict(topLinks, "got the most."), then: `You'd put more into ${names(topLinks)}. But a click on a link isn't a visit to a store.` },
+        { id: "links", label: "Clicks on our links", bars: bars(links, "links"), verdict: verdict(topLinks, "got the most."), then: "But a click on a link isn't a visit to a store." },
         { id: "people", label: "People who reached a store", bars: bars(people, "people"), verdict: verdict(topPeople, "brought the most."), then: topPeople.length > 1 ? "Luck could explain the gap, so this can't pick one." : "But it may only bring more because more people clicked." },
-        { id: "rate", label: "Out of 100 clicks", bars: bars(rate, "rate"), verdict: `${verdict(topRate, "did best.")}${last ? ` ${busy.name} came last.` : ""}`, then: last ? `Now you'd look hard at ${busy.name} before you put in more.` : `Now you'd look at ${names(topRate)} first.` },
+        { id: "rate", label: "Out of 100 clicks", bars: bars(rate, "rate"), verdict: `${verdict(topRate, "did best.")}${last ? ` ${busy.name} came last.` : ""}`, then: `Look closer at ${last ? busy.name : names(topRate)} first. This leaves out cost, which we only have for the ads.` },
       ],
       note: `The thin line is how far luck alone could move a number, 19 times out of 20.${untracked.length ? ` Another ${untracked.map((u) => u.people.text).join(" and ")} people reached a store with no tracked source.` : ""}`,
     },

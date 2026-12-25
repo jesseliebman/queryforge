@@ -65,6 +65,9 @@ describe("which source is best, counted three ways", () => {
   it("goes from an obvious winner to last place, and won't pick between two that are close", () => {
     const c = game.report(results).report.compare!;
     expect(c.follow).toBe("Social ads");
+    // Only the ads have a cost, so nothing here says where to put money.
+    expect([c.title, ...c.ways.map((w) => w.then)].join(" ")).not.toMatch(/put more|put in more/i);
+    expect(c.ways[2]!.then).toBe("Look closer at Social ads first. This leaves out cost, which we only have for the ads.");
     expect(c.ways.map((w) => w.verdict)).toEqual(["Social ads got the most.", "Creator videos and Social ads are too close to call.", "Email did best. Social ads came last."]);
     expect(c.ways.map((w) => w.bars.findIndex((b) => b.label === c.follow))).toEqual([0, 1, 4]);
   });

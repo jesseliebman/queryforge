@@ -166,6 +166,7 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   await expect(h2(page)).toHaveText(/^Last week, \d+ out of 100 people who started the free level/);
   await expect(page.locator(".sheet")).not.toContainText(/ad spend|on ads/i);
   await expect(page.locator(".secret")).toHaveCount(0);
+  await expect(page.locator(".copy .panel")).toContainText("the newest players may still go");
   // Two days tie for the highest, and both are named.
   await expect(page.locator(".marks")).toHaveText("Highest: 123 on May 18 and May 21. Newest: 120 on May 24.");
   await expect(page.locator(".day.marked")).toHaveCount(3);

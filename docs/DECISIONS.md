@@ -274,3 +274,7 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 - Next steps no longer assume the cause. "See what gets in the way" is now "see if anything gets in the way".
 - **Limit:** giving every loose person to the rival is the worst case, so it will sometimes hold back a true winner.
 - **Cost:** finishing the level isn't in the channel table any more. It pushed the rate off a phone's screen. The drilldown still has it for each channel.
+
+## ADR-055: A question the data can answer, and a count that isn't final
+- "Which source would you put more into?" needs a cost for every source, and only the ads have one. It now asks which source brings people to a store. ADR-051's three ways of counting and its twist are the same.
+- Some of the pilot's players go to a store the day after they start, so the newest ones haven't had their chance. The page, the drilldown and the email now say so. Rejected: leaving the last day out, because the week would no longer match Skyhoof's.
