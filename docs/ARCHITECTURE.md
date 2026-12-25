@@ -27,5 +27,8 @@ made-up rows ─> desk: SQLite in the browser <───────────
 - A launch with a `partner` has two steps instead of six, drawn by `src/ui/partner.ts`. `src/core/inbox.ts` makes its files, one of them wrong, and the ordinary checks judge them.
 - A `Kit` lists its `outputs`. The first is the report. One with a `drill` makes a new page and a new ledger for every choice, so its numbers have receipts too.
 
+## Which players stay?
+`src/players/` holds the made-up players, the question reader and the checks, with no page code. `answer.ts` is what the current app calls: `flip()` for the opening picture and `answer()` for a typed question. `src/ui/stay.ts` draws both and only loads when somebody opens it. It has nothing to do with the launches or the SQL tool: the SQL it shows says what was counted, and the counting is done in TypeScript.
+
 ## Two apps, one deploy
-`npm run build` builds the current app to `dist/`, then the earlier one to `dist/second-version/`, then `scripts/check-build.mjs` checks that each is where it should be. The two share no code. The type check, unit tests and browser tests cover both. How the earlier one works, and the AC numbers in its tests, are in this folder's files at commit efc26fa.
+`npm run build` builds the current app to `dist/`, then the earlier one to `dist/second-version/`, then `scripts/check-build.mjs` checks that each is where it should be. The earlier one has its own screens, and both use the rules and made-up players in `src/players/`. The type check, unit tests and browser tests cover both. How the earlier one works, and the AC numbers in its tests, are in this folder's files at commit efc26fa.

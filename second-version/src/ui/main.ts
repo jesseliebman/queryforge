@@ -1,23 +1,23 @@
 import "./styles.css";
-import { AuditRecord, auditToMarkdown, buildCausalAudit, buildResultAudit } from "../core/audit";
-import type { DecisionBrief } from "../core/brief";
-import { buildBrief } from "../core/brief";
-import { analyzeCausal, monthlyPicture, type CausalResponse, type MonthPoint } from "../core/causal";
-import { buildExecutive, cohortComposition, plainName, type ContextItem, type ExecutiveSummary, type Frame } from "../core/executive";
-import { blockedReason } from "../core/frame";
-import { bothMeasures, compareMeanings, PAYING, PLAYING, withoutPasses, type MeaningCell, type MeaningComparison, type PassFreeComparison } from "../core/compare";
-import { generatePlayers } from "../core/data";
-import { runQuery } from "../core/execute";
-import { fmt, fmtRange } from "../core/format";
-import { RuleBasedPlanner, type Clarification, type Draft, type Planner, type PlanResult } from "../core/planner";
-import { isEffectivelyDraft, registry } from "../core/registry";
-import { nearestCauseQuestions } from "../core/nearest";
-import { metricSql } from "../core/sql";
-import { MIN_SAMPLE } from "../core/validate";
-import type { Check, ExecutionOutcome, QueryResult, QuerySpec } from "../core/types";
+import { AuditRecord, auditToMarkdown, buildCausalAudit, buildResultAudit } from "../../../src/players/audit";
+import type { DecisionBrief } from "../../../src/players/brief";
+import { buildBrief } from "../../../src/players/brief";
+import { analyzeCausal, monthlyPicture, type CausalResponse, type MonthPoint } from "../../../src/players/causal";
+import { buildExecutive, cohortComposition, plainName, type ContextItem, type ExecutiveSummary, type Frame } from "../../../src/players/executive";
+import { blockedReason } from "../../../src/players/frame";
+import { bothMeasures, compareMeanings, PAYING, PLAYING, withoutPasses, type MeaningCell, type MeaningComparison, type PassFreeComparison } from "../../../src/players/compare";
+import { generatePlayers } from "../../../src/players/data";
+import { runQuery } from "../../../src/players/execute";
+import { fmt, fmtRange } from "../../../src/players/format";
+import { RuleBasedPlanner, type Clarification, type Draft, type Planner, type PlanResult } from "../../../src/players/planner";
+import { isEffectivelyDraft, registry } from "../../../src/players/registry";
+import { nearestCauseQuestions } from "../../../src/players/nearest";
+import { metricSql } from "../../../src/players/sql";
+import { MIN_SAMPLE } from "../../../src/players/validate";
+import type { Check, ExecutionOutcome, QueryResult, QuerySpec } from "../../../src/players/types";
 import { EXAMPLES, PAYING_WITHOUT_PASSES, STILL_PAYING, STILL_PLAYING } from "./examples";
 import { el, scroller, type Child } from "./dom";
-import { costPerKept } from "../core/cost";
+import { costPerKept } from "../../../src/players/cost";
 import { costPicture, monthsPicture, playPayPicture } from "./pictures";
 import { decodeRoute, encodeRoute, MAX_QUESTION, type Route } from "./route";
 
@@ -791,7 +791,7 @@ function mount() {
   const header = el(
     "header",
     { class: "top" },
-    el("p", { class: "earlier" }, "An earlier version. ", el("a", { href: "../" }, "See the current one")),
+    el("p", { class: "earlier" }, "An earlier version. ", el("a", { href: "../#step=stay" }, "See the current one")),
     el(
       "div",
       { class: "top-inner" },

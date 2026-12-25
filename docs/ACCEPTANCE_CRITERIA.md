@@ -60,8 +60,11 @@ U: unit test. E: real-browser test.
 | CK-07 | The email check reads spelled-out amounts and plain cause words, and says what it can't catch | U, E |
 | CK-08 | At 345 and 320 pixels every number in the pilot's file cards and weekly tables shows whole, and a wrong pick answers beside the card that was pressed | E |
 | EV-01 | The current app is at the front and the earlier version is in `second-version/`. The build stops if not | Build check |
-| EV-02 | The earlier version has its own address, title and share tags, and every screen says it's an earlier version and links to the current one | U, E |
-| EV-03 | A report links to the earlier version at its end and beside the source picture, and Back returns | E |
+| EV-02 | The earlier version has its own address, title and share tags, and every screen says it's an earlier version and links to "Which players stay?" in the current one | U, E |
+| EV-03 | Nothing in the current app links to the earlier version. A report's end links to "Which players stay?" instead, and Back returns | E |
+| ST-01 | "Which players stay?" is on the first screen. It shows one leader on playing, another on paying, and the first again without the prepaid passes. Every number opens its working and SQL | U, E |
+| ST-02 | A typed question is answered, asked about or refused with a reason and questions that work. It never says why something happened. A group that's too small gets no number | U, E |
+| ST-03 | The question and the meaning picked are in the address, so Back, reload and a link work, and the page says so | U, E |
 | FS-01 | The first screen shows the answer with no presses. Both stores are in both pictures, each keeps its color, and every number can be pressed, at 1440, 390, 345 and 320 pixels | E |
 | FS-02 | "Which ad sold the most pre-orders?" is refused on the first screen, with the reason | E |
 | FS-03 | One press from the answer shows that the source with the most link clicks comes last per click, with that bar in view | E |

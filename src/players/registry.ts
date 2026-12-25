@@ -1,4 +1,4 @@
-import raw from "../registry/metrics.json";
+import raw from "./metrics.json";
 import type { Filter, RawMetric, RawRegistry, Registry } from "./types";
 
 export class RegistryError extends Error {

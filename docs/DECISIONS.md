@@ -352,3 +352,12 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 - The header, step list and bottom bar follow ProductFoundry's second version: Back and Next stay in one place, the steps stay in view on a phone, and there is one button that moves you on. Until it can, the bar says what has to happen first. The page is white and the blue is still QueryForge's.
 - The pattern is copied, not shared, so either app can change without breaking the other. **Cost:** a change to the family frame has to be made in each one.
 - The tabs for switching launches are gone. Back from either launch goes up to the first screen, which has both.
+
+## ADR-070: "Which players stay?" is part of the app
+- This replaces the links in ADR-064. The earlier version could only be reached from one line at the bottom of two screens, and "earlier version" told people to skip it. Its question is now a third card on the first screen, with its own screen at `#step=stay`.
+- Two things came over: the winner that changes with the meaning, and the typed question. Left out: the November sign-ups question, the cost step, the metric list, the query builder and the saved record. All of it would have buried the main point again. A "why" question is refused, with questions that work.
+- It's told as another of Moosetail's games, already out. Its players joined in 2025 and the store report is about pre-orders in March 2026, so one game would contradict itself. Rejected: joining the two into one finding about social ads, because the two sets of data were made up separately.
+- The rules moved to `src/players/` and both apps use them. ADR-064 kept two copies so a change here couldn't break the earlier version. With the question in both apps, two copies could give two answers, which is worse. The cost is that a change to those rules changes both, and the earlier version's tests cover that.
+- The earlier version stays at its address so shared links work, and its label now leads to the new screen.
+- The next button on this screen goes to the partner pilot. The six steps show how the store report was made, not this.
+- **Limit:** this screen has a card, a form and answers of its own, so the first screen is longer on a phone.

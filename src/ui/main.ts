@@ -17,10 +17,10 @@ import { type Child, el } from "./dom";
 import { drillView, gridTable, type Num } from "./drill";
 import { type Box, filesScreen, landedFiles, sendScreen, TASK } from "./partner";
 import { button, checkList, download, openBox, peek, row, sheetTable, title, who } from "./parts";
-import { decodeRoute, encodeRoute, isFront, outputs, type Place, type Route, type Step, stepsOf } from "./route";
+import { type Asked, decodeRoute, encodeRoute, isFront, outputs, type Place, type Route, type Step, stepsOf } from "./route";
 import { loadDesk, sideDesk } from "./sql";
 
-const NAMES: Record<Place, string> = { answer: "The answer", sources: "By source", ask: "Ask", connect: "Connect", copy: "Copy", run: "Run", check: "Check", report: "Report" };
+const NAMES: Record<Place, string> = { answer: "The answer", sources: "By source", stay: "Who stays", ask: "Ask", connect: "Connect", copy: "Copy", run: "Run", check: "Check", report: "Report" };
 /** A partner's report has two steps of its own. */
 const nameOf = (s: Place) => (launch.partner ? (s === "check" ? "Files" : "Send") : NAMES[s]);
 const ON: Record<Meaning, string> = { visitor: "visitor id", click: "click id", subscriber: "subscriber id", day: "day", store: "store", campaign: "campaign", channel: "channel", country: "country", device: "device", page: "page", network: "network" };
@@ -41,8 +41,6 @@ const handed = () => { const all: (Intake | FileIn | null | undefined)[] = [stat
 const PORTFOLIO = "https://jesseliebman.github.io/jesse-liebman-portfolio/";
 /** The other two apps, by the question each one answers. */
 const APPS = [["What does our best ad say?", "ProductFoundry", "https://jesseliebman.github.io/productfoundry-ai/", "pf"], ["What does your team do?", "Capability Atlas", "https://jesseliebman.github.io/capability-atlas/", "ca"]] as const;
-/** The earlier version still takes a typed question. It's a separate app in its own folder. */
-const earlier = () => el("p", { class: "earlier no-print" }, "Same players, opposite winner. ", el("a", { href: "second-version/" }, "Ask your own question in the earlier version."));
 const app = document.getElementById("app")!;
 const live = el("p", { role: "status", class: "sr", "aria-live": "polite" });
 /* The frame, the same on every step and in every app: the header, the step list, and one bar with Back and Next. */
@@ -52,7 +50,7 @@ const nav = el("ol", { class: "progress" });
 const now = el("p", { class: "now" }), count = el("p", { class: "count" }), hint = el("p", { class: "first-do" });
 /** Whose demo this is, for somebody who came straight here. Only on the first screen, so it's read once. */
 const by = el("p", { class: "by" }, "A demo by Jesse Liebman. It fits data together and says what can't be matched. ", el("a", { href: CASE }, "How I made it"));
-const back = el("button", { type: "button", id: "back", class: "back", onclick: () => { const steps = stepsOf(route.kit), at = steps.findIndex((s) => s === route.step); if (at > 0) go(steps[at - 1]!); else go("answer", [], KITS[0]!); } }, "Back");
+const back = el("button", { type: "button", id: "back", class: "back", onclick: () => { if (route.asked) return go("stay", [], KITS[0]!); const steps = stepsOf(route.kit), at = steps.findIndex((s) => s === route.step); if (at > 0) go(steps[at - 1]!); else go("answer", [], KITS[0]!); } }, "Back");
 const next = el("button", { type: "button", id: "next", class: "next", onclick: () => { const n = onward(); if (typeof n !== "string") n.go(); } });
 const made = el("a", { id: "built", class: "back", href: CASE }, "How I made it");
 const bar = el("nav", { class: "foot", "aria-label": "Back and next" }, back, el("div", { class: "where" }, count, hint), made, next);
@@ -60,8 +58,8 @@ const stage = el("section", { class: "stage", tabindex: "-1", "aria-label": "Cur
 const say = (t: string) => { live.textContent = t; };
 /** Whether there is a report to open: everything is in, and no check failed. */
 const ready = () => handed().ready && !route.kit.report(results()).checks.some((c) => c.status === "fail");
-const go = (step: Place, add = route.add, kit: Kit = route.kit, view = "") => {
-  history.pushState(null, "", encodeRoute({ kit, step, add, view }, KITS) || location.pathname + location.search);
+const go = (step: Place, add = route.add, kit: Kit = route.kit, view = "", asked?: Asked) => {
+  history.pushState(null, "", encodeRoute({ kit, step, add, view, ...(asked && { asked }) }, KITS) || location.pathname + location.search);
   void show();
 };
 /** A source a follow-up brings in stays out of sight until it's added. */
@@ -76,6 +74,10 @@ const cleanRun = () => (clean ??= (async () => {
   const made = kit.report(file.results);
   return { ...made, checks: [...file.checks, ...made.checks] };
 })().catch((e: unknown) => { clean = null; throw e; }));
+/** The players' screen brings its own data, so it only loads when somebody opens it. */
+const stay = async () => (await import("./stay")).stayScreen({ asked: route.asked, ask: (a) => go("stay", [], KITS[0]!, "", a) });
+/** A way to a place on the page that's a link, so it can be opened in a new tab. */
+const link = (r: Route, text: string, cls: string) => el("a", { class: cls, href: encodeRoute(r, KITS), onclick: (e) => { e.preventDefault(); go(r.step, r.add, r.kit); } }, text);
 /** The six steps from the start, with nothing handed over yet. */
 function startOver(): void {
   Object.assign(state, { typed: "", sheet: null, file: null, asWritten: false, shortcut: false, tried: "", far: 0 });
@@ -102,7 +104,7 @@ async function front(): Promise<Child[]> {
     bar.style.width = `${(ledger.get(x.entry).value / max) * 100}%`;
     return el("li", { class: `store-${pair.indexOf(x.label)}` }, el("span", { class: "bar-name" }, x.label), el("span", { class: "track", "aria-hidden": "true" }, bar), num(ledger, x.entry));
   })));
-  const pilot = KITS.find((k) => k.launch.partner)!, link = (r: Route, text: string, cls: string) => el("a", { class: cls, href: encodeRoute(r, KITS), onclick: (e) => { e.preventDefault(); go(r.step, r.add, r.kit); } }, text);
+  const pilot = KITS.find((k) => k.launch.partner)!;
   return [el("div", { class: "two" },
     el("section", { class: "answer", "aria-labelledby": "answer-h" },
       el("p", { class: "label" }, route.kit.words.question),
@@ -116,12 +118,17 @@ async function front(): Promise<Child[]> {
         link({ kit: route.kit, step: "sources", add: [] }, c.title, "btn secondary")),
       who(["ai", "wrote the queries ahead of time"], ["rule", "checked them and did the math"]),
       el("p", {}, link({ kit: route.kit, step: "report", add: [] }, "Read the full report, with every store", "plain-link"))),
-    el("section", { class: "task", "aria-labelledby": "task-h" },
+    el("div", { class: "beside" }, el("section", { class: "task", "aria-labelledby": "task-h" },
       el("p", { class: "label" }, `Your turn: ${pilot.words.name.charAt(0).toLowerCase()}${pilot.words.name.slice(1)}`),
       Object.assign(title(TASK), { id: "task-h" }),
       el("p", { class: "what" }, pilot.words.problem),
       el("ul", { class: "pages" }, ...landedFiles(filesFor(pilot.launch, [])).map((f) => el("li", {}, el("span", { class: "chip" }, f.format), " ", f.label))),
-      link({ kit: pilot, step: stepsOf(pilot)[0]!, add: [] }, "Find the wrong file", "btn")))];
+      link({ kit: pilot, step: stepsOf(pilot)[0]!, add: [] }, "Find the wrong file", "btn")),
+    el("section", { class: "third", "aria-labelledby": "players-h" },
+      el("p", { class: "label" }, "Another question, another game"),
+      Object.assign(title("Which players stay?"), { id: "players-h" }),
+      el("p", { class: "what" }, "The winner changes with what “stay” means. You can type your own question too."),
+      link({ kit: KITS[0]!, step: "stay", add: [] }, "See who stays", "btn"))))];
 }
 
 /* ---------- the six steps ---------- */
@@ -351,7 +358,7 @@ function compareWays(c: Compare, ledger: Ledger, num: Num, /** The way to open o
   };
   pick.append(...c.ways.map((w) => el("button", { type: "button", class: "way-btn", "data-way": w.id, onclick: () => draw(w.id, true) }, w.label)));
   draw(c.ways.find((w) => w.id === state.ways[place])?.id ?? first);
-  return el("section", { class: "compare", "aria-labelledby": "compare-h" }, el("h3", { id: "compare-h", class: quiet ? "sr" : "" }, c.title), pick, picture, el("p", { class: "hint" }, c.note), earlier());
+  return el("section", { class: "compare", "aria-labelledby": "compare-h" }, el("h3", { id: "compare-h", class: quiet ? "sr" : "" }, c.title), pick, picture, el("p", { class: "hint" }, c.note));
 }
 
 function email(report: Report, ledger: Ledger): HTMLElement {
@@ -421,7 +428,7 @@ function ending(): HTMLElement {
     left ? row(button(`See ${left.words.name.toLowerCase()}`, () => (left.launch.partner ? go(stepsOf(left)[0]!, [], left) : startOver()))) : null,
     el("p", {}, left ? "Or try another app:" : "Try another app:"),
     el("ul", {}, ...APPS.map(([ask, name, href, mark]) => el("li", {}, el("a", { class: `onward ${mark}`, href }, el("strong", {}, ask), " ", el("span", {}, name))))),
-    earlier());
+    el("p", { class: "no-print" }, "Or ask another question here: ", link({ kit: KITS[0]!, step: "stay", add: [] }, "Which players stay?", "")));
 }
 
 function reportStep(): Child[] {
@@ -501,6 +508,8 @@ interface Next { label: string; go: () => void }
 function onward(): Next | string {
   if (waiting) return "";
   const s = route.step, partner = launch.partner;
+  // The six steps are how the store report was made, not this, so it goes on to the pilot.
+  if (s === "stay") { const pilot = KITS.find((k) => k.launch.partner)!; return { label: "Try the partner pilot", go: () => go(stepsOf(pilot)[0]!, [], pilot) }; }
   if (isFront(s)) return { label: "See how it was built", go: startOver };
   if (s === "ask") return { label: "See what connects", go: () => go("connect") };
   if (s === "connect") return { label: "Write the queries", go: () => go("copy") };
@@ -563,7 +572,10 @@ async function show(first = false): Promise<void> {
       await landFiles(state.file ? -1 : 0);
       if (mine !== turn) return;
     }
-    if (isFront(route.step)) {
+    if (route.step === "stay") {
+      kids = await stay();
+      if (mine !== turn) return;
+    } else if (isFront(route.step)) {
       if (!stage.childElementCount) stage.replaceChildren(el("p", { class: "hint" }, "Running the queries…"));
       kids = await front();
       if (mine !== turn) return;
@@ -580,7 +592,7 @@ async function show(first = false): Promise<void> {
   paintFrame();
   document.title = `QueryForge · ${route.step === "answer" ? "What connects, and what can't" : nameOf(route.step)}`;
   if (flipped) { stage.querySelector<HTMLElement>(".versions [aria-current]")?.focus({ preventScroll: true }); say(`Now showing: ${route.kit.outputs.find((o) => o.id === route.view)?.label ?? route.kit.outputs[0]!.label}`); return; }
-  if (!first) { stage.focus({ preventScroll: true }); window.scrollTo(0, 0); if (state.added) stage.querySelector(".finding-row[open]")?.scrollIntoView({ block: "center" }); say(at < 0 ? nameOf(route.step) : `Step ${at + 1} of ${steps.length}: ${nameOf(route.step)}`); }
+  if (!first) { stage.focus({ preventScroll: true }); window.scrollTo(0, 0); if (state.added) stage.querySelector(".finding-row[open]")?.scrollIntoView({ block: "center" }); say(at < 0 ? (route.asked && stage.querySelector("h2")?.textContent) || nameOf(route.step) : `Step ${at + 1} of ${steps.length}: ${nameOf(route.step)}`); }
   if (begin) { begin = false; if (route.step === "run" && !waiting) void startRun(); }
 }
 

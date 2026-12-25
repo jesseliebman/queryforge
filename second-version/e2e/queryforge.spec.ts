@@ -1079,8 +1079,8 @@ test.describe("it says it's an earlier version (EV-02)", () => {
         await audit(page);
       }
       await page.getByRole("link", { name: "See the current one" }).click();
-      await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
-      await expect(page.locator("h2").first()).toHaveText("Cometcart gets the most clicks. Lanternshop gets the most pre-orders.");
+      await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/#step=stay$/);
+      await expect(page.locator("h2").first()).toHaveText("TV Show players keep playing. Social Ads players keep paying.");
       await page.goBack();
       await expect(page.locator("header .earlier")).toBeVisible();
     });

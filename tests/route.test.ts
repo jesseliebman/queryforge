@@ -13,6 +13,11 @@ describe("FS-07 every place has an address, and old ones open something sensible
   it("opens the answer when there is no step, or one it can't read", () => {
     for (const hash of ["", "#", "#launch=game", "#launch=movie&step=report", "#step=nonsense", "#q=which%20channels", "#add=device"]) expect(at(hash), hash).toBe("game:answer");
   });
+  it("keeps a typed question and its meaning, and only on the players' screen", () => {
+    const asked = { q: "Who stays & pays? 50% #1", meaning: "retention_d90" };
+    expect(decodeRoute(encodeRoute({ kit: game, step: "stay", add: [], asked }, KITS), KITS)).toMatchObject({ step: "stay", asked });
+    for (const hash of ["#step=stay&q=", `#step=stay&q=${"x".repeat(201)}`, "#step=stay&q=%E0%A4%A", "#step=sources&q=hello"]) expect(decodeRoute(hash, KITS).asked, hash).toBeUndefined();
+  });
   it("keeps old links to a step, a follow-up and the pilot", () => {
     expect(at("#step=report")).toBe("game:report");
     expect(decodeRoute("#step=report&add=social,ads&view=ads", KITS)).toMatchObject({ step: "report", add: ["social", "ads"], view: "ads" });

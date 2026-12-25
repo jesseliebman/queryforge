@@ -406,13 +406,15 @@ test("works from the keyboard", async ({ page, browserName }) => {
   await page.keyboard.press("Tab");
   await expect(page.getByText("Skip to content")).toBeFocused();
   await page.keyboard.press("Enter");
-  // Four numbers, the refusal, the source question, the full report, the pilot, then the one button that moves on.
+  // Four numbers, the refusal, the source question, the full report, the pilot, who stays, then the one button that moves on.
   for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
   await expect(page.locator(".answer .number").last()).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Which ad sold the most pre-orders?" })).toBeFocused();
   for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Find the wrong file" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "See who stays" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "See how it was built" })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -498,7 +500,7 @@ test("the demo ends, and points somewhere else", async ({ page }) => {
   await expect(end).toContainText("That's the whole demo.");
   await apps();
   await expect(end.getByRole("button")).toHaveCount(0);
-  // The two apps and the earlier version. The case study is in the bottom bar.
+  // The two apps and "Which players stay?". The case study is in the bottom bar.
   await expect(end.getByRole("link")).toHaveCount(3);
   await expect(page.locator("#built")).toHaveAttribute("href", "https://jesseliebman.github.io/jesse-liebman-portfolio/case-studies/queryforge/");
   await expect(page.getByRole("button", { name: /PDF/ })).toHaveCount(0);
@@ -623,20 +625,72 @@ test("the answer on the first screen is never a visitor's broken file, and start
   await expect(page.locator(".need.ok")).toHaveCount(0);
 });
 
-for (const [where, width] of [[".compare", 1280], [".compare", 320], [".end", 1280], [".end", 320]] as const) test(`the report leads to the earlier version, and Back returns, from ${where} at ${width}px`, async ({ page }) => {
+for (const width of [1440, 390, 345, 320]) test(`which players stay: the winner changes, every number opens, and a typed question is answered or refused, at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 1440 ? 900 : 740 });
+  const outside: string[] = [], errors: string[] = [];
+  page.on("request", (r) => { if (!/^(http:\/\/127\.0\.0\.1|blob:|data:)/.test(r.url())) outside.push(r.url()); });
+  page.on("pageerror", (e) => errors.push(e.message));
+  const look = async () => { await audit(page); await fits(page); };
+  await page.goto("/");
+  await page.getByRole("link", { name: "See who stays" }).click();
+  await expect(h2(page)).toHaveText("TV Show players keep playing. Social Ads players keep paying.");
+  await expect(page.locator(".stay")).toContainText("another of Moosetail's games");
+  const pictures = page.locator(".stay .panel");
+  await expect(pictures.nth(0).locator("li")).toHaveText([/TV Show.*60%/, /Social Ads.*34%/]);
+  await expect(pictures.nth(1).locator("li")).toHaveText([/Social Ads.*50%/, /TV Show.*32%/]);
+  const color = (i: number, name: string) => pictures.nth(i).locator("li", { hasText: name }).locator(".bar").evaluate((b) => getComputedStyle(b).backgroundColor);
+  expect(await color(0, "TV Show")).toBe(await color(1, "TV Show"));
+  expect(await color(0, "TV Show")).not.toBe(await color(0, "Social Ads"));
+  await look();
+  await pictures.nth(0).getByRole("button", { name: /^TV Show.*60%/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("689 ÷ 1,143 = 60%");
+  await look();
+  await press(page, "Close");
+  await press(page, "Take out the prepaid passes");
+  await expect(pictures.nth(2).locator("li")).toHaveText([/TV Show.*18%/, /Social Ads.*10%/]);
+  await expect(page.locator(".cannot")).toContainText("What this can't tell you");
+  await look();
+  // A word with more than one meaning is asked about, not guessed. Each answer has its own address.
+  const box = page.getByLabel("Type a question about these players");
+  await box.fill("Which channel's players stay?");
+  await box.press("Enter");
+  await expect(h2(page)).toHaveText("What counts as staying?");
+  await look();
+  await press(page, "Still paying after 90 days. Counts money, not play.");
+  await expect(h2(page)).toHaveText("Social Ads keeps far more paying.");
+  await expect(page.locator(".way li").last()).toHaveText("PodcastToo few");
+  await expect(page.locator(".doers")).toHaveText("A rule read your question and worked out every number");
+  await look();
+  await page.reload();
+  await expect(h2(page)).toHaveText("Social Ads keeps far more paying.");
+  await page.goBack();
+  await expect(h2(page)).toHaveText("What counts as staying?");
+  for (const [q, says] of [["What was our profit by channel?", "This data can't answer that."], ["Why did November sign-ups from ads jump?", "This data can't show why."], ["Paid at day 90 by player type", "I didn't run it. It would mislead."], ["What is day 90 retention for December?", "Too early to tell."], ["x".repeat(200), "This data can't answer that."]]) {
+    await box.fill(q!);
+    await press(page, "Get an answer");
+    await expect(h2(page)).toHaveText(says!);
+    await look();
+  }
+  await box.fill("What was our profit by channel?");
+  await press(page, "Get an answer");
+  await page.locator(".instead button").first().click();
+  await expect(h2(page)).toHaveText("TV Show keeps far more players.");
+  // Back in the bar goes to the question's own screen, then to the first one.
+  await press(page, "Back");
+  await expect(h2(page)).toHaveText("TV Show players keep playing. Social Ads players keep paying.");
+  await press(page, "Back");
+  await expect(h2(page)).toHaveText("Cometcart gets the most clicks. Lanternshop gets the most pre-orders.");
+  expect(outside).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+for (const width of [1280, 320]) test(`the report's end leads to who stays, and Back returns, at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 800 });
   await page.goto("/#step=report");
-  // In the report the source picture is a finding you open.
-  const open = async () => { if (where === ".compare") await unfold(page, "Social ads brought the most clicks, but the fewest people per click."); };
-  await open();
-  const line = page.locator(`${where} .earlier`);
-  await expect(line).toHaveText("Same players, opposite winner. Ask your own question in the earlier version.");
-  await audit(page); await fits(page);
-  await line.getByRole("link").click();
-  await expect(page).toHaveURL(/\/second-version\/$/);
-  await expect(page.getByRole("heading", { name: "Which players stay?" })).toBeVisible();
+  await page.locator(".end").getByRole("link", { name: "Which players stay?" }).click();
+  await expect(page).toHaveURL(/#step=stay$/);
+  await expect(h2(page)).toHaveText("TV Show players keep playing. Social Ads players keep paying.");
   await page.goBack();
-  await expect(page.locator(".cannot")).toBeVisible();
-  if (!(await line.isVisible())) await open();
-  await expect(line).toBeVisible();
+  await expect(page.locator(".cannot")).toContainText("What this report can't tell you");
+  await expect(page.locator("a[href*='second-version']")).toHaveCount(0);
 });
