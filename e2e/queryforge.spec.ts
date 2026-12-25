@@ -510,7 +510,7 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
         await expect(page.locator(".more-body button").first()).toBeInViewport({ ratio: 1 });
       });
 
-  test("too few players is said, and the draft result makes no false claim (AC-98, AC-99)", async ({ page }) => {
+  test("too few players is said, and the draft result makes no false claim (AC-98 to AC-100)", async ({ page }) => {
     await page.setViewportSize({ width: 345, height: 740 });
     await page.goto("/#q=" + encodeURIComponent("Why did signups fall in December?"));
     await openEvidence(page);
@@ -520,7 +520,13 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
     await page.goto("/#q=" + encodeURIComponent("Why did TV Show sign-ups drop in February?"));
     await openEvidence(page);
     await expect(page.locator("body")).toContainText("The gap could be chance.");
+    await expect(page.locator("body")).toContainText("Yes, about as much.");
     await expect(page.locator("body")).not.toContainText("Less than the month before.");
+    await audit(page);
+    await page.goto("/#q=" + encodeURIComponent("Why did Podcast sign-ups jump in August?"));
+    await openEvidence(page);
+    await expect(page.locator("body")).toContainText("Too few players to tell.");
+    await expect(page.locator("body")).not.toContainText("Just Podcast");
     await audit(page);
     await page.goto("/#q=" + encodeURIComponent(EXAMPLES[6]!.question));
     await page.getByRole("button", { name: "Run the draft anyway" }).click();
