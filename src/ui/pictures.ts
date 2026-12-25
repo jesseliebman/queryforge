@@ -41,9 +41,9 @@ export function monthsPicture(points: MonthPoint[], event: string): HTMLElement 
     el("p", { class: "verdict" }, monthVerdict(asked)),
     judged.length > 0 && el("p", { class: "pic-note" }, `${unusual.length} of ${judged.length} moves were more than chance.`),
     el("ol", { class: "mo" }, ...points.map(row)),
-    el("p", { class: "pic-note" }, "Bar: the range if nothing had changed."),
+    el("p", { class: "pic-note" }, "Bar: normal monthly ups and downs."),
     el("p", { class: "pic-note" }, `Scale: ${span([lo, hi])}.`),
-    asTable("months-table", "Every month against its range", ["Month", "Count", "If nothing had changed", "This month", "Against earlier months"],
+    asTable("months-table", "Every month against its range", ["Month", "Count", "Normal monthly ups and downs", "This month", "Against earlier months"],
       points.map((p) => [p.name, p.value === null ? "n/a" : whole(p.value), p.range ? span(p.range) : p.value === null ? "n/a" : "No month before", p.change ? sideText(p) || "Inside the range" : "Can't tell", p.change?.placeText ?? "Can't tell"])));
 }
 
@@ -152,6 +152,8 @@ export function costPicture(kept: string, work: (costs: Record<string, number | 
     el("p", { class: "pic-note" }, `Kept means ${kept}.`),
     verdict,
     el("ul", { class: "both" }, ...rows.map((r) => r.item)),
+    el("p", {}, "Cheapest isn't always worth it."),
+    el("p", {}, "This data can't say what players bring in."),
     el("p", { class: "pic-note" }, "Lines and small numbers: likely ranges."),
     el("p", { class: "pic-note" }, "To win, a channel must be clearly cheapest."),
     el("p", { class: "pic-note" }, "Your numbers aren't saved or shared."),

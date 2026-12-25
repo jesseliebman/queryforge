@@ -510,7 +510,7 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
         await expect(page.locator(".more-body button").first()).toBeInViewport({ ratio: 1 });
       });
 
-  test("too few players is said, and the draft result makes no false claim (AC-98, AC-99)", async ({ page }) => {
+  test("too few players is said, and the draft result makes no false claim (AC-98 to AC-100)", async ({ page }) => {
     await page.setViewportSize({ width: 345, height: 740 });
     await page.goto("/#q=" + encodeURIComponent("Why did signups fall in December?"));
     await openEvidence(page);
@@ -520,7 +520,13 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
     await page.goto("/#q=" + encodeURIComponent("Why did TV Show sign-ups drop in February?"));
     await openEvidence(page);
     await expect(page.locator("body")).toContainText("The gap could be chance.");
+    await expect(page.locator("body")).toContainText("Yes, about as much.");
     await expect(page.locator("body")).not.toContainText("Less than the month before.");
+    await audit(page);
+    await page.goto("/#q=" + encodeURIComponent("Why did Podcast sign-ups jump in August?"));
+    await openEvidence(page);
+    await expect(page.locator("body")).toContainText("Too few players to tell.");
+    await expect(page.locator("body")).not.toContainText("Just Podcast");
     await audit(page);
     await page.goto("/#q=" + encodeURIComponent(EXAMPLES[6]!.question));
     await page.getByRole("button", { name: "Run the draft anyway" }).click();
@@ -822,7 +828,7 @@ test.describe("why questions keep size, record and cause apart (AC-72)", () => {
 
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
-test.describe("is this month unusual? (AC-100)", () => {
+test.describe("is this month unusual? (AC-101)", () => {
   const LABELS = ["", "Well below", "", "", "", "", "", "Well above", "", "Just below", "Well above", "Well below"];
   for (const width of [320, 345, 390, 1280])
     test(`twelve months, each labelled by the written rule, at ${width}px`, async ({ page }) => {
@@ -852,7 +858,7 @@ test.describe("is this month unusual? (AC-100)", () => {
     });
 });
 
-test.describe("who stays, and who pays? (AC-101)", () => {
+test.describe("who stays, and who pays? (AC-102)", () => {
   const HASH = "/#q=" + encodeURIComponent(STILL_PAYING);
   const paying = (page: Page) => page.locator("#every-channel .pays .both-value").allInnerTexts();
   for (const width of [320, 345, 390, 1280])
@@ -908,7 +914,7 @@ test.describe("who stays, and who pays? (AC-101)", () => {
   });
 });
 
-test.describe("what would a player have to cost? (AC-102)", () => {
+test.describe("what would a player have to cost? (AC-103)", () => {
   const HASH = `/#q=${encodeURIComponent(HERO.question)}&meaning=retention_d90`;
   const box = (page: Page, c: string) => page.getByRole("textbox", { name: `Your cost per player for ${c}, in dollars` });
   for (const width of [320, 345, 390, 1280])
@@ -922,6 +928,7 @@ test.describe("what would a player have to cost? (AC-102)", () => {
       await expect(cost).not.toContainText(/\$\d/);
       await expect(cost).toContainText("This data has no costs.");
       await expect(cost).toContainText("Type yours, per player.");
+      await expect(cost).toContainText("Cheapest isn't always worth it.This data can't say what players bring in.");
       await expect(cost.locator("li").last()).toHaveText("Podcast 18 playersToo few players to work it out.");
       await audit(page);
 
@@ -996,6 +1003,23 @@ test.describe("the first screen says whose demo it is (AC-95)", () => {
         await audit(page);
       }
     });
+});
+
+test("the line about whose demo it is takes two lines on every phone, and its link covers nothing (AC-95)", async ({ page }) => {
+  for (const width of [320, 345, 375, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+    await visit(page);
+    const got = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const line = document.querySelector("#byline")!, link = line.querySelector("a")!.getBoundingClientRect();
+      const boxes = (n: Node) => { const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()]; };
+      const words = [...boxes(document.querySelector(".made-up")!), ...boxes(line.firstChild!), ...boxes(document.querySelector(".top-inner > a")!)];
+      const tops = new Set([...boxes(line.firstChild!), ...boxes(line.querySelector("a")!)].map((r) => Math.round(r.top)).filter((t) => t >= line.getBoundingClientRect().top - 2));
+      return { lines: tops.size, covered: words.some((w) => w.left < link.right && w.right > link.left && w.top + 3 < link.bottom && w.bottom - 3 > link.top) };
+    });
+    expect(got, `${width}px`).toEqual({ lines: 2, covered: false });
+    await audit(page);
+  }
 });
 
 test("each caution on an answer says what it is, in one sentence (AC-96)", async ({ page }) => {

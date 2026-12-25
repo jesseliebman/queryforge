@@ -433,3 +433,7 @@ pre.sql { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; pad
 .picture > p { margin: 0; } .cost-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .cost-box { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .cost-box input { width: 7.5em; min-height: 44px; padding: 8px 10px; border: 1.5px solid var(--ink); border-radius: 8px; background: #fff; text-align: right; font-variant-numeric: tabular-nums; } .cost-box input[aria-invalid] { border-color: var(--fail); border-width: 2.5px; }
 .cost-out { font-size: 0.95rem; } .cost-out .both-track { display: block; margin: 8px 0 4px; } .cost-out .both-bar { background: var(--accent); } .cost-out small { display: inline-block; font-size: 0.95rem; color: var(--muted); } .cost-problem { color: var(--fail); font-weight: 500; } #cost .verdict { font-weight: 500; margin-top: 10px; }
+#cost .both + p { margin-top: 10px; } #cost .both + p + p { margin-bottom: 10px; }
+
+/* On a narrow phone the case study link moves up beside "Moosetail Media is made up.", so the byline keeps to two lines. In em, so larger text falls back to wrapping. */
+@media (min-width: 19.5em) and (max-width: 24em) { .byline { position: relative; } .top-inner .byline a { position: absolute; right: 0; bottom: calc(100% - 2px); padding: 1px 0; } }

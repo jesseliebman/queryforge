@@ -139,6 +139,7 @@
 - The wobble is the square root of the two counts added together. It treats sign-ups as independent, so it is the least wobble to expect. Moves between 1.96 and 3 wobbles are worded as a hint. The 3, the 10% for "back near the average" and the three earlier months are judgments, each one constant.
 - The average for "back near" leaves out the month before, so a spike doesn't raise the level it is judged against.
 - The two clues about shares, who joined and who stuck around, use the same two lines (1.96 and 3) on the gap between two shares. They used to call any gap past 10 or 5 points a change, however few players were behind it.
+- "Did other channels move too?" uses the lines twice: on the other channels' own move, and on the gap between the two rates of change (the log of each ratio). It used to compare percentages alone, so it said "Just Podcast" from three sign-ups while everyone else rose 22%.
 
 ## ADR-033: The reversal is explained by taking the passes out
 - Social Ads leads on paying because 45% of its players bought a prepaid pass. The third result counts free players only, and TV Show is ahead.
@@ -151,7 +152,7 @@
 
 ## ADR-035: The picture of a year uses the month-before rule
 - "Is this unusual?" got a sentence. The picture shows each month against the counts that rule calls ordinary, found by solving the same inequality. `readMonth` in `causal.ts` serves the picture and the written answer, so they can't disagree.
-- The bar is "the range if nothing had changed", not "the normal range". It moves with the month before, so December's bar sits high because November was high. AC-72 also bars a normal range from fewer than three months.
+- The bar is "normal monthly ups and downs", not "the normal range". It moves with the month before, so December's bar sits high because November was high. AC-72 also bars a normal range from fewer than three months.
 - Rejected: one fixed band across the year. It would need a second rule, and would call some months unusual that the written answer calls ordinary.
 - Months run down the page, so every label fits beside its own row at 320px.
 - **Cost:** the answer is longer, so on a phone the next question after a "why" is further down.
@@ -166,7 +167,7 @@
 - Answers ended with "find the cost" and stopped. The data still has none, so the visitor types it, and the app only divides by the share kept that is already on screen. The boxes start empty, because an example would be read as a fact.
 - "Wins under" uses the ends of the likely ranges, the rule every other lead uses. So a channel can look cheaper and still be too close to call, and typing one cent under the limit always makes it win.
 - Typed costs may be somebody's real ones. They are an exception to ADR-029: not in the address, so a reload or a shared link starts empty.
-- **Cost:** cheapest per player kept isn't the same as worth it. What a player brings in is still unknown.
+- **Cost:** cheapest per player kept isn't the same as worth it. What a player brings in is still unknown, and the page says so.
 
 ## Later list
 LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; user-defined metrics.

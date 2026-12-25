@@ -789,7 +789,7 @@ describe("AC-53..60 executive-first presentation", () => {
       if (i < 3) expect(JSON.stringify(r)).not.toMatch(/highest month|lowest month|normal range|near the average/i);
       expect(JSON.stringify(r)).not.toMatch(/\breal\b/);
     });
-  it("draws all 12 months by the rule the written answer uses, for everyone and for each channel (AC-100)", () => {
+  it("draws all 12 months by the rule the written answer uses, for everyone and for each channel (AC-101)", () => {
     for (const channel of [undefined, ...registry.dimensions.channel!.values]) {
       const filters = channel ? [{ dimension: "channel", values: [channel] }] : [];
       const picture = monthlyPicture({ metricId: "players_signed_up", filters }, rows, registry);
@@ -811,7 +811,7 @@ describe("AC-53..60 executive-first presentation", () => {
     const everyone = monthlyPicture({ metricId: "players_signed_up", filters: [] }, rows, registry);
     expect(everyone.filter((p) => p.side).map((p) => `${p.name} ${p.change!.size} ${p.side}`)).toEqual(["February clear below", "August clear above", "October slight below", "November clear above", "December clear below"]);
   });
-  it("puts the edge of the bar exactly where the rule changes its answer (AC-100)", () => {
+  it("puts the edge of the bar exactly where the rule changes its answer (AC-101)", () => {
     for (const before of [0, 1, 2, 7, 40, 175, 762, 5000]) {
       const [lo, hi] = chanceRange(before);
       const beyond = (x: number) => x !== before && Math.abs(x - before) / Math.sqrt(x + before) > 1.96;
@@ -820,7 +820,7 @@ describe("AC-53..60 executive-first presentation", () => {
       if (lo > 0) expect(beyond(lo - 1), `${before}: below`).toBe(true);
     }
   });
-  it("shows a month nobody joined as missing, and never breaks on an empty table (AC-100)", () => {
+  it("shows a month nobody joined as missing, and never breaks on an empty table (AC-101)", () => {
     const gap = monthlyPicture({ metricId: "players_signed_up", filters: [] }, rows.filter((r) => r.signup_month !== "2025-05"), registry);
     expect(gap[4]).toEqual({ month: "2025-05", name: "May", value: null });
     expect(monthVerdict(gap[4]!)).toBe("Nobody is on record.");
@@ -1012,7 +1012,7 @@ describe("AC-94 the reversal, explained", () => {
   });
 });
 
-describe("AC-101 playing against paying, every channel", () => {
+describe("AC-102 playing against paying, every channel", () => {
   it("matches the raw rows on both measures, with and without prepaid passes, and flags the small channel", () => {
     for (const freeOnly of [false, true]) {
       const both = bothMeasures(rows, registry, freeOnly);
@@ -1053,7 +1053,7 @@ describe("AC-101 playing against paying, every channel", () => {
   });
 });
 
-describe("AC-102 what a player would have to cost", () => {
+describe("AC-103 what a player would have to cost", () => {
   const M = "retention_d90";
   const rates = runQuery(spec({ metrics: [M], dimensions: ["channel"] }), rows, registry).result!.rows;
   const row = (a: ReturnType<typeof costPerKept>, label: string) => a.rows.find((r) => r.label === label)!;
@@ -1163,6 +1163,40 @@ describe("AC-98 no claim from too few players, and no false claim about the othe
     // Every kind of answer turns up for both questions, so none of the wording above goes untested.
     expect(seen.size).toBe(10);
   });
+  const others = (ch: string, event: string, from: Row[] = rows) => analyzeCausal({ metricId: "players_signed_up", event, filters: [{ dimension: "channel", values: [ch] }] }, from, registry).canExamine.find((e) => e.title.includes("Other channels"))!;
+  it("says the other channels moved, or didn't, only as far as chance allows (AC-100)", () => {
+    const seen = new Set<string>();
+    for (const ch of registry.dimensions.channel!.values)
+      for (let i = 2; i <= 12; i++) {
+        const [prev, event] = [i - 1, i].map((x) => `2025-${String(x).padStart(2, "0")}`) as [string, string];
+        const count = (mo: string, own: boolean) => rows.filter((r) => r.signup_month === mo && (r.channel === ch) === own).length;
+        const [a, b, x, y] = [count(prev, true), count(event, true), count(prev, false), count(event, false)];
+        const w = (m: number, n: number) => Math.abs(n - m) / Math.sqrt(m + n);
+        const gap = Math.abs(Math.log(b / a) - Math.log(y / x)) / Math.sqrt(1 / a + 1 / b + 1 / x + 1 / y);
+        const close = Math.abs(b / a - y / x) <= 0.1;
+        const expected =
+          Math.min(a, b, x, y) < 30 ? "Too few players to tell."
+            : w(x, y) <= 1.96 ? (w(a, b) <= 1.96 ? "No more than chance." : gap <= 1.96 ? "Not clearly." : gap <= 3 ? `Probably just ${ch}.` : `No. Just ${ch}.`)
+              : w(x, y) <= 3 ? "Probably, but only just."
+                : gap <= 1.96 ? (close ? "Yes, about as much." : "Yes, they moved too.") : gap <= 3 ? "Yes, probably by more." : "Yes, and by more.";
+        expect(others(ch, event).clue.answer, `${ch} ${event}`).toBe(expected);
+        seen.add(expected.replace(ch, "X"));
+      }
+    expect(seen.size).toBe(10);
+    expect(others("Social Ads", "2025-11").clue.answer).toBe("No. Just Social Ads.");
+    // Podcast had two and three sign-ups, while everyone else rose 22%.
+    expect(others("Podcast", "2025-08").detail).not.toMatch(/concentrated/);
+  });
+  it("words a smaller move, and a move the other way, in the other channels (AC-100)", () => {
+    // Neither happens in this data, so the sign-ups are made to measure.
+    const made = (ch: string, mo: string, n: number) => Array.from({ length: n }, () => ({ ...rows.find((r) => r.channel === ch)!, signup_month: mo }));
+    const world = (ours: [number, number], rest: [number, number]) => [...made("Social Ads", "2025-05", ours[0]), ...made("Social Ads", "2025-06", ours[1]), ...made("TV Show", "2025-05", rest[0]), ...made("TV Show", "2025-06", rest[1])];
+    const say = (ours: [number, number], rest: [number, number]) => others("Social Ads", "2025-06", world(ours, rest)).clue.answer;
+    expect(say([200, 600], [1000, 1300])).toBe("Yes, but by less.");
+    expect(say([400, 520], [1000, 1150])).toBe("Yes, they moved too.");
+    expect(say([400, 560], [1000, 1150])).toBe("Yes, but probably by less.");
+    expect(say([200, 600], [1300, 1000])).toBe("Yes, but the other way.");
+  });
   it("says a group is the only one with enough players only when it is", () => {
     let only = 0;
     for (const m of registry.metrics)
@@ -1255,7 +1289,7 @@ describe("AC-87 one address per screen", () => {
     for (const r of routes) expect(decodeRoute(encodeRoute(r))).toEqual(r);
     expect(encodeRoute({ kind: "start" })).toBe("");
   });
-  it("keeps the prepaid-pass switch in the address, and refuses any other value for it (AC-101)", () => {
+  it("keeps the prepaid-pass switch in the address, and refuses any other value for it (AC-102)", () => {
     const r: Route = { kind: "question", question: STILL_PAYING, freeOnly: true };
     expect(encodeRoute(r)).toContain("passes=out");
     expect(decodeRoute(encodeRoute(r))).toEqual(r);
