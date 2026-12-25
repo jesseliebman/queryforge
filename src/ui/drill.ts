@@ -21,7 +21,7 @@ export function gridTable(g: Grid, ledger: Ledger, num: Num, when?: string, bars
 }
 
 /** The version people can filter. Only what's under the controls is drawn again, so the keyboard keeps its place. */
-export function drillView(drill: Drill, window: { start: string; end: string }, results: Results, choice: Choice, num: Num, title: (t: string) => HTMLElement, say: (t: string) => void): Child[] {
+export function drillView(drill: Drill, window: { start: string; end: string }, results: Results, choice: Choice, num: Num, title: (t: string) => HTMLElement, say: (t: string) => void, /** Whether a number stays inside, so it can be marked. */ secret: (e: Entry) => boolean = () => false): Child[] {
   const all = days(window), out = el("div", { class: "drill-out" }), top = el("div", {});
   const presses: (() => void)[] = [];
   const pick = (label: string, options: [string, () => boolean, () => void][]) => el("div", { class: "pick", role: "group", "aria-label": label }, el("span", { class: "pick-name", "aria-hidden": "true" }, label), ...options.map(([text, on, set]) => {
@@ -47,7 +47,7 @@ export function drillView(drill: Drill, window: { start: string; end: string }, 
     const page = drill.make(results, choice), when = `${choice.from} to ${choice.to}`;
     top.replaceChildren(title(page.headline), el("p", { class: "voice" }, page.might));
     out.replaceChildren(
-      el("ul", { class: "cards" }, ...page.cards.map((c) => el("li", { class: "card" }, el("span", { class: "card-name" }, c.label), el("span", { class: `chip ${c.kind === "A hint" ? "hint-kind" : c.kind === "Counted" ? "counted" : ""}` }, c.kind), c.entry ? num(page.ledger, c.entry, when) : el("span", { class: "blank" }, "Not shown"), el("span", { class: "card-note" }, c.note)))),
+      el("ul", { class: "cards" }, ...page.cards.map((c) => el("li", { class: c.entry && secret(page.ledger.get(c.entry)) ? "card secret" : "card" }, el("span", { class: "card-name" }, c.label), el("span", { class: `chip ${c.kind === "A hint" ? "hint-kind" : c.kind === "Counted" ? "counted" : ""}` }, c.kind), c.entry ? num(page.ledger, c.entry, when) : el("span", { class: "blank" }, "Not shown"), el("span", { class: "card-note" }, c.note)))),
       ...page.grids.map((g) => el("section", { class: "drill-grid" }, el("h3", {}, g.title), gridTable(g, page.ledger, num, when, Math.max(0, g.columns.findIndex((c) => /^(Start|Go to a store)$/.test(c)) - 1)), el("p", { class: "hint" }, g.note))),
       el("p", { class: "note" }, drill.note));
     if (changed) say(page.headline);

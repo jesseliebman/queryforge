@@ -264,3 +264,13 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 - Rejected: folding it into the game as a third version of the report. Simpler, but the files and the partner would have been one tab among three.
 - **Cost:** the pilot no longer shows its SQL steps, takes a visitor's own file, or offers the build brief. The game still does all three.
 - **Limit:** the preview shows the end of each file, so the first two mistakes are easier to spot than in real work.
+
+## ADR-054: A finding says exactly what was counted
+- Both demos were read start to finish and every finding was checked against the rows. Some were true of a different number than the one a reader would take from them.
+- "More click through on a computer" was a share. By count, more were on a phone (762 against 689). "Most come from Social ads" was 48%. The pilot's headline was one week and its channel table was three, with nothing to say so.
+- The pilot's ad spend was shown as Social ads' spend. Its source has no channel, so now it can't be split, like Skyhoof's cost. The game's ad spend can be, because its campaigns carry the channel.
+- "Costs least" left out ads with fewer than 30 people and the links with no campaign. Either could hide a cheaper ad. A winner now has to hold against both. Dog lovers no longer beats Space fans, because 30 people with no campaign could close the gap. Search by name still wins.
+- The pilot's weeks now use the chance rule. This replaces the 10% judgment in ADR-043.
+- Next steps no longer assume the cause. "See what gets in the way" is now "see if anything gets in the way".
+- **Limit:** giving every loose person to the rival is the worst case, so it will sometimes hold back a true winner.
+- **Cost:** finishing the level isn't in the channel table any more. It pushed the rate off a phone's screen. The drilldown still has it for each channel.

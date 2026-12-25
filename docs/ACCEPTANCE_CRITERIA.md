@@ -25,8 +25,8 @@ U: unit test. E: real-browser test.
 | L2-03 | A PDF or CSV somebody sends is known by what's inside it, never its name | U |
 | L2-04 | Three files land and exactly one is wrong, in three ways: a day missing, last week's file, a wrong total. The ordinary checks catch each, and the report stays closed until it's put right | U, E |
 | L2-05 | The partner's copy and its email carry no number from a source kept inside. Trying to send our own copy is stopped | U, E |
-| L2-06 | Both copies are one page. Switching keeps your place, and every inside number on ours is yellow and matches a count made by hand | U, E |
-| L2-13 | The drilldown filters by date, channel and row. What can't be split by channel says so | U, E |
+| L2-06 | Both copies are one page. Switching keeps your place, and every inside number on ours, the drilldown included, is yellow and matches a count made by hand | U, E |
+| L2-13 | The drilldown filters by date, channel and row. What can't be split by channel says so, and that includes ad spend, because its source names no channel | U, E |
 | L2-07 | A group with fewer than 30 people shows no rate, and says why | U, E |
 | L2-08 | A follow-up that only needs a file keeps the run. One that needs queries makes a new run | U, E |
 | L2-09 | The ads team's version agrees with the main report, or the report stops | U |
@@ -38,6 +38,10 @@ U: unit test. E: real-browser test.
 | UN-03 | Every bar's length matches its printed number, and each shows how far luck could move it. The numbers match counts made without SQL | U, E |
 | UN-04 | The name to follow keeps its color however the order changes. The picture fits, passes axe and reads aloud at 1280, 390 and 320 pixels | E |
 | UN-05 | A rate's receipt gives its range in words | E |
+| UN-06 | An ad is called cheapest only if it beats every other ad with a cost by more than luck. Ads with too few people to show a rate count, and so do people whose link had no campaign, as if they were all the rival's | U |
+| UN-07 | "More" or "fewer" people started last week only when the gap is bigger than luck. Otherwise it's "about as many", and the sentence says what was compared | U |
+| UN-08 | A finding says which dates it covers when the page has more than one, says "share" when it means a share, and says "most come from" only for more than half. Days that tie for the highest are all named | U, E |
+| UN-09 | The number a finding rests on is on the screen at 1280, 390 and 320 pixels without scrolling a table sideways | E |
 | EZ-01 | The game's file can be looked at, taken out and put back. While it's out, the report can't be opened | E |
 | EZ-02 | Every step has a way back, and any step this run has reached can be opened again without losing anything | E |
 | EZ-03 | A follow-up is one press: it's run, checked and open in the report | E |

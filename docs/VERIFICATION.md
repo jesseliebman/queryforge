@@ -1,3 +1,12 @@
+# Verification: what each finding claims (2026-12-25)
+
+- Type check: clean. Unit tests: 80 pass. Browser tests, Chrome: 23 pass, at 1280, 390 and 320 pixels with axe.
+- Both demos were walked start to finish at 1280 and 390 pixels, on the live site before and on this build after. Every sentence naming a winner, a cause or a next step was checked against the rows.
+- "Costs least" was checked for every range of dates, channel and cut by campaign or ad.
+- Looked at by eye: both copies of the pilot, its drilldown, the game report with its follow-ups, and the ads team's version, at desktop and phone width.
+
+**Not checked:** Firefox and WebKit, real phones, a screen reader, and whether a first-time visitor understands it.
+
 # Verification: the pilot as its own demo (2026-12-25)
 
 - Type check: clean. Unit tests: 75 pass. Browser tests, Chrome: 22 pass, at 1280, 390 and 320 pixels with axe.

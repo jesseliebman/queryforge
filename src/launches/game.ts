@@ -225,11 +225,11 @@ function bySource(sources: Source[], untracked: { people: Entry }[]): { picture:
       note: `The thin line is how far luck alone could move a number, 19 times out of 20.${untracked.length ? ` Another ${untracked.map((u) => u.people.text).join(" and ")} people reached a store with no tracked source.` : ""}`,
     },
     lead: {
-      id: "sources", label: last ? `${busy.name} brought the most clicks and the least per click` : topRate.length > 1 ? "No source clearly does best per click" : `${topRate[0]!.name} does best per click`,
+      id: "sources", label: last ? `${busy.name} brought the most clicks, but the fewest people per click` : topRate.length > 1 ? "No source clearly does best per click" : `${topRate[0]!.name} does best per click`,
       what: last
         ? `${busy.name} brought the most link clicks, but only ${busy.rate.text} in 100 of them ended with a person at a store. ${topRate.map((s) => `From ${s.name} it's ${s.rate.text}.`).join(" ")}${topRate.length > 1 ? " Those are too close to call between them." : ""}`
         : `For every 100 link clicks from ${rate[0]!.name}, ${rate[0]!.rate.text} people go on to a store.${topRate.length > 1 ? " Luck could explain the lead." : ""}`,
-      next: `Look at what people from ${names(topRate)} see before they click through.`,
+      next: `Before moving any money, find out if people from ${names(topRate)} already knew the game.`,
     },
   };
 }
@@ -281,10 +281,10 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
     compare: compare.picture,
     grids: [
       {
-        title: "The email system counts more clicks than the website does",
+        title: "The email system counts more clicks than link tracking does",
         columns: ["Email", "Count"],
         rows: [{ label: "Sent", entries: [sent.id] }, { label: "Clicks, says the email system", entries: [opened.id] }, ...(mail ? [{ label: "Clicks, says link tracking", entries: [mail.id] }] : [])],
-        note: "Some of the email system's clicks are security scanners. Compare the two, never add them.",
+        note: "Some of the email system's clicks may be security scanners. Compare the two, never add them.",
       },
     ],
     notCovered: ["Which ad or email led to a pre-order.", "People who went straight to a store without visiting the site."],
@@ -299,7 +299,7 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
       compare.lead,
     ],
   };
-  if (split && email.length && mail && opened.value <= mail.value) report.grids[0]!.title = "The email system and the website count email clicks differently";
+  if (split && email.length && mail && opened.value <= mail.value) report.grids[0]!.title = "The email system and link tracking count email clicks differently";
 
   const devices = results["people_by_device"];
   if (devices?.length) {
@@ -309,18 +309,19 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
       const p = count(`device.${slug(name)}`, `${name} visitors who went to a store`, Number(r.people), "Different people who clicked to a store", "people_by_device", true);
       return { name, visitors: v, went: p, rate: per100(`device.${slug(name)}.rate`, `Out of 100 ${name.toLowerCase()} visitors, how many go to a store`, p, v) };
     }).sort((a, b) => b.visitors.value - a.visitors.value);
-    const big = rows[0]!, high = [...rows].sort((a, b) => b.rate.value - a.rate.value)[0]!;
+    const better = (a: (typeof rows)[number], b: (typeof rows)[number]) => shareAhead(part(a.went, a.visitors), part(b.went, b.visitors));
+    const big = rows[0]!, ranked = [...rows].sort((a, b) => b.rate.value - a.rate.value), high = ranked[0]!;
     // A tie is said as a tie. Only a clear gap is worth an email.
-    const differs = big !== high && shareAhead(part(high.went, high.visitors), part(big.went, big.visitors)), tie = big !== high && !differs;
+    const differs = big !== high && better(high, big), tie = !differs && (big !== high || leaders(ranked, better).length > 1);
     report.grids.unshift({
-      title: differs ? `Most people visit on a ${big.name.toLowerCase()}. More click through on a ${high.name.toLowerCase()}.` : tie ? `Most people visit on a ${big.name.toLowerCase()}. No device clearly does better.` : `${big.name} visitors come most and click through most.`,
+      title: differs ? `Most people visit on a ${big.name.toLowerCase()}. A bigger share click through on a ${high.name.toLowerCase()}.` : tie ? `Most people visit on a ${big.name.toLowerCase()}. No device clearly does better.` : `Most people visit on a ${big.name.toLowerCase()}, and the biggest share click through there.`,
       columns: ["Device", "Visitors", "Go to a store, per 100"], rows: rows.map((r) => ({ label: r.name, entries: [r.visitors.id, r.rate.id] })),
       note: "This shows a gap, not a cause. Different people use different devices.",
     });
     if (differs) report.leads.unshift({
       id: "device", label: `The ${big.name.toLowerCase()} gap`,
       what: `Out of 100 people who visit on a ${big.name.toLowerCase()}, ${big.rate.text} go on to a store. On a ${high.name.toLowerCase()} it's ${high.rate.text}.`,
-      next: `Try the page on a ${big.name.toLowerCase()} and see what gets in the way of the store buttons.`,
+      next: `Try the page on a ${big.name.toLowerCase()} and see if anything gets in the way of the store buttons.`,
     });
   }
 
@@ -357,7 +358,7 @@ export const game: Kit = {
   ],
   words: {
     name: "The game launch", question: "Which stores are people heading to?",
-    problem: "The website sees who clicks through to a store. The stores report what they sold. Nobody can match the two.",
+    problem: "Our website sees who clicks through to a store to pre-order the game. The stores report what they sold. Nobody can match the two.",
     connect: "Clicks and pre-orders never meet.", emailSubject: "Pre-order update", emailUnknown: "which of our clicks turned into pre-orders. The stores don't share that.",
   },
 };
