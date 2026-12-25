@@ -1026,6 +1026,40 @@ describe("AC-98 no claim from too few players, and no false claim about the othe
     // Every kind of answer turns up for both questions, so none of the wording above goes untested.
     expect(seen.size).toBe(10);
   });
+  const others = (ch: string, event: string, from: Row[] = rows) => analyzeCausal({ metricId: "players_signed_up", event, filters: [{ dimension: "channel", values: [ch] }] }, from, registry).canExamine.find((e) => e.title.includes("Other channels"))!;
+  it("says the other channels moved, or didn't, only as far as chance allows (AC-100)", () => {
+    const seen = new Set<string>();
+    for (const ch of registry.dimensions.channel!.values)
+      for (let i = 2; i <= 12; i++) {
+        const [prev, event] = [i - 1, i].map((x) => `2025-${String(x).padStart(2, "0")}`) as [string, string];
+        const count = (mo: string, own: boolean) => rows.filter((r) => r.signup_month === mo && (r.channel === ch) === own).length;
+        const [a, b, x, y] = [count(prev, true), count(event, true), count(prev, false), count(event, false)];
+        const w = (m: number, n: number) => Math.abs(n - m) / Math.sqrt(m + n);
+        const gap = Math.abs(Math.log(b / a) - Math.log(y / x)) / Math.sqrt(1 / a + 1 / b + 1 / x + 1 / y);
+        const close = Math.abs(b / a - y / x) <= 0.1;
+        const expected =
+          Math.min(a, b, x, y) < 30 ? "Too few players to tell."
+            : w(x, y) <= 1.96 ? (w(a, b) <= 1.96 ? "No more than chance." : gap <= 1.96 ? "Not clearly." : gap <= 3 ? `Probably just ${ch}.` : `No. Just ${ch}.`)
+              : w(x, y) <= 3 ? "Probably, but only just."
+                : gap <= 1.96 ? (close ? "Yes, about as much." : "Yes, they moved too.") : gap <= 3 ? "Yes, probably by more." : "Yes, and by more.";
+        expect(others(ch, event).clue.answer, `${ch} ${event}`).toBe(expected);
+        seen.add(expected.replace(ch, "X"));
+      }
+    expect(seen.size).toBe(10);
+    expect(others("Social Ads", "2025-11").clue.answer).toBe("No. Just Social Ads.");
+    // Podcast had two and three sign-ups, while everyone else rose 22%.
+    expect(others("Podcast", "2025-08").detail).not.toMatch(/concentrated/);
+  });
+  it("words a smaller move, and a move the other way, in the other channels (AC-100)", () => {
+    // Neither happens in this data, so the sign-ups are made to measure.
+    const made = (ch: string, mo: string, n: number) => Array.from({ length: n }, () => ({ ...rows.find((r) => r.channel === ch)!, signup_month: mo }));
+    const world = (ours: [number, number], rest: [number, number]) => [...made("Social Ads", "2025-05", ours[0]), ...made("Social Ads", "2025-06", ours[1]), ...made("TV Show", "2025-05", rest[0]), ...made("TV Show", "2025-06", rest[1])];
+    const say = (ours: [number, number], rest: [number, number]) => others("Social Ads", "2025-06", world(ours, rest)).clue.answer;
+    expect(say([200, 600], [1000, 1300])).toBe("Yes, but by less.");
+    expect(say([400, 520], [1000, 1150])).toBe("Yes, they moved too.");
+    expect(say([400, 560], [1000, 1150])).toBe("Yes, but probably by less.");
+    expect(say([200, 600], [1300, 1000])).toBe("Yes, but the other way.");
+  });
   it("says a group is the only one with enough players only when it is", () => {
     let only = 0;
     for (const m of registry.metrics)

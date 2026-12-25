@@ -61,6 +61,7 @@ const pctChange = (from: number, to: number) => (from === 0 ? null : (to - from)
 /** Two shares closer than this, and no further apart than chance, are "about the same". Wider than this, chance is named instead. */
 const SAME_MIX = 0.1;
 const SAME_STAY = 0.05;
+const SAME_GROWTH = 0.1;
 /**
  * How far apart two monthly counts are, in units of the wobble chance gives them (Poisson counts). Every metric a "why"
  * question can follow is a count. It treats sign-ups as independent, so it is the least wobble to expect.
@@ -81,6 +82,8 @@ function shareGap(a: number, aN: number, b: number, bN: number): ChangeReading["
   const p = (a * aN + b * bN) / (aN + bN);
   return a === b ? "ordinary" : sizeOf(Math.abs(b - a) / Math.sqrt(p * (1 - p) * (1 / aN + 1 / bN)));
 }
+/** The same rule for two changes: is one pair of counts growing faster than the other by more than chance? Every count must be above zero. */
+const growthGap = ([a, b]: [number, number], [x, y]: [number, number]) => sizeOf(Math.abs(Math.log(b / a) - Math.log(y / x)) / Math.sqrt(1 / a + 1 / b + 1 / x + 1 / y));
 const gapText = {
   few: `At least one of them has fewer than ${MIN_SAMPLE} players measured, too few to compare.`,
   ordinary: "Chance alone can move two months this size by that much.",
@@ -181,24 +184,29 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
     const b = o.byMonth.get(event)?.v;
     if (a != null && b != null) {
       const ch = pctChange(a, b);
-      const ours = ev && pv && ev.v !== null && pv.v !== null ? pctChange(pv.v, ev.v) : null;
+      const ours = pctChange(before, now ?? 0);
       const names = chFilter.values.join(" or ");
-      const answer =
-        ch === null || ours === null ? "Not enough to compare."
-          : Math.abs(ours - ch) <= 0.1 ? "Yes, about as much."
-            : Math.abs(ch) > Math.abs(ours) ? "Yes, and by more."
-              : Math.sign(ch) === Math.sign(ours) && Math.abs(ours) <= Math.abs(ch) * 2 ? "Yes, but by less."
-                : `No. Just ${names}.`;
-      const verdict =
-        ch === null || ours === null
-          ? "There is not enough here to compare the two."
-          : Math.abs(ours - ch) <= 0.1
-            ? `${names} and the other channels moved by a similar amount, which would fit a general or seasonal shift.`
-            : Math.abs(ch) > Math.abs(ours)
-              ? `The larger move was in the other channels, not in ${names}.`
-              : Math.sign(ch) === Math.sign(ours) && Math.abs(ours) <= Math.abs(ch) * 2
-                ? `All channels moved the same way, ${names} more so.`
-                : `The change is concentrated in ${chFilter.values.join(" or ")}: it fits an event aimed at that channel, and it also fits any other change that month.`;
+      const few = Math.min(before, now ?? 0, a, b) < MIN_SAMPLE;
+      const theirs = sizeOf(wobbles(a, b));
+      const own = sizeOf(wobbles(before, now ?? 0));
+      const gap = few ? "ordinary" : growthGap([before, now!], [a, b]);
+      const [answer, verdict] = ((): [string, string] => {
+        if (few || ch === null || ours === null) return ["Too few players to tell.", `One of these months has fewer than ${MIN_SAMPLE} players, too few to compare.`];
+        if (theirs === "ordinary") {
+          if (own === "ordinary") return ["No more than chance.", `Chance alone can move them by that much, and ${names} too.`];
+          if (gap === "ordinary") return ["Not clearly.", `Chance alone can move them by that much. But ${names} did not clearly move by more.`];
+          return [gap === "slight" ? `Probably just ${names}.` : `No. Just ${names}.`, `The change is ${gap === "slight" ? "probably " : ""}concentrated in ${names}: it fits an event aimed at that channel, and it also fits any other change that month.`];
+        }
+        if (theirs === "slight") return ["Probably, but only just.", "That is only a little beyond what chance usually does, so it is a hint and not a finding."];
+        if (gap === "ordinary")
+          return Math.abs(ours - ch) <= SAME_GROWTH
+            ? ["Yes, about as much.", `${names} and the other channels moved by a similar amount, which would fit a general or seasonal shift.`]
+            : ["Yes, they moved too.", `The gap between them and ${names} could be chance.`];
+        const probably = gap === "slight" ? "probably " : "";
+        if (Math.abs(ch) > Math.abs(ours)) return [probably ? "Yes, probably by more." : "Yes, and by more.", `The larger move was ${probably}in the other channels, not in ${names}.`];
+        if (Math.sign(ch) === Math.sign(ours)) return [`Yes, but ${probably}by less.`, `All channels moved the same way, ${names} ${probably}more so.`];
+        return ["Yes, but the other way.", `${names} moved one way and the other channels moved the other.`];
+      })();
       examine.push({ title: "Other channels over the same months", detail: `All other channels together went from ${fmt(a, m.format)} to ${fmt(b, m.format)}${ch === null ? "" : ` (${signed(ch)})`}. ${verdict}`, clue: { ask: "Did other channels move too?", answer, from: fmt(a, m.format), to: fmt(b, m.format), of: "Sign-ups everywhere else" }, spec, sql: o.result?.sql ?? "" });
     }
   }

@@ -50,6 +50,7 @@ A second test completes the same journey with the keyboard alone (Tab and Enter;
 | AC-94..97 | Met | unit tests against raw rows; E2E: the whole path at 390px by keyboard alone with Back and reload, the shared link at 320, 345, 390 and 1280px with axe, the byline at 345 and 390px, and each caution |
 | AC-98 | Met | unit tests over every channel and month, and every metric and cut; E2E: the December answer and the draft result |
 | AC-99 | Met | unit test recounts both clues for every channel and month from the raw rows and meets every wording; E2E: TV Show in February |
+| AC-100 | Met | unit test recounts every channel and month from the raw rows, and made-up counts cover the wordings this data never meets; E2E: TV Show in February and Podcast in August |
 | AC-51 | Met | typecheck, unit, build and E2E pass locally; CI runs them on every pull request |
 | AC-52 | Met | README, ARCHITECTURE, DECISIONS (ADR-012..018) and this log updated |
 
