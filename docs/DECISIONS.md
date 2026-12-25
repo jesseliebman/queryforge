@@ -1,5 +1,7 @@
 # Decisions (ADRs)
 
+> ADR-035 replaced the product these decisions were first written for. ADR-001 to ADR-034 describe the earlier "which players stick around" demo, which is in the git history. ADR-008 (no framework), ADR-024 (family look) and ADR-031 (a release runs every check) still apply.
+
 ## ADR-001: Static, client-side app
 - **Options:** (a) Python/FastAPI backend + DB, (b) Node server, (c) static app with in-browser engine.
 - **Chosen:** (c).
@@ -175,3 +177,29 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 ## The working is a list of rows, with the SQL first
 
 "The working" was one fold holding eleven sections, and the SQL for a why question sat behind four small links near the bottom. A visitor opened it and didn't find the SQL. It's now a short list of rows, each named for what it holds, opened one at a time. The long wording for a why question is in the saved record only, because the clues already say it.
+
+## ADR-035: The demo shows the process, not one check inside it
+- The earlier demo was about choosing a definition for "stick around". The capability it stands for is wider: fit separate sources together, say what can't be connected, hand over queries, check what comes back, and report it. This demo walks through that whole path.
+- **Cost:** the old demo, its engine and its tests are gone from the app. Old links open the first step.
+
+## ADR-036: Connections are worked out from the columns
+- Each column says what it identifies. A shared id (visitor, click, subscriber) joins. A shared group (day, store, campaign) only lines up in total. A refused question names the fields it needs, and a test checks they really are missing.
+- **Limit:** the explanations beside each link are written by hand.
+
+## ADR-037: A real database for the SQL tool
+- sql.js (SQLite in WebAssembly) runs whatever is in the box, so the SQL shown is the SQL that runs. It loads from this site, only when first needed. This reverses the "generated but not executed" cost in ADR-001.
+- **Cost:** about 330 kB more to download, compressed, at the Run step.
+
+## ADR-038: The run stamp comes from the queries
+- The run id is a hash of the queries and settings. Any change gives a new id, so an old download is refused. The same run always has the same id, so a shared report link can be rebuilt.
+- **Limit:** in real use the data also changes between pulls, so a real run id would need a time in it.
+
+## ADR-039: A failed check stops the report
+- There is no "run it anyway". A small group is a warning and shows on the report.
+
+## ADR-040: Every number comes from the ledger
+- The report and the email ask the ledger for numbers by name, and a missing name is an error. The email box flags any number that isn't in the ledger.
+- **Limit:** it can tell that a number exists in the report, not that it is used for the right thing.
+
+## ADR-041: The person picks what matters
+- No email is drafted until someone chooses what it should lead with, and nothing is sent. The drafts are prepared ahead in a plain, invented voice. They don't use a real person's voice profile.

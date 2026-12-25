@@ -14,7 +14,7 @@ body { width: 1200px; height: 630px; padding: 64px 72px; background: #0a47ad; co
 .brand i { width: 30px; height: 30px; background: #ffcf1a; }
 h1 { font-size: 112px; line-height: 1; font-weight: 700; letter-spacing: -0.02em; }
 p { font-size: 34px; font-weight: 600; } small { display: block; margin-top: 10px; font-size: 26px; font-weight: 500; }
-</style><div class="brand"><i></i>QueryForge</div><h1>Who wins depends on what you mean.</h1><p>Ask which players stay. Pick a meaning. See the answer change.<small>Made-up company, made-up data. By Jesse Liebman.</small></p>`;
+</style><div class="brand"><i></i>QueryForge</div><h1>Clicks and <span style="white-space:nowrap">pre-orders</span> never meet.</h1><p>See what connects. Run the queries. Get a checked report.<small>Made-up company, made-up data. By Jesse Liebman.</small></p>`;
 const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL ?? "chrome" });
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 await page.setContent(html);
