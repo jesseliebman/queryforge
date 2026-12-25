@@ -1,3 +1,11 @@
+# Verification: less to read, a way back, and an end (2026-12-25)
+
+- Type check: clean. Unit tests: 72 pass. Browser tests, Chrome: 22 pass, at 1280, 390 and 320 pixels with axe.
+- Words on the screen when each step opens: the game's went from 74 to 41 (Ask), 177 to 103 (Connect) and 483 to 289 (Report).
+- Looked at by eye: every step, at desktop and phone width.
+
+**Not checked:** real phones, a screen reader, and whether a first-time visitor finds it easier.
+
 # Verification: sources counted three ways, and the chance rule (2026-12-25)
 
 - Type check: clean. Unit tests: 72 pass. Browser tests, Chrome: 19 pass. These are for this together with the partner pilot below.

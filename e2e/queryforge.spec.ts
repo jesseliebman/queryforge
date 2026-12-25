@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 /** Real-browser tests of the production build: the whole launch, the refusals, keyboard use, axe with contrast, reflow and privacy. */
 const press = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true }).click();
+const unfold = (page: Page, name: string) => page.locator("summary", { hasText: name }).click();
 const h2 = (page: Page) => page.locator(".stage h2");
 async function audit(page: Page) {
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
@@ -40,6 +41,7 @@ for (const width of [1280, 390, 320]) test(`the whole launch at ${width}px, with
   // The file goes back under another name. It is known by its stamp.
   await page.locator("#file").setInputFiles({ name: "untitled (7).csv", mimeType: "text/csv", buffer: csv });
   await expect(page.locator(".check.pass")).toHaveCount(6);
+  await page.getByText("6 checks passed").click();
   await look();
   await press(page, "See the report");
   await expect(h2(page)).toHaveText("Cometcart gets the most clicks. Lanternshop gets the most pre-orders.");
@@ -68,15 +70,20 @@ test("a hunch about device becomes a new metric, a new run and a new section, an
   const old = readFileSync((await (await saved).path())!);
   await press(page, "Use the file you just made");
   await press(page, "See the report");
+  await unfold(page, "Is something going on with device?");
   await press(page, "Add device");
-  await expect(page.locator(".queries .badge")).toHaveCount(1);
+  // One press: it's run, checked, and open in the report.
+  await expect(page.locator(".note")).toContainText("Added.");
+  await expect(page.getByRole("heading", { name: "Most people visit on a phone. More click through on a computer." })).toBeInViewport();
   await page.goto("/#step=check&add=device");
   await page.locator("#file").setInputFiles({ name: "results.csv", mimeType: "text/csv", buffer: old });
   await expect(page.locator(".check.fail")).toContainText("This file is from a different run");
   await expect(page.getByRole("button", { name: "See the report" })).toHaveCount(0);
-  await press(page, "Go back and run the queries");
+  await press(page, "Take it out: The query result");
+  await page.getByRole("link", { name: "Run" }).click();
   await press(page, "Paste it for me");
   await press(page, "Run");
+  await expect(page.getByText(/rows. Here are/)).toBeVisible();
   await press(page, "Skip the download");
   await press(page, "Use the file you just made");
   await press(page, "See the report");
@@ -88,11 +95,13 @@ test("a hunch about device becomes a new metric, a new run and a new section, an
 for (const width of [1280, 320]) test(`visitors can break it, and it notices, at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 800 });
   await page.goto("/#step=copy");
+  await unfold(page, "Try to break it");
   await press(page, "Ask who bought");
   await expect(page.locator(".check.fail")).toContainText('store_preorders has no column called "buyer_id".');
   await audit(page); await fits(page);
   await toRun(page);
   await press(page, "Skip the download");
+  await unfold(page, "Try to break it");
   for (const [name, says] of [["Last week's file", "This file is from a different run"], ["Data that stops a day early", "preorders_by_store stops at 2026-03-28"], ["A download that stopped partway", "Part of the file is missing"]] as const) {
     await press(page, name);
     await expect(page.locator(".tried")).toContainText(name.toLowerCase());
@@ -125,6 +134,7 @@ for (const width of [1280, 390, 320]) test(`the partner pilot takes a PDF, a CSV
   await look();
   await press(page, "Write the queries");
   await expect(page.getByText("The rest arrives as 2 files.")).toBeVisible();
+  await unfold(page, "Try to break it");
   await press(page, "Ask for players' names");
   await expect(page.locator(".check.fail")).toContainText("level_events has no column");
   await page.evaluate(() => { location.hash = "#launch=pilot&step=run"; });
@@ -133,15 +143,16 @@ for (const width of [1280, 390, 320]) test(`the partner pilot takes a PDF, a CSV
   await press(page, "Skip the download");
   await look();
   // The files are real ones: saved, renamed, and handed back together in the wrong order.
-  const save = async (i: number) => { const d = page.waitForEvent("download"); await page.getByRole("button", { name: "Download it and look" }).nth(i).click(); return readFileSync((await (await d).path())!); };
+  const save = async (i: 0 | 1) => { const d = page.waitForEvent("download"); await press(page, ["Look inside: Skyhoof's report", "Look inside: Website visits"][i]!); await expect(page.getByRole("dialog").locator("tbody tr")).toHaveCount(6); await press(page, "Download it"); await press(page, "Close"); return readFileSync((await (await d).path())!); };
   const pdf = await save(0), visits = await save(1);
   expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
   await page.locator("#file").setInputFiles([{ name: "a.csv", mimeType: "text/csv", buffer: visits }, { name: "scan0001.pdf", mimeType: "application/pdf", buffer: pdf }]);
   await expect(page.locator(".need.ok")).toHaveCount(2);
-  await expect(page.getByText("Still waiting for the query result.")).toHaveCount(2);
+  await expect(page.locator(".stage").getByText("Still waiting for the query result.")).toBeVisible();
   await expect(page.getByRole("button", { name: "See the report" })).toHaveCount(0);
   await press(page, "Use the file you just made");
   await expect(page.getByRole("button", { name: "See the report" })).toBeVisible();
+  await unfold(page, "Try to break it");
   for (const [name, says] of [["Skyhoof's report, a day behind", "days are missing"], ["Skyhoof's report, with a wrong total", "the total doesn't match its own days"], ["Skyhoof's report, with a new column name", "the layout changed"]] as const) {
     await press(page, name);
     await expect(page.locator(".check.fail")).toContainText(says);
@@ -186,7 +197,7 @@ for (const width of [1280, 390, 320]) test(`the partner pilot takes a PDF, a CSV
   await page.locator("#email").fill(`We spent ${said}.`);
   await expect(page.locator(".verdict")).toHaveText(`Not for Skyhoof: ${said} (ad spend)`);
   // Switching launches never carries a file or a report across.
-  await press(page, "Which stores are people heading to?");
+  await press(page, "See the game launch");
   await page.goto("/#step=check");
   await expect(page.locator(".check")).toHaveCount(0);
   expect(outside).toEqual([]);
@@ -197,16 +208,14 @@ for (const width of [1280, 320]) test(`the social team and the ads team each get
   await page.setViewportSize({ width, height: 800 });
   const look = async () => { await audit(page); await fits(page); };
   await page.goto("/#step=report");
-  // One file, and the run that's there still counts.
+  await unfold(page, "How did our own posts do?");
+  await look();
   await press(page, "Add their export");
-  await expect(page.locator(".need.ok")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: /^Our own posts brought \d+ people to a store$/ })).toBeInViewport();
   await look();
-  await press(page, "Use post-performance.csv");
-  await press(page, "See the report");
-  await expect(page.getByRole("heading", { name: /^Our own posts brought \d+ people to a store$/ })).toBeVisible();
-  await look();
+  await unfold(page, "Can we see it by campaign and ad?");
   await press(page, "Make the ads team's version");
-  await expect(page.locator(".queries .badge")).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "The ads team's version" })).toHaveAttribute("aria-current", "page");
   await page.goBack();
   await expect(h2(page)).toHaveText(/Cometcart/);
   await page.goto("/#step=report&add=social,ads&view=ads");
@@ -221,9 +230,10 @@ for (const width of [1280, 320]) test(`the social team and the ads team each get
   await expect(h2(page)).toHaveText(/Cometcart/);
 });
 
-test("the build brief downloads, and printing opens every table and leaves the controls out", async ({ page }) => {
+test("the build brief downloads, and a printed report opens every table and leaves the controls out", async ({ page }) => {
   await page.goto("/#launch=pilot&step=report");
   const d = page.waitForEvent("download");
+  await unfold(page, "Could this run by itself?");
   await press(page, "Download the build brief");
   expect((await d).suggestedFilename()).toBe("pilot-build-brief.md");
   expect(readFileSync((await (await d).path())!, "utf8")).toContain("## Still done by hand");
@@ -313,4 +323,52 @@ for (const width of [1280, 390, 320]) test(`the same question counted three ways
   await expect(page.getByRole("dialog")).toContainText("201 ÷ 491 × 100 = 41");
   await expect(page.getByRole("dialog")).toContainText("Luck alone could put it anywhere from 37 to 45, 19 times out of 20.");
   await audit(page);
+});
+
+for (const width of [1280, 320]) test(`a file can be looked at, taken out and put back, and every step can be reached again, at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 });
+  const step = (name: string) => page.getByRole("navigation", { name: "Steps" }).getByRole("link", { name });
+  await page.goto("/#launch=pilot&step=run");
+  await press(page, "Paste it for me");
+  await press(page, "Run");
+  await press(page, "Skip the download");
+  for (const b of ["Use the file you just made", "Use skyhoof-daily-report.pdf", "Use website-visits.csv"]) await press(page, b);
+  // The keyboard lands on what comes next.
+  await expect(page.getByRole("button", { name: "See the report" })).toBeFocused();
+  await expect(page.locator(".need.ok")).toHaveCount(3);
+  for (const label of ["The query result", "Skyhoof's report", "Website visits"]) {
+    await press(page, `Look inside: ${label}`);
+    await expect(page.getByRole("dialog")).toContainText("rows. Here are the first few.");
+    await audit(page); await fits(page);
+    await press(page, "Close");
+    await press(page, `Take it out: ${label}`);
+    await expect(page.locator(".need.ok")).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "See the report" })).toHaveCount(0);
+    await page.locator(".need:not(.ok) .btn").first().click();
+    await expect(page.locator(".need.ok")).toHaveCount(3);
+  }
+  await audit(page); await fits(page);
+  await press(page, "See the report");
+  // Back a step, further back, and forward again with nothing lost.
+  await press(page, "← Back");
+  await expect(page.locator(".need.ok")).toHaveCount(3);
+  await step("Connect").click();
+  await step("Report").click();
+  await expect(h2(page)).toHaveText(/^Out of 100 people/);
+  // With a file out, the report can't be opened from the steps.
+  await step("Check").click();
+  await press(page, "Take it out: Website visits");
+  await expect(step("Report")).toHaveCount(0);
+});
+
+test("the demo ends, and points somewhere else", async ({ page }) => {
+  await page.goto("/#step=report");
+  const end = page.locator(".end");
+  await expect(end).toContainText("That's the whole run.");
+  await press(page, "See the partner pilot");
+  await page.evaluate(() => { location.hash = "#launch=pilot&step=report"; });
+  await expect(end).toContainText("That's the whole demo.");
+  await expect(end.getByRole("button")).toHaveCount(0);
+  await expect(end.getByRole("link")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /PDF/ })).toHaveCount(0);
 });

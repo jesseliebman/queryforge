@@ -248,3 +248,11 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 - Rejected: three charts at once. On a phone the first is off the screen by the time you reach the third.
 - It replaces the sources table, which had the same numbers.
 - **Limit:** the pattern was put in the data on purpose, as the footer says. Only the ads have a cost, so it can't say what every source is worth.
+
+## ADR-052: Less to read, a way back, and an end
+- Jesse used it and said there was a lot of copy, no way back once a file was in, an odd "Save it as a PDF" button, and no end. All four were true.
+- Explanations that repeated a heading are gone, and so are the subheadings on the first screen. Passed checks, "Try to break it" and what people might ask next are one line each until opened.
+- A follow-up used to send people through three steps again. Now it's run for them and they land on the answer. The six steps have already been shown once by then. This changes how ADR-049's asks are shown, not what they do.
+- The save button only opened the browser's print window, so it's gone. Printing from the browser still gives a clean page.
+- The report ends in a dark block. It offers the other launch once, then the other two apps, as the portfolio's rule says each app should.
+- **Cost:** a visitor who doesn't open the closed lines won't see the ads team's version or the build brief.

@@ -259,10 +259,8 @@ export const pilot: Kit = {
     { id: "inside", label: "Our own drilldown", who: "Stays inside. Every day and channel, with ad spend.", drill },
   ],
   words: {
-    name: "The partner pilot", eyebrow: "Moosetail Media is trying something new with a partner", question: "Does a free first level get people to a store?",
-    problem: `${PARTNER} runs the level and emails a PDF. Website visits come as a CSV. The rest is in our database.`,
-    how: `Same six steps. This time some of the data arrives as files, and the numbers go out twice: a report ${PARTNER} can see, and a drilldown that stays with us.`,
+    name: "The partner pilot", question: "Does a free first level get people to a store?",
+    problem: `${PARTNER}, a partner, runs the level and emails a PDF. The rest is a CSV and our own database.`,
     connect: "Clicks, visits and sessions share a day, not a player.", emailSubject: "Free level update", emailUnknown: "what people did once they reached a store.",
-    again: "Data from a PDF, a CSV and a database. One version to send, one to keep.",
   },
 };

@@ -61,7 +61,6 @@ footer { max-width: 860px; margin: 0 auto; padding: 8px 20px 30px; color: var(--
 .launches { list-style: none; display: flex; gap: 8px; margin: 0 0 18px; padding: 0; }
 .launches li > * { display: inline-block; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent); font-size: 16px; font-weight: 600; text-decoration: none; color: var(--accent); }
 .launches [aria-current] { background: var(--ink); border-color: var(--ink); color: #fff; }
-.eyebrow { margin: 0 0 8px; font: italic 400 19px/1.35 var(--voice); color: var(--muted); }
 .finding { margin: 0 0 16px; font-size: clamp(28px, 4.6vw, 42px); line-height: 1.12; letter-spacing: -0.02em; font-weight: 700; text-wrap: balance; }
 .whole { white-space: nowrap; }
 .stage h3 { margin: 0 0 6px; font-size: 22px; font-weight: 650; line-height: 1.25; letter-spacing: -0.01em; }
@@ -117,7 +116,7 @@ textarea { font: inherit; width: 100%; padding: 12px; border: 1px solid #757f8f;
 .desk :focus-visible { outline-color: var(--sun); }
 .desk .btn { border-color: #fff; }
 
-.drop { border: 2px dashed #757f8f; border-radius: 10px; padding: 16px; margin: 16px 0; }
+.drop { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; border: 2px dashed #757f8f; border-radius: 10px; padding: 12px 16px; margin: 20px 0; }
 .drop p { margin: 0; }
 .drop.over { background: var(--accent-soft); border-color: var(--accent); }
 .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -129,7 +128,12 @@ textarea { font: inherit; width: 100%; padding: 12px; border: 1px solid #757f8f;
 .check .detail { display: block; font-size: 16px; }
 .icon { font-weight: 700; text-align: center; }
 
-.trials { margin-top: 36px; border-top: 1px solid var(--line); padding-top: 18px; }
+.trials { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 14px; }
+.trials summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; } .trials summary::-webkit-details-marker { display: none; }
+.trials summary::after { content: "+"; font-size: 26px; line-height: 1; color: var(--accent); } .trials[open] summary::after { content: "\2212"; }
+.trials summary h3 { margin: 0; font-size: 19px; }
+/* The way back sits in the same place on every step. */
+.back { display: block; min-height: 44px; margin: -10px 0 4px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 17px; font-weight: 600; cursor: pointer; } .back:hover { text-decoration: underline; text-underline-offset: 4px; }
 .trials .actions { margin-top: 10px; }
 .tried { margin: 0 0 10px; }
 
@@ -145,7 +149,7 @@ textarea { font: inherit; width: 100%; padding: 12px; border: 1px solid #757f8f;
 .bar { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
 .number { min-width: 44px; min-height: 28px; padding: 1px 4px; border: 0; background: none; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; text-align: left; text-decoration: underline dotted; text-underline-offset: 4px; cursor: pointer; }
 .number:hover { background: var(--sun); }
-.cannot, .findings, .follow, .email, .again { margin-top: 40px; }
+.cannot, .findings, .email { margin-top: 40px; }
 /* One question, counted three ways. The name to follow keeps its blue; the thin line is what luck could do. */
 .compare { margin-top: 40px; }
 .ways { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -170,13 +174,10 @@ textarea { font: inherit; width: 100%; padding: 12px; border: 1px solid #757f8f;
 .finding-row summary::-webkit-details-marker { display: none; }
 .finding-row summary::after { content: "+"; font-size: 28px; line-height: 1; font-weight: 600; color: var(--accent); }
 .finding-row[open] summary::after { content: "\2212"; }
-.finding-row summary h3 { margin: 0; font-size: 19px; font-weight: 600; }
+.finding-row summary h3, .finding-row summary h4 { margin: 0; font-size: 19px; font-weight: 600; }
 .finding-row summary:hover h3 { text-decoration: underline; text-underline-offset: 4px; }
 .finding-row .hint { margin-bottom: 20px; }
 ul.plain { margin: 0; padding-left: 20px; }
-.follow { background: var(--accent-soft); border-radius: 8px; padding: 20px 22px 10px; }
-.follow p { margin: 0 0 8px; }
-.follow .definition { margin: 14px 0; padding-left: 14px; border-left: 4px solid var(--accent); font-size: 19px; font-weight: 600; line-height: 1.4; }
 .email fieldset { border: 0; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
 .lead { display: flex; gap: 10px; align-items: center; padding: 11px 14px; border: 1px solid #757f8f; border-radius: 8px; cursor: pointer; }
 .lead:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
@@ -196,9 +197,9 @@ dialog.receipt::backdrop { background: rgb(20 19 17 / 0.55); }
 .need { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; padding: 14px 16px; border: 1px solid var(--line); border-left: 6px solid #757f8f; border-radius: 8px; }
 .need.ok { border-left-color: var(--pass); }
 .need.bad { border-left-color: var(--fail); }
-.need .why { display: block; color: var(--muted); }
+.needs + div > .checks, .needs + div > .tried { margin-top: 16px; }
 .need .actions { margin: 0; }
-.need .in { color: var(--pass); font-weight: 600; }
+.need .in { margin-left: 10px; color: var(--pass); font-weight: 600; white-space: nowrap; } .need.bad .in { color: var(--fail); }
 .chip { display: inline-block; padding: 1px 8px; border: 1px solid #757f8f; border-radius: 4px; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .chip.counted { border-color: var(--pass); color: var(--pass); }
 .chip.hint-kind { border-color: var(--warn); color: var(--warn); }
@@ -222,10 +223,12 @@ dialog.receipt::backdrop { background: rgb(20 19 17 / 0.55); }
 .marks .number { min-width: 0; padding: 1px 0; }
 
 .asks { margin-top: 40px; }
-.asks .follow { margin-top: 14px; }
-.asks h4 { margin: 0; font-size: 20px; font-weight: 650; }
-.asks .label { font-size: 17px; margin: 0; }
-.asks .definition { margin: 10px 0; font-size: 17px; font-weight: 400; }
+.asks p { margin: 0; max-width: 62ch; }
+.asks .actions { margin: 12px 0 20px; }
+/* The demo ends here, and looks like it. */
+.end { margin: 44px -28px -24px; padding: 26px 28px 28px; background: var(--ink); color: #fff; border-radius: 0 0 var(--radius) var(--radius); }
+.end p { margin: 14px 0 4px; } .end ul { list-style: none; margin: 0; padding: 0; } .end a { display: inline-block; padding: 8px 0; color: #fff; font-weight: 600; text-underline-offset: 4px; } .end .btn { border-color: #fff; background: #fff; color: var(--ink); } .end :focus-visible { outline-color: var(--sun); }
+@media (max-width: 520px) { .end { margin: 36px -16px -18px; padding: 22px 16px; } }
 
 /* The drilldown */
 .wide main { max-width: 1180px; }
