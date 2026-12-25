@@ -101,6 +101,11 @@ describe("no claim from a gap luck could make", () => {
     // 767 the week before: luck reaches from 693 to 845.
     expect([starts(845), starts(846), starts(693), starts(692)]).toEqual(["About as many people started last week as the week before", "More people started last week", "About as many people started last week as the week before", "Fewer people started last week"]);
   });
+  it("the biggest device isn't said to click through most when luck could explain it", () => {
+    const by = (r: Results, d: string) => r.people_by_device!.find((x) => x.device === d)!;
+    const { report } = withRows((r) => { Object.assign(by(r, "Phone"), { people: "1800" }); Object.assign(by(r, "Computer"), { people: "700" }); Object.assign(by(r, "Tablet"), { people: "100" }); });
+    expect(report.grids[0]!.title).toBe("Most people visit on a phone. No device clearly does better.");
+  });
   it("the pilot's channels", () => {
     expect(pilot.report(pilotResults).report.grids[1]!.title).toBe("Over all three weeks, Social ads brought the most people. People from Email went to a store more often.");
     // The same people from email, with fewer going on to a store: ahead of the next one, but not by enough.
@@ -137,4 +142,8 @@ describe("no claim from a gap luck could make", () => {
     // 30 people came on links with no campaign. Give them to Space fans and the gap is gone.
     expect(adsDrill.make(results, { ...adsDrill.start, only: "Social ads" }).headline).not.toMatch(/costs least/);
   });
+});
+
+it("the picture never calls a source's rate a cause, whoever leads", () => {
+  for (const change of [() => {}, (r: Results) => set(r, "Social ads", 1500), (r: Results) => set(r, "Email", 185)]) expect(withRows(change).report.compare!.ways[2]!.then).toMatch(/a gap, not a cause\.$/);
 });

@@ -1,3 +1,10 @@
+# Verification: who acts, and what carries over (2026-12-25)
+
+- Type check: clean. Unit tests: 82 pass. Browser tests, Chrome: 23 pass, at 1280, 390 and 320 pixels with axe.
+- Looked at by eye: the changed screens of both launches, at desktop and phone width.
+
+**Not checked:** real phones, a screen reader, and whether a first-time visitor can say what it does after a minute.
+
 # Verification: what each finding claims (2026-12-25)
 
 - Type check: clean. Unit tests: 80 pass. Browser tests, Chrome: 23 pass, at 1280, 390 and 320 pixels with axe.
