@@ -6,6 +6,7 @@ import { parseCsv, toCsv } from "../src/core/csv";
 import { openDesk, ROW_LIMIT, type Sheet } from "../src/core/desk";
 import { intake } from "../src/core/intake";
 import { Ledger, strays } from "../src/core/ledger";
+import { badColumn, halfFile, lastWeek, lateSource } from "../src/core/trials";
 import type { Launch } from "../src/core/types";
 import { game, gameEmail, gameReport } from "../src/launches/game";
 import { gameData } from "../src/launches/game-data";
@@ -91,6 +92,21 @@ describe("the file that comes back", () => {
     const rows = [["a", "b"], ['x "y", z', "1\n2"]];
     expect(parseCsv(toCsv(rows[0]!, [rows[1]!]))).toEqual(rows);
   });
+});
+
+describe("each way to break it is caught by the check meant for it", () => {
+  const failed = (text: string, r = run) => intake(text, r).checks.filter((c) => c.status === "fail").map((c) => c.id);
+  it("last week's file", () => {
+    const old = lastWeek(game, []);
+    expect(old.window).toEqual({ start: "2026-02-23", end: "2026-03-22" });
+    expect(failed(desk(old.paste).csv)).toEqual(["stamp"]);
+  });
+  it("data that stops a day early", async () => expect(failed(openDesk(await initSqlJs(), game, lateSource(game, data))(run.paste).csv)).toEqual(["fresh"]));
+  it("a download that stopped partway, with and without the device query", () => {
+    expect(failed(halfFile(csv))).toEqual(["whole"]);
+    expect(failed(halfFile(deviceCsv), withDevice)).toEqual(["whole"]);
+  });
+  it("a column that isn't there", () => expect(badColumn(game, [])).toEqual(['buyers: store_preorders has no column called "buyer_id".']));
 });
 
 describe("the report", () => {

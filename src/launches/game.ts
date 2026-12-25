@@ -129,6 +129,13 @@ WHERE e.event_day BETWEEN '{{start}}' AND '{{end}}'
 GROUP BY e.device`,
     },
   }],
+  trials: {
+    late: "store_preorders",
+    bad: { ask: "Ask who bought", query: { id: "buyers", purpose: "Pre-orders by buyer", columns: ["buyer", "units"], sql: `SELECT p.buyer_id AS buyer, SUM(p.units) AS units
+FROM store_preorders p
+WHERE p.sale_day BETWEEN '{{start}}' AND '{{end}}'
+GROUP BY p.buyer_id` } },
+  },
 };
 
 const sum = (rows: Record<string, string>[], col: string) => rows.reduce((s, r) => s + Number(r[col]), 0);

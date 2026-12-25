@@ -19,8 +19,8 @@ U: unit test. E: real-browser test.
 | L1-13 | Every step passes axe (WCAG 2.2 AA) with contrast and fits at 1280, 390 and 320 pixels | E |
 | L1-14 | Reload, Back, a shared link, an old link and blocked copying all leave a way on | E |
 | L1-15 | Nothing is sent outside the site | E |
+| L1-16 | A visitor can try a missing column, last week's file, data that stops a day early and a half download. Each is a real bad input, stopped by the check meant for it, and the report stays closed | U, E |
 
 ## Not yet
-- Buttons that let a visitor trigger each failure
 - Launch 2, the movie, with its own sources and report
 - The portfolio card, case study and live-app tests, which still describe the earlier demo and must be released with this one

@@ -85,6 +85,31 @@ test("a hunch about device becomes a new metric, a new run and a new section, an
   await expect(page.getByRole("button", { name: "Yes, add it" })).toHaveCount(0);
 });
 
+for (const width of [1280, 320]) test(`visitors can break it, and it notices, at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 });
+  await page.goto("/#step=copy");
+  await press(page, "Ask who bought");
+  await expect(page.locator(".check.fail")).toContainText('store_preorders has no column called "buyer_id".');
+  await audit(page); await fits(page);
+  await toRun(page);
+  await press(page, "Skip the download");
+  for (const [name, says] of [["Last week's file", "This file is from a different run"], ["Data that stops a day early", "preorders_by_store stops at 2026-03-28"], ["A download that stopped partway", "Part of the file is missing"]] as const) {
+    await press(page, name);
+    await expect(page.locator(".tried")).toContainText(name.toLowerCase());
+    await expect(page.locator(".check").first()).toContainText(says);
+    await expect(page.locator(".check.fail")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "See the report" })).toHaveCount(0);
+    await audit(page); await fits(page);
+  }
+  // The address can't be used to get past a failed check.
+  await page.evaluate(() => { location.hash = "#step=report"; });
+  await expect(h2(page)).toHaveText("Bring the file back.");
+  await press(page, "Use the right file");
+  await expect(page.locator(".check.pass")).toHaveCount(6);
+  await press(page, "See the report");
+  await expect(h2(page)).toHaveText(/Cometcart/);
+});
+
 test("the SQL tool runs what is typed, and shows the database's own error", async ({ page }) => {
   await page.goto("/#step=run");
   await press(page, "Run");

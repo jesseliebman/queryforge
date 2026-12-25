@@ -18,6 +18,8 @@ Demo: https://jesseliebman.github.io/queryforge/
 
 From the report, "Is something going on with device?" adds a metric, and the run starts again with one more query.
 
+Steps 3 and 5 have a "Try to break it" section: a column that doesn't exist, last week's file, data that stops a day early, and a download that stopped partway. The bad files are made by the same database and queries, and caught by the ordinary checks.
+
 ## What is real and what is simulated
 | Part | Status |
 |---|---|
@@ -40,7 +42,7 @@ npm run build      # static site in dist/
 
 ## Project layout
 ```
-src/core/       no page code: connect, build (check and bundle SQL), desk (SQLite), csv, intake, ledger
+src/core/       no page code: connect, build (check and bundle SQL), desk (SQLite), csv, intake, ledger, trials (bad inputs on purpose)
 src/launches/   one launch: its sources, queries, made-up data, math and words
 src/ui/         the six steps, vanilla TypeScript
 tests/  e2e/    unit and real-browser tests

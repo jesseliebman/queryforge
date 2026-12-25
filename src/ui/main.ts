@@ -4,12 +4,13 @@ import { linkOf, table } from "../core/connect";
 import type { Sheet } from "../core/desk";
 import { type Intake, intake } from "../core/intake";
 import { type Ledger, strays } from "../core/ledger";
+import { badColumn, halfFile, lastWeek, lateSource } from "../core/trials";
 import type { Check, Meaning, Report } from "../core/types";
 import { game, gameEmail, gameReport } from "../launches/game";
 import { gameData } from "../launches/game-data";
 import { type Child, el, scroller } from "./dom";
 import { decodeRoute, encodeRoute, type Route, type Step, STEPS } from "./route";
-import { loadDesk } from "./sql";
+import { loadDesk, sideDesk } from "./sql";
 
 const launch = game;
 const followUpIds = launch.followUps.map((f) => f.id);
@@ -17,7 +18,7 @@ const NAMES: Record<Step, string> = { ask: "Ask", connect: "Connect", copy: "Cop
 const ON: Record<Meaning, string> = { visitor: "visitor id", click: "click id", subscriber: "subscriber id", day: "day", store: "store", campaign: "campaign", channel: "channel", country: "country", device: "device" };
 
 /** Everything after the copy step belongs to one run. A new run id clears it. */
-const state = { runId: "", typed: "", sheet: null as Sheet | null, file: null as Intake | null, shortcut: false, lead: "" };
+const state = { runId: "", typed: "", sheet: null as Sheet | null, file: null as Intake | null, shortcut: false, lead: "", /** The bad file a visitor chose, if any. */ tried: "" };
 let route: Route = decodeRoute(location.hash, followUpIds);
 const run = () => build(launch, route.add);
 
@@ -81,6 +82,12 @@ function copy(): Child[] {
   const r = run();
   const added = launch.followUps.filter((f) => route.add.includes(f.id));
   const note = el("p", { class: "hint", "aria-live": "polite" });
+  const { ask: badAsk, query: bad } = launch.trials.bad;
+  const stopped = el("div", { "aria-live": "polite" });
+  const tryBad = () => stopped.replaceChildren(
+    checkList(badColumn(launch, route.add).map((p, i) => ({ id: `bad${i}`, label: "Stopped before it got to you", status: "fail", detail: p.replace(`${bad.id}: `, "") }))),
+    el("p", { class: "hint" }, "Nothing was written, so there's nothing to paste. The queries above are still ready."),
+    el("pre", { class: "sql", tabindex: "0", role: "region", "aria-label": "The query that was stopped" }, bad.sql));
   const next = async () => {
     try { await navigator.clipboard.writeText(r.paste); go("run"); say("Copied. Now paste it into the SQL tool."); }
     catch { note.textContent = "Your browser didn't allow copying. You can still go on: the next step can paste it for you."; note.append(" ", button("Go on", () => go("run"), "btn small")); }
@@ -91,6 +98,7 @@ function copy(): Child[] {
     el("ul", { class: "queries" }, ...r.queries.map((q) => el("li", {}, el("span", { class: "tick", "aria-hidden": "true" }, "✓"), q.purpose, added.some((f) => f.query.id === q.id) ? el("span", { class: "badge" }, "New") : null))),
     row(button("Copy the queries", () => void next())), note,
     el("details", { class: "more" }, el("summary", {}, "See the SQL"), el("pre", { class: "sql", tabindex: "0", role: "region", "aria-label": "The SQL" }, r.paste)),
+    el("section", { class: "trials" }, el("h3", {}, "Try to break it"), el("p", { class: "hint" }, "Add a query for something the stores never send."), row(button(badAsk, tryBad, "btn secondary")), stopped),
   ];
 }
 
@@ -139,11 +147,17 @@ function check(): Child[] {
   const out = el("div", {});
   const render = (f: Intake) => {
     const math = f.ok ? gameReport(f.results).checks : [];
-    const all = [...f.checks, ...math], stopped = all.some((c) => c.status === "fail");
-    out.replaceChildren(checkList(all), stopped ? el("p", { class: "problem" }, "No report until this is fixed. A failed check is the answer, not something to work around.") : row(button("See the report", () => go("report"))));
+    const all = [...f.checks, ...math].sort((a, b) => Number(b.status === "fail") - Number(a.status === "fail")), stopped = all[0]?.status === "fail";
+    out.replaceChildren(...(state.tried ? [el("p", { class: "tried" }, el("strong", {}, `You tried: ${state.tried}. `), "Here's what the checks said.")] : []), checkList(all), stopped ? el("div", {}, el("p", { class: "problem" }, "No report until this is fixed. A failed check is the answer, not something to work around."), state.sheet ? row(button("Use the right file", () => take(state.sheet!.csv))) : null) : row(button("See the report", () => go("report"))));
     say(stopped ? "A check stopped the report." : `${all.length} checks done. The report is ready.`);
   };
-  const take = (text: string) => { const f = intake(text, r); state.file = f; state.shortcut = false; render(f); };
+  const take = (text: string, tried = "") => { const f = intake(text, r); Object.assign(state, { file: f, shortcut: false, tried }); render(f); };
+  // Each bad file is made for real, from the same queries and a real database.
+  const trial = (label: string, make: () => Promise<string>) => button(label, () => {
+    const mine = turn;
+    make().then((csv) => { if (mine === turn) { take(csv, label.toLowerCase()); out.scrollIntoView({ block: "nearest" }); } },
+      (e: unknown) => { if (mine === turn) out.replaceChildren(el("p", { class: "problem", role: "alert" }, e instanceof Error ? e.message : String(e))); });
+  }, "btn secondary");
   const input = el("input", { type: "file", id: "file", accept: ".csv,text/csv", class: "sr" });
   input.addEventListener("change", () => { const f = input.files?.[0]; if (f) void f.text().then(take); input.value = ""; });
   const zone = el("div", { class: "drop" }, el("p", {}, el("strong", {}, "Drop the file here")), row(...(state.sheet ? [button("Use the file you just made", () => take(state.sheet!.csv))] : [button("Go back and run the queries", () => go("run"))]), el("label", { for: "file", class: "btn secondary" }, "Choose a file")), input);
@@ -155,6 +169,10 @@ function check(): Child[] {
     title("Bring the file back."),
     el("p", { class: "lede" }, "QueryForge knows its own file by the stamp inside. On a real computer it watches the Downloads folder. A web page can't, so hand it over here."),
     zone, out,
+    el("section", { class: "trials" }, el("h3", {}, "Try to break it"), el("p", { class: "hint" }, "Hand it a bad file and see if it notices."), row(
+      trial("Last week's file", async () => (await loadDesk(launch, gameData))(lastWeek(launch, route.add).paste).csv),
+      trial("Data that stops a day early", async () => (await sideDesk(launch, lateSource(launch, gameData())))(r.paste).csv),
+      trial("A download that stopped partway", async () => halfFile((await loadDesk(launch, gameData))(r.paste).csv)))),
   ];
 }
 
@@ -233,7 +251,7 @@ async function show(first = false): Promise<void> {
   const mine = ++turn;
   route = decodeRoute(location.hash, followUpIds);
   const r = run();
-  if (state.runId !== r.id) Object.assign(state, { runId: r.id, typed: "", sheet: null, file: null, shortcut: false, lead: "" });
+  if (state.runId !== r.id) Object.assign(state, { runId: r.id, typed: "", sheet: null, file: null, shortcut: false, lead: "", tried: "" });
   const at = STEPS.indexOf(route.step);
   nav.replaceChildren(...STEPS.map((s, i) => el("li", { class: i === at ? "now" : i < at ? "done" : "" }, i < at ? el("a", { href: encodeRoute({ step: s, add: route.add }) || "#", onclick: (e) => { e.preventDefault(); go(s); } }, NAMES[s]) : el("span", i === at ? { "aria-current": "step" } : {}, NAMES[s]))));
   let kids: Child[];
@@ -244,7 +262,7 @@ async function show(first = false): Promise<void> {
       stage.replaceChildren(el("p", { class: "hint" }, "Running the queries…"));
       const sheet = (await loadDesk(launch, gameData))(r.paste);
       if (mine !== turn) return;
-      Object.assign(state, { sheet, file: intake(sheet.csv, r), shortcut: true });
+      Object.assign(state, { sheet, file: intake(sheet.csv, r), shortcut: true, tried: "" });
     }
     kids = { ask, connect, copy, run: runStep, check, report: reportStep }[route.step]();
   } catch (e) {

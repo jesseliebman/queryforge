@@ -115,6 +115,10 @@ textarea { font: inherit; width: 100%; padding: 12px; border: 1px solid #757f8f;
 .check .detail { display: block; font-size: 0.95rem; }
 .icon { font-weight: 700; text-align: center; }
 
+.trials { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 18px; }
+.trials .actions { margin-top: 10px; }
+.tried { margin: 0 0 10px; }
+
 .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 20px; }
 @media (max-width: 640px) { .panels { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
 .panel ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }

@@ -25,6 +25,8 @@ export interface Launch {
   cannot: Unanswerable[];
   queries: Query[];
   followUps: FollowUp[];
+  /** What a visitor can break: the source that loads late, and a query for a column that isn't there. */
+  trials: { late: string; bad: { ask: string; query: Query } };
 }
 
 export interface Run { id: string; queries: Query[]; paste: string; window: { start: string; end: string } }
