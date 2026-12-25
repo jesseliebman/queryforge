@@ -337,22 +337,27 @@ function guard(report: Report, ledger: Ledger): HTMLElement {
   return el("div", { class: "guard" }, out);
 }
 
+type FollowUp = Launch["followUps"][number];
+const withAdded = (f: FollowUp) => launch.followUps.map((x) => x.id).filter((x) => x === f.id || route.add.includes(x));
+/** Adding a follow-up runs it and lands on its answer. */
+function addIt(f: FollowUp): void {
+  const next = withAdded(f);
+  // A sent file doesn't need a new run, so what's already in stays in.
+  for (const t of filesFor(launch, next)) state.files[t.name] ??= takeFile(t, fileText(t), launch.window);
+  state.added = f.id;
+  go("report", next, route.kit, f.opens ?? "");
+}
 /** What somebody might ask next, each on one line. Adding one runs it and comes straight back here. */
 function more(ledger: Ledger): HTMLElement {
   const n = sent().length;
   const line = (heading: string, ...kids: Child[]) => el("details", { class: "finding-row" }, el("summary", {}, el("h4", {}, heading)), ...kids);
-  const add = (f: Launch["followUps"][number]) => {
-    const next = launch.followUps.map((x) => x.id).filter((x) => x === f.id || route.add.includes(x));
-    // A sent file doesn't need a new run, so what's already in stays in.
-    for (const t of filesFor(launch, next)) state.files[t.name] ??= takeFile(t, fileText(t), launch.window);
-    state.added = f.id;
-    go("report", next, route.kit, f.opens ?? "");
-  };
-  return el("section", { class: "asks" }, el("h3", {}, "If people ask for more"),
-    ...launch.followUps.filter((f) => !route.add.includes(f.id)).map((f) => line(f.ask, el("p", {}, f.definition), row(button(f.button, () => add(f), "btn small")))),
+  // One that opens its own version is a tab at the top instead.
+  const asks = launch.followUps.filter((f) => !f.opens && !route.add.includes(f.id));
+  return el("div", {},
+    asks.length ? el("section", { class: "asks" }, el("h3", {}, "If people ask for more"), ...asks.map((f) => line(f.ask, el("p", {}, f.definition), row(button(f.button, () => addIt(f), "btn small"))))) : null,
     // Done by hand first, so a team only builds what people turn out to need.
-    line("Could this run by itself?", el("p", {}, `It took one paste${n ? ` and ${n === 1 ? "one file" : `${n} files`} by hand` : ""}. If people keep asking for it, this is what a team would need to build it.`),
-      row(button("Download the build brief", () => download(`${launch.id}-build-brief.md`, buildBrief(route.kit, run(), route.add, ledger), "text/markdown"), "btn small"))));
+    el("section", { class: "asks" }, el("h3", {}, "Could this run by itself?"), el("p", {}, `It took one paste${n ? ` and ${n === 1 ? "one file" : `${n} files`} by hand` : ""}. This is what a team would need to build it.`),
+      row(button("Download the build brief", () => download(`${launch.id}-build-brief.md`, buildBrief(route.kit, run(), route.add, ledger), "text/markdown"), "btn secondary"))));
 }
 
 /** The demo stops here. The other launch is offered until it's been seen, and then only the ways out are left. */
@@ -379,7 +384,11 @@ function reportStep(): Child[] {
   const top = [
     state.added ? el("p", { class: "note" }, "Added. It was run and checked for you.")
       : state.shortcut ? el("p", { class: "note" }, "The queries were run and checked for you. ", button("Start from the question", () => go("ask", []), "link-btn")) : null,
-    versions.length > 1 ? el("nav", { class: "versions", "aria-label": "Versions" }, el("ul", {}, ...versions.map((o) => el("li", {}, el("a", { href: encodeRoute({ ...route, view: o.id }, KITS), ...(o === here ? { "aria-current": "page" } : {}), onclick: (e) => { e.preventDefault(); if (o !== here) go("report", route.add, route.kit, o.id); } }, o.label)))), el("p", { class: "hint" }, here.who)) : null,
+    // Every version has a tab from the start. One that needs more queries runs them when it's opened.
+    el("nav", { class: "versions", "aria-label": "Versions" }, el("ul", {}, ...route.kit.outputs.map((o) => {
+      const f = versions.includes(o) ? undefined : launch.followUps.find((x) => x.id === o.with);
+      return el("li", {}, el("a", { href: encodeRoute({ ...route, add: f ? withAdded(f) : route.add, view: o.id }, KITS), ...(o === here ? { "aria-current": "page" } : {}), onclick: (e) => { e.preventDefault(); if (f) addIt(f); else if (o !== here) go("report", route.add, route.kit, o.id); } }, o.label));
+    })), el("p", { class: "hint" }, here.who)),
   ];
   const stamp = el("p", { class: "print-only" }, `Moosetail Media · ${here.label} · ${span(launch.window.start, launch.window.end)} · ${state.runId} · Made-up company, made-up data`);
   if (here.drill) {

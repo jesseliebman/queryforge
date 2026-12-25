@@ -40,4 +40,5 @@ U: unit test. E: real-browser test.
 | EZ-01 | Any file can be looked at, taken out and put back. While one is out, the report can't be opened | E |
 | EZ-02 | Every step has a way back, and any step this run has reached can be opened again without losing anything | E |
 | EZ-03 | A follow-up is one press: it's run, checked and open in the report | E |
+| EZ-05 | Every version of a report has a tab from the start, and the build brief is in plain sight | E |
 | EZ-04 | The report ends. The other launch is offered until it's been seen, then only the other apps and the case study | E |

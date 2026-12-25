@@ -255,4 +255,4 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 - A follow-up used to send people through three steps again. Now it's run for them and they land on the answer. The six steps have already been shown once by then. This changes how ADR-049's asks are shown, not what they do.
 - The save button only opened the browser's print window, so it's gone. Printing from the browser still gives a clean page.
 - The report ends in a dark block. It offers the other launch once, then the other two apps, as the portfolio's rule says each app should.
-- **Cost:** a visitor who doesn't open the closed lines won't see the ads team's version or the build brief.
+- The ads team's version is a tab on the report from the start, like the pilot's two versions, and the build brief has its own button. Both were closed lines at first, where people would have missed them.

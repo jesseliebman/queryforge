@@ -213,8 +213,9 @@ for (const width of [1280, 320]) test(`the social team and the ads team each get
   await press(page, "Add their export");
   await expect(page.getByRole("heading", { name: /^Our own posts brought \d+ people to a store$/ })).toBeInViewport();
   await look();
-  await unfold(page, "Can we see it by campaign and ad?");
-  await press(page, "Make the ads team's version");
+  // The ads team's version is a tab from the start.
+  await page.getByRole("link", { name: "The ads team's version" }).click();
+  await expect(h2(page)).toHaveText("Search by name costs least per person who goes to a store.");
   await expect(page.getByRole("link", { name: "The ads team's version" })).toHaveAttribute("aria-current", "page");
   await page.goBack();
   await expect(h2(page)).toHaveText(/Cometcart/);
@@ -233,7 +234,6 @@ for (const width of [1280, 320]) test(`the social team and the ads team each get
 test("the build brief downloads, and a printed report opens every table and leaves the controls out", async ({ page }) => {
   await page.goto("/#launch=pilot&step=report");
   const d = page.waitForEvent("download");
-  await unfold(page, "Could this run by itself?");
   await press(page, "Download the build brief");
   expect((await d).suggestedFilename()).toBe("pilot-build-brief.md");
   expect(readFileSync((await (await d).path())!, "utf8")).toContain("## Still done by hand");
