@@ -22,5 +22,10 @@ export function shareAhead(a: Part, b: Part): boolean {
   const pool = (a.part + b.part) / (a.all + b.all), gap = a.part / a.all - b.part / b.all;
   return gap > 0 && gap > Z * Math.sqrt(pool * (1 - pool) * (1 / a.all + 1 / b.all));
 }
+/** Whether one thing brings more people for each dollar than another, by more than luck. `all` is the dollars. */
+export function perDollarAhead(a: Part, b: Part): boolean {
+  const pool = (a.part + b.part) / (a.all + b.all), gap = a.part / a.all - b.part / b.all;
+  return gap > 0 && gap > Z * Math.sqrt(pool * (1 / a.all + 1 / b.all));
+}
 /** Everything the front one doesn't clearly beat, itself included. More than one means it's too close to call. */
 export const leaders = <T>(sorted: T[], ahead: (a: T, b: T) => boolean): T[] => sorted.filter((x, i) => i === 0 || !ahead(sorted[0]!, x));

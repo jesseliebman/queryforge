@@ -1,7 +1,7 @@
 import initSqlJs from "sql.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { build } from "../src/core/build";
-import { countAhead, countRange, leaders, shareAhead, shareRange } from "../src/core/chance";
+import { countAhead, countRange, leaders, perDollarAhead, shareAhead, shareRange } from "../src/core/chance";
 import { openDesk } from "../src/core/desk";
 import { draftEmail } from "../src/core/email";
 import { intake } from "../src/core/intake";
@@ -9,7 +9,9 @@ import { strays } from "../src/core/ledger";
 import { mulberry32 } from "../src/core/random";
 import type { Results } from "../src/core/types";
 import { game } from "../src/launches/game";
-import { movie } from "../src/launches/movie";
+import { adsDrill } from "../src/launches/game-ads";
+import { filesFor, makeFile, takeFile } from "../src/core/files";
+import { pilot } from "../src/launches/pilot";
 
 describe("how far luck could move a number", () => {
   it("matches published values for Wilson's range", () => {
@@ -34,12 +36,12 @@ describe("how far luck could move a number", () => {
   });
 });
 
-const run = build(game.launch, ["device"]), data = game.data();
-let results: Results, movieResults: Results;
+const run = build(game.launch, ["device", "ads"]), data = game.data();
+let results: Results, pilotResults: Results;
 beforeAll(async () => {
-  const SQL = await initSqlJs(), m = build(movie.launch, ["finish"]);
+  const SQL = await initSqlJs(), m = build(pilot.launch), rows = pilot.data();
   results = intake(openDesk(SQL, game.launch, data)(run.paste).csv, run).results;
-  movieResults = intake(openDesk(SQL, movie.launch, movie.data())(m.paste).csv, m).results;
+  pilotResults = { ...intake(openDesk(SQL, pilot.launch, rows)(m.paste).csv, m).results, ...Object.fromEntries(filesFor(pilot.launch, []).map((t) => [t.name, takeFile(t, makeFile(t, rows[t.name]!, pilot.launch.window), pilot.launch.window).rows])) };
 });
 /** The report after somebody's numbers are changed. */
 const withRows = (change: (r: Results) => void, from = results, kit = game) => { const r = structuredClone(from); change(r); return kit.report(r); };
@@ -51,7 +53,7 @@ const set = (r: Results, source: string, people: number, clicks?: number) => {
 describe("which source is best, counted three ways", () => {
   it("draws numbers counted straight from the made-up rows, without SQL", () => {
     const { ledger, report } = game.report(results), clicks = new Map<string, number>();
-    for (const l of data.link_clicks!) if (l[4] === 0) clicks.set(String(l[2]), (clicks.get(String(l[2])) ?? 0) + 1);
+    for (const l of data.link_clicks!) if (l[5] === 0) clicks.set(String(l[2]), (clicks.get(String(l[2])) ?? 0) + 1);
     const [links, people, rate] = report.compare!.ways;
     expect(links!.bars.map((b) => [b.label, ledger.get(b.entry).value])).toEqual([...clicks].sort((a, b) => b[1] - a[1]));
     for (const b of rate!.bars) expect(ledger.get(b.entry).value).toBeCloseTo((ledger.get(people!.bars.find((p) => p.label === b.label)!.entry).value / clicks.get(b.label)!) * 100, 10);
@@ -63,13 +65,14 @@ describe("which source is best, counted three ways", () => {
   it("goes from an obvious winner to last place, and won't pick between two that are close", () => {
     const c = game.report(results).report.compare!;
     expect(c.follow).toBe("Social ads");
-    expect(c.ways.map((w) => w.verdict)).toEqual(["Social ads got the most.", "Creator videos and Social ads are too close to call.", "Email and Creator videos are too close to call. Social ads came last."]);
-    expect(c.ways.map((w) => w.bars.findIndex((b) => b.label === c.follow))).toEqual([0, 1, 3]);
+    expect(c.ways.map((w) => w.verdict)).toEqual(["Social ads got the most.", "Creator videos and Social ads are too close to call.", "Email did best. Social ads came last."]);
+    expect(c.ways.map((w) => w.bars.findIndex((b) => b.label === c.follow))).toEqual([0, 1, 4]);
   });
-  it("names one winner once the gap is bigger than luck", () => {
-    const { report } = withRows((r) => set(r, "Email", 320));
-    expect(report.compare!.ways[2]!.verdict).toBe("Email did best. Social ads came last.");
-    expect(report.leads.find((l) => l.id === "sources")!.what).not.toMatch(/too close/);
+  it("stops naming a winner once luck could explain the gap", () => {
+    expect(game.report(results).report.leads.find((l) => l.id === "sources")!.what).not.toMatch(/too close/);
+    const { report } = withRows((r) => set(r, "Email", 185));
+    expect(report.compare!.ways[2]!.verdict).toBe("Email and Creator videos are too close to call. Social ads came last.");
+    expect(report.leads.find((l) => l.id === "sources")!.what).toMatch(/too close/);
   });
   it("drops the twist when the busiest source isn't last", () => {
     const { report } = withRows((r) => set(r, "Social ads", 1500));
@@ -77,7 +80,7 @@ describe("which source is best, counted three ways", () => {
     expect(report.leads.find((l) => l.id === "sources")!.label).toBe("Social ads does best per click");
   });
   it("every draft made from changed numbers still uses only numbers in the report", () => {
-    for (const change of [() => {}, (r: Results) => set(r, "Email", 320), (r: Results) => set(r, "Social ads", 1500), (r: Results) => set(r, "Social ads", 950)]) {
+    for (const change of [() => {}, (r: Results) => set(r, "Email", 185), (r: Results) => set(r, "Social ads", 1500), (r: Results) => set(r, "Social ads", 950)]) {
       const { report, ledger } = withRows(change);
       for (const l of report.leads) expect(strays(draftEmail(game, report, l.id).body, ledger, ["100"]), l.what).toEqual([]);
     }
@@ -90,13 +93,18 @@ describe("no claim from a gap luck could make", () => {
     expect(report.grids[0]!.title).toBe("Most people visit on a phone. No device clearly does better.");
     expect(report.leads.map((l) => l.id)).not.toContain("device");
   });
-  it("trailers, in the headline and the email", () => {
-    const { report } = withRows((r) => { r.people_by_trailer!.find((x) => x.trailer === "Full trailer")!.people = "260"; }, movieResults, movie);
-    expect(report.headline).toMatch(/Neither one clearly/);
-    expect([report.headline, report.might, ...report.leads.flatMap((l) => [l.label, l.what]), ...report.grids.map((g) => g.note)].join(" ")).not.toMatch(/more often/);
+  it("the pilot's channels", () => {
+    expect(pilot.report(pilotResults).report.grids[1]!.title).toBe("Most come from Social ads. Email does better per person.");
+    // The same people from email, with fewer going on to a store: ahead of the next one, but not by enough.
+    const { report } = withRows((r) => { let cut = 14; for (const x of r.level_by_channel!) if (x.channel === "Email") while (cut && Number(x.went)) { x.went = String(Number(x.went) - 1); cut--; } }, pilotResults, pilot);
+    expect(report.grids[1]!.title).toMatch(/^Most come from Social ads\. .*Email.* are too close to call per person\.$/);
   });
-  it("regions", () => {
-    const { report } = withRows((r) => { r.survey_by_region!.find((x) => x.region === "South")!.heard = "255"; }, movieResults, movie);
-    expect(report.grids.map((g) => g.title)).toContain("South buys the most tickets. No region has clearly heard of it most.");
+  it("what an ad costs", () => {
+    expect(perDollarAhead({ part: 40, all: 400 }, { part: 35, all: 400 })).toBe(false);
+    expect(perDollarAhead({ part: 400, all: 4000 }, { part: 300, all: 4000 })).toBe(true);
+    expect(adsDrill.make(results, adsDrill.start).headline).toMatch(/costs least/);
+    const social = adsDrill.make(results, { ...adsDrill.start, only: "Social ads", from: "2026-03-16" });
+    expect(social.headline).not.toMatch(/costs least/);
+    expect(social.might).toMatch(/too close to call/);
   });
 });

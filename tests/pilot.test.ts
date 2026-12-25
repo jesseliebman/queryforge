@@ -1,0 +1,156 @@
+import initSqlJs from "sql.js";
+import { beforeAll, describe, expect, it } from "vitest";
+import { buildBrief } from "../src/core/brief";
+import { build, lint } from "../src/core/build";
+import { linkOf, missing } from "../src/core/connect";
+import { openDesk } from "../src/core/desk";
+import { draftEmail } from "../src/core/email";
+import { type FileTable, filesFor, makeFile, recognize, takeFile } from "../src/core/files";
+import { intake } from "../src/core/intake";
+import { strays } from "../src/core/ledger";
+import { readPdf, writePdf } from "../src/core/pdf";
+import { isPrivate, leaks, privateIn, printed } from "../src/core/share";
+import { badColumn, badFile, halfFile, lastWeek, lateSource } from "../src/core/trials";
+import type { Results } from "../src/core/types";
+import { game } from "../src/launches/game";
+import { pilot } from "../src/launches/pilot";
+import { DAYS } from "../src/launches/pilot-data";
+
+const { launch } = pilot, data = pilot.data(), run = build(launch);
+const files = filesFor(launch, []), text = (t: FileTable) => makeFile(t, data[t.name]!, launch.window);
+const skyhoof = files.find((t) => t.name === "partner_report")!, drill = pilot.outputs[1]!.drill!;
+let csv: string, old: string, late: string, all: Results;
+beforeAll(async () => {
+  const SQL = await initSqlJs(), desk = openDesk(SQL, launch, data);
+  [csv, old] = [desk(run.paste).csv, desk(lastWeek(launch, []).paste).csv];
+  late = openDesk(SQL, launch, lateSource(launch, data))(run.paste).csv;
+  all = { ...intake(csv, run).results, ...Object.fromEntries(files.map((t) => [t.name, takeFile(t, text(t), launch.window).rows])) };
+});
+const failed = (t: string) => intake(t, run).checks.filter((c) => c.status === "fail").map((c) => c.id);
+/** People, counted from the made-up rows without SQL. */
+function byHand(from: string, to: string) {
+  const real = data.level_events!.filter((e) => e[4] === 0), first = new Map<string, string>();
+  for (const e of real) if (e[3] === "start" && String(e[2]) < (first.get(String(e[1])) ?? "9")) first.set(String(e[1]), String(e[2]));
+  const started = new Set([...first].filter(([, d]) => d >= from && d <= to).map(([p]) => p));
+  const did = (name: string) => new Set(real.filter((e) => e[3] === name && started.has(String(e[1])) && String(e[2]) >= first.get(String(e[1]))!).map((e) => e[1])).size;
+  return { started: started.size, finished: did("finish"), went: did("store_click") };
+}
+
+describe("files somebody sends", () => {
+  it("the PDF is a real one and reads back the same", () => {
+    const rows = [["A (b) \\ c"], ["about"], ["Day", "N"], ["x", "1"]], pdf = writePdf(rows);
+    expect(readPdf(pdf)).toEqual(rows);
+    const at = Number(pdf.match(/startxref\n(\d+)/)![1]);
+    expect(pdf.slice(at, at + 4)).toBe("xref");
+    for (const [i, m] of [...pdf.matchAll(/^(\d{10}) 00000 n /gm)].entries()) expect(pdf.slice(Number(m[1])).startsWith(`${i + 1} 0 obj`)).toBe(true);
+  });
+  it("each is known by what's inside it, and gives back the rows it was made from", () => {
+    for (const t of files) {
+      expect(recognize(files, text(t))).toBe(t);
+      const f = takeFile(t, text(t), launch.window);
+      expect(f.checks.map((c) => c.status)).toEqual(["pass"]);
+      expect(f.rows.map((r) => Object.values(r))).toEqual(data[t.name]!.map((r) => r.map(String)));
+    }
+    expect(recognize(files, csv)).toBeUndefined();
+    expect(recognize(files, "%PDF-1.7 something else")).toBeUndefined();
+    expect(recognize(files, "")).toBeUndefined();
+  });
+  it.each([["late", /days are missing/, /2026-05-24/], ["total", /total doesn't match/, /Sessions/], ["layout", /layout changed/, /Missing: Sessions\. New: Engagements/]] as const)("stops one that is wrong: %s", (kind, label, detail) => {
+    const bad = badFile(launch, data, kind);
+    expect(recognize(files, bad)).toBe(skyhoof);
+    const f = takeFile(skyhoof, bad, launch.window);
+    expect(f).toMatchObject({ ok: false, rows: [], checks: [{ status: "fail", label: expect.stringMatching(label), detail: expect.stringMatching(detail) }] });
+  });
+  it("a query can't read a file that isn't in the database", () => {
+    expect(() => build({ ...launch, queries: [{ id: "x", purpose: "", columns: ["a", "b"], sql: "SELECT p.day FROM partner_report p" }] })).toThrow(/no table called "partner_report"/);
+  });
+});
+
+describe("the pilot, through the same process", () => {
+  it("connects by the same rule, and really can't answer what it refuses", () => {
+    expect(launch.pairs.map((p) => linkOf(launch, p).kind)).toEqual(["joins", "totals", "totals", "totals", "totals"]);
+    for (const u of launch.cannot) expect(missing(launch, u), u.ask).toEqual(u.needs);
+  });
+  it("shares no table or query with the game", () => {
+    const names = (l: typeof launch) => [...l.tables.map((t) => t.name), ...[...l.queries, ...l.followUps.flatMap((f) => f.queries)].map((q) => q.id)];
+    expect(names(launch).filter((n) => names(game.launch).includes(n))).toEqual([]);
+  });
+  it("stops a query that leaves our testers in", () => expect(lint("SELECT e.visitor_id FROM level_events e", launch.tables).join()).toMatch(/testers/));
+  it("passes a right file and stops each wrong one", async () => {
+    expect(failed(csv)).toEqual([]);
+    expect(failed(old)).toEqual(["stamp"]);
+    expect(failed(late)).toEqual(["fresh"]);
+    expect(failed(halfFile(csv))).toEqual(["whole"]);
+    expect(failed(openDesk(await initSqlJs(), game.launch, game.data())(build(game.launch).paste).csv)).toEqual(["stamp"]);
+    expect(badColumn(launch, [])).toEqual(['names: level_events has no column called "player_name".']);
+  });
+  it("matches counts made straight from the made-up rows, without SQL", () => {
+    const { ledger } = pilot.report(all);
+    for (const [id, from, to] of [["week3", DAYS[14]!, DAYS[20]!], ["newest", DAYS[20]!, DAYS[20]!], ["all", DAYS[0]!, DAYS[20]!]] as const) {
+      const hand = byHand(from, to);
+      expect([ledger.get(`${id}.started`).value, ledger.get(`${id}.finished`).value, ledger.get(`${id}.went`).value], id).toEqual([hand.started, hand.finished, hand.went]);
+    }
+    expect(ledger.get("week3.cost").value).toBe(data.partner_report!.slice(14).reduce((s, r) => s + Number(r[3]), 0));
+  });
+  it("has its headline and checks, and says so when something moves", () => {
+    const { report, checks } = pilot.report(all);
+    expect(report.headline).toMatch(/^Out of 100 people who start the free level, \d+ go on to a store\.$/);
+    expect(checks.map((c) => c.status)).toEqual(["pass", "pass", "warn"]);
+    expect(report.grids[1]!.rows.find((r) => r.label === "Fan forum")).toMatchObject({ few: true, entries: [expect.any(String), expect.any(String), ""] });
+    expect(report.grids[0]!.title).toBe("Last week was about the same as the week before");
+    const r = structuredClone(all);
+    for (const k of ["level_by_channel", "starts_by_day"]) for (const x of r[k]!) if (x.day! > DAYS[13]!) for (const c of ["started", "people"]) if (x[c]) x[c] = String(Number(x[c]) * 2);
+    expect(pilot.report(r).report.grids[0]!.title).toBe("More people started last week");
+  });
+  it("stops when the two ways of counting disagree", () => {
+    const r = structuredClone(all);
+    r.starts_by_day![0]!.people = "1";
+    expect(pilot.report(r).checks[0]).toMatchObject({ id: "tie", status: "fail" });
+  });
+});
+
+describe("two versions of the same numbers", () => {
+  it("the partner's copy has no inside number, and adding one is caught", () => {
+    const { report, ledger } = pilot.report(all);
+    expect(leaks(launch, report, ledger)).toEqual([]);
+    expect(printed(report).length).toBeGreaterThan(20);
+    const spend = ledger.get("all.spend");
+    expect(isPrivate(launch, spend)).toBe(true);
+    const row = { title: "", columns: ["", ""], rows: [{ label: "", entries: ["all.spend"] }], note: "" };
+    expect(leaks(launch, { ...report, grids: [row] }, ledger)).toEqual([spend]);
+    expect(leaks(launch, { ...report, might: `We spent ${spend.text}.` }, ledger)).toEqual([spend]);
+  });
+  it("a cost built from a private number is private too", () => {
+    const { ledger } = pilot.report(all);
+    expect(isPrivate(launch, { ...ledger.get("week3.cost"), from: ["partner_report", "level_spend_by_day"] })).toBe(true);
+    expect(isPrivate(launch, ledger.get("week3.cost"))).toBe(false);
+  });
+  it("every email draft uses only numbers the partner may see", () => {
+    const { report, ledger } = pilot.report(all);
+    for (const l of report.leads) {
+      const { body } = draftEmail(pilot, report, l.id);
+      expect(strays(body, ledger), l.id).toEqual([]);
+      expect(privateIn(launch, body, ledger), l.id).toEqual([]);
+    }
+  });
+  it("the drilldown matches counts made by hand for any range", () => {
+    for (const [from, to] of [[DAYS[0]!, DAYS[20]!], [DAYS[3]!, DAYS[11]!], [DAYS[20]!, DAYS[20]!]]) {
+      const { ledger } = drill.make(all, { ...drill.start, from: from!, to: to! }), hand = byHand(from!, to!);
+      expect([ledger.get("now.started").value, ledger.get("now.finished").value, ledger.get("now.went").value]).toEqual([hand.started, hand.finished, hand.went]);
+    }
+  });
+  it("every choice works, and nothing that can't be split by channel is shown for one", () => {
+    expect([...drill.only].sort()).toEqual(["All", ...new Set(all.level_by_channel!.map((r) => r.channel!))].sort());
+    for (const day of DAYS) for (const only of drill.only) for (const by of drill.by) {
+      const page = drill.make(all, { from: day, to: day, only, by });
+      if (only !== "All") expect(page.cards.filter((c) => /Visits|Skyhoof|Minutes/.test(c.label)).map((c) => c.entry)).toEqual([undefined, undefined, undefined, undefined]);
+    }
+  });
+  it("the build brief carries the queries, the files, the rules and what stays inside", () => {
+    const text = buildBrief(pilot, run, [], pilot.report(all).ledger);
+    for (const q of run.queries) expect(text).toContain(q.sql);
+    for (const t of launch.tables) { expect(text).toContain(t.name); for (const r of t.rules) expect(text).toContain(r.why); }
+    expect(text).toContain("skyhoof-daily-report.pdf");
+    expect(text).toMatch(/Keep inside: Our ad budget/);
+  });
+});

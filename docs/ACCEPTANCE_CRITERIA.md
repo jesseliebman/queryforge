@@ -20,13 +20,19 @@ U: unit test. E: real-browser test.
 | L1-14 | Reload, Back, a shared link, an old link and blocked copying all leave a way on | E |
 | L1-15 | Nothing is sent outside the site | E |
 | L1-16 | A visitor can try a missing column, last week's file, data that stops a day early and a half download. Each is a real bad input, stopped by the check meant for it, and the report stays closed | U, E |
-| L2-01 | The movie runs through the same six steps with its own sources, queries, metrics and report, and shares no table or query with the game | U, E |
-| L2-02 | Its report numbers match counts made straight from the made-up rows, without SQL | U |
-| L2-03 | Every way to break it works for the movie too, and it won't take the game's file | U, E |
-| L2-04 | A region with too few survey answers shows no rate, and the report says why | U, E |
-| L2-05 | When nothing changed, the report and email say so. When the data changes, the words do | U, E |
-| L2-06 | Each launch has its own address. Switching never carries a file or report across | E |
-| UN-01 | Nothing is said to do better per person or per click unless the gap is bigger than luck would make 19 times out of 20. Otherwise it's called too close, in the headline, the findings and the email | U |
+| L2-01 | The pilot runs through the same six steps with its own sources and queries, and shares no table or query with the game | U, E |
+| L2-02 | Its report and drilldown numbers match counts made straight from the made-up rows, without SQL, for any range of dates | U |
+| L2-03 | A PDF or CSV somebody sends is known by what's inside it, in any order and under any name | U, E |
+| L2-04 | A sent file with a day missing, a total that doesn't match, or a changed column is stopped, and the report stays closed | U, E |
+| L2-05 | The partner's copy and its email carry no number from a source kept inside. Adding one is caught | U, E |
+| L2-06 | The drilldown filters by date, channel and row. What can't be split by channel says so | U, E |
+| L2-07 | A group with fewer than 30 people shows no rate, and says why | U, E |
+| L2-08 | A follow-up that only needs a file keeps the run. One that needs queries makes a new run | U, E |
+| L2-09 | The ads team's version agrees with the main report, or the report stops | U |
+| L2-10 | The build brief carries every query, file, rule and inside-only mark in the run | U, E |
+| L2-11 | Printing opens every table and leaves out the controls | E |
+| L2-12 | Each launch has its own address. Switching never carries a file or report across. Old movie links open the first step | E |
+| UN-01 | Nothing is said to do better per person, per click or per dollar unless the gap is bigger than luck would make 19 times out of 20. Otherwise it's called too close, in the headline, the findings and the email | U |
 | UN-02 | The game's report counts its sources three ways: link clicks, people who reached a store, and people per 100 clicks. Each way says who leads and what you'd do about it, worked out from the numbers | U, E |
 | UN-03 | Every bar's length matches its printed number, and each shows how far luck could move it. The numbers match counts made without SQL | U, E |
 | UN-04 | The name to follow keeps its color however the order changes. The picture fits, passes axe and reads aloud at 1280, 390 and 320 pixels | E |

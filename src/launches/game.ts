@@ -3,6 +3,7 @@ import { SMALL_GROUP } from "../core/intake";
 import { type Entry, Ledger, whole } from "../core/ledger";
 import { by, measures, type Rec, slug, sum } from "../core/measure";
 import type { Check, Compare, Kit, Launch, Lead, Report, Results } from "../core/types";
+import { adsDrill } from "./game-ads";
 import { DAYS, gameData } from "./game-data";
 
 const latest = "WHERE has to keep the latest version only, or corrected rows count twice.";
@@ -32,7 +33,7 @@ const launch: Launch = {
       name: "link_clicks", label: "Ad and link clicks", grain: "One row per click on a tracked link", from: "The click tracking tool",
       columns: [
         { name: "click_id", type: "TEXT", means: "click", about: "One click" }, { name: "click_day", type: "TEXT", means: "day", about: "Day, UTC" },
-        { name: "channel", type: "TEXT", means: "channel", about: "Where the link was" }, { name: "campaign", type: "TEXT", means: "campaign", about: "Campaign name" },
+        { name: "channel", type: "TEXT", means: "channel", about: "Where the link was" }, { name: "campaign", type: "TEXT", means: "campaign", about: "Campaign name, empty when nobody filled it in" }, { name: "ad", type: "TEXT", about: "Which ad" },
         { name: "is_crawler", type: "INTEGER", about: "1 when a bot followed the link" },
       ],
       rules: [{ pattern: /is_crawler\s*=\s*0/i, why: "take the crawlers out." }],
@@ -53,12 +54,31 @@ const launch: Launch = {
       ],
       rules: [{ pattern: /sent_day\s+BETWEEN/i, why: "filter on sent_day." }],
     },
+    {
+      name: "ad_spend", label: "Ad spend", grain: "One total per ad and day", from: "The ad platforms, loaded daily", with: "ads",
+      columns: [
+        { name: "spend_day", type: "TEXT", means: "day", about: "Day, as the platform counts it" }, { name: "campaign", type: "TEXT", means: "campaign", about: "Campaign name" },
+        { name: "ad", type: "TEXT", about: "Which ad" }, { name: "spend", type: "INTEGER", about: "Dollars" },
+      ],
+      rules: [{ pattern: /spend_day\s+BETWEEN/i, why: "filter on spend_day." }],
+    },
+    {
+      name: "social_export", label: "Our own posts", grain: "One total per network and day", from: "A one-off export from the posting tool", with: "social",
+      columns: [
+        { name: "post_day", type: "TEXT", means: "day", about: "Day, as the tool counts it" }, { name: "network", type: "TEXT", means: "network", about: "Social network" },
+        { name: "posts", type: "INTEGER", about: "Posts" }, { name: "views", type: "INTEGER", about: "Views, by each network's own rule" },
+      ],
+      rules: [],
+      file: { name: "post-performance.csv", format: "csv", title: "Post performance export", heads: ["Date", "Network", "Posts", "Views"], sums: ["posts", "views"], arrives: "The social team exported it once, by hand." },
+    },
   ],
   pairs: [
     { a: "site_events", b: "conversions", say: "Both know the visitor, so a store click keeps its credit." },
     { a: "conversions", b: "link_clicks", say: "Both know the link, so the credit leads back to the ad." },
     { a: "site_events", b: "store_preorders", say: "Both know the store and the day. Neither knows who bought." },
     { a: "email_sends", b: "link_clicks", say: "Both know the campaign and the day. Subscribers and visitors have different ids." },
+    { a: "ad_spend", b: "link_clicks", say: "Both know the campaign and the day, so spend sits beside clicks." },
+    { a: "social_export", b: "link_clicks", say: "Both know the day. The links don't say which network they were on." },
   ],
   cannot: [
     { ask: "Which ad sold the most pre-orders?", table: "store_preorders", needs: ["click", "campaign", "channel"], say: "The stores send a total per day. No ad, link or campaign comes with it." },
@@ -120,16 +140,58 @@ GROUP BY m.campaign`,
     },
   ],
   followUps: [{
-    id: "device", ask: "Is something going on with device?",
+    id: "device", who: "You had a hunch", ask: "Is something going on with device?", button: "Add device",
     definition: "Out of every 100 people who visit the site on a device, how many click through to a store.",
-    query: {
+    queries: [{
       id: "people_by_device", purpose: "Visitors and store clickers, by device", columns: ["device", "visitors", "people"],
       sql: `SELECT e.device AS device, COUNT(DISTINCT e.visitor_id) AS visitors,
   COUNT(DISTINCT CASE WHEN e.event_name = 'store_click' THEN e.visitor_id END) AS people
 FROM site_events e
 WHERE e.event_day BETWEEN '{{start}}' AND '{{end}}'
 GROUP BY e.device`,
-    },
+    }],
+  }, {
+    id: "social", who: "The social team asked", ask: "How did our own posts do?", button: "Add their export",
+    definition: "Views as each network reports them, next to the clicks on our links and the people who went on to a store.",
+    queries: [], files: ["social_export"],
+  }, {
+    id: "ads", who: "The ads team asked", ask: "Can we see it by campaign and ad?", button: "Make the ads team's version", opens: "ads",
+    definition: "People count for the ad whose link gets the credit, on the day they clicked it. Spend is what the ad platforms report.",
+    queries: [{
+      id: "people_by_ad", purpose: "Clicks and store visitors, by campaign and ad", columns: ["day", "channel", "campaign", "ad", "clicks", "people"], daily: "day",
+      sql: `WITH ranked AS (
+  SELECT c.visitor_id, c.click_id,
+    ROW_NUMBER() OVER (PARTITION BY c.conversion_id ORDER BY c.version DESC) AS newest
+  FROM conversions c
+  WHERE c.credit = 'credited'
+), credited AS (
+  SELECT r.visitor_id, MIN(r.click_id) AS click_id
+  FROM ranked r
+  WHERE r.newest = 1
+  GROUP BY r.visitor_id
+), went AS (
+  SELECT DISTINCT e.visitor_id
+  FROM site_events e
+  WHERE e.event_name = 'store_click'
+    AND e.event_day BETWEEN '{{start}}' AND '{{end}}'
+)
+SELECT l.click_day AS day, l.channel AS channel,
+  COALESCE(l.campaign, 'No campaign on the link') AS campaign, COALESCE(l.ad, 'No ad on the link') AS ad,
+  COUNT(DISTINCT l.click_id) AS clicks, COUNT(DISTINCT w.visitor_id) AS people
+FROM link_clicks l
+LEFT JOIN credited k ON k.click_id = l.click_id
+LEFT JOIN went w ON w.visitor_id = k.visitor_id
+WHERE l.is_crawler = 0
+  AND l.channel IN ('Social ads', 'Search ads')
+  AND l.click_day BETWEEN '{{start}}' AND '{{end}}'
+GROUP BY l.click_day, l.channel, l.campaign, l.ad`,
+    }, {
+      id: "spend_by_ad", purpose: "What each ad cost per day", columns: ["day", "campaign", "ad", "spend"], daily: "day",
+      sql: `SELECT a.spend_day AS day, a.campaign AS campaign, a.ad AS ad, SUM(a.spend) AS spend
+FROM ad_spend a
+WHERE a.spend_day BETWEEN '{{start}}' AND '{{end}}'
+GROUP BY a.spend_day, a.campaign, a.ad`,
+    }],
   }],
   trials: {
     late: "store_preorders",
@@ -261,14 +323,43 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
       next: `Try the page on a ${big.name.toLowerCase()} and see what gets in the way of the store buttons.`,
     });
   }
+
+  const posts = results["social_export"];
+  if (posts?.length) {
+    const views = by(posts, "network").map((n) => count(`views.${slug(n)}`, `Views on ${n}`, sum(posts.filter((r) => r.network === n), "views"), "Views the network reports, added up over the days", "social_export")).sort((a, b) => b.value - a.value);
+    const own = people.find((p) => p.name === "Our own posts")!;
+    report.grids.unshift({
+      title: `Our own posts brought ${own.people.text} people to a store`,
+      columns: ["Our own posts", "Count"],
+      rows: [...views.map((v) => ({ label: v.label, entries: [v.id] })), { label: "Clicks on our links", entries: ["links.our_own_posts"] }, { label: "People who went to a store", entries: [own.people.id] }],
+      note: "Each network counts a view its own way, so don't add them. The links don't say which network they were on.",
+    });
+    report.leads.unshift({
+      id: "social", label: "What our own posts brought",
+      what: `Our own posts were clicked ${ledger.get("links.our_own_posts").text} times, and ${own.people.text} people went on to a store.`,
+      next: "Put the network's name in every link, so next time we can see which one it was.",
+    });
+  }
+
+  const ads = results["people_by_ad"];
+  if (ads?.length) for (const name of by(ads, "channel")) {
+    const here = sum(ads.filter((r) => r.channel === name), "people"), there = ledger.get(`people.${slug(name)}`);
+    checks.push({ id: `ads.${slug(name)}`, label: here === there.value ? `The ads team's version agrees on ${name.toLowerCase()}` : `The ads team's version disagrees on ${name.toLowerCase()}`, status: here === there.value ? "pass" : "fail", detail: `People who went to a store. Ad by ad: ${whole(here)}. In the main report: ${there.text}.` });
+  }
   return { ledger, checks, report };
 }
 
 export const game: Kit = {
   launch, data: gameData, report: gameReport,
+  outputs: [
+    { id: "report", label: "The report", who: "For everyone working on the launch." },
+    { id: "ads", label: "The ads team's version", who: "For the ads team. Same checked numbers, down to the ad, with spend.", with: "ads", drill: adsDrill },
+  ],
   words: {
-    name: "The game", eyebrow: "Moosetail Media is about to release a game", question: "Which stores are people heading to?",
+    name: "The game launch", eyebrow: "Moosetail Media is about to release a game", question: "Which stores are people heading to?",
     problem: "The website sees who clicks through to a store. The stores report what they sold. Nobody can match the two.",
+    how: "QueryForge works out what can be matched, writes the queries, checks what comes back and drafts the report.",
+    again: "A report everyone reads, then a version for the team that asks for more.",
     connect: "Clicks and pre-orders never meet.", emailSubject: "Pre-order update", emailUnknown: "which of our clicks turned into pre-orders. The stores don't share that.",
   },
 };

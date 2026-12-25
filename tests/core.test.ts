@@ -1,16 +1,18 @@
 import initSqlJs from "sql.js";
 import { beforeAll, describe, expect, it } from "vitest";
-import { build, BuildError, lint } from "../src/core/build";
+import { build, BuildError, inDatabase, lint } from "../src/core/build";
 import { link, linkOf, missing, table } from "../src/core/connect";
 import { parseCsv, toCsv } from "../src/core/csv";
 import { openDesk, ROW_LIMIT, type Sheet } from "../src/core/desk";
 import { intake } from "../src/core/intake";
 import { Ledger, strays } from "../src/core/ledger";
 import { badColumn, halfFile, lastWeek, lateSource } from "../src/core/trials";
-import type { Launch } from "../src/core/types";
+import { type FileTable, makeFile, takeFile } from "../src/core/files";
+import type { Launch, Results } from "../src/core/types";
 import { draftEmail } from "../src/core/email";
 import { game as kit, gameReport } from "../src/launches/game";
-import { gameData } from "../src/launches/game-data";
+import { adsDrill } from "../src/launches/game-ads";
+import { DAYS, gameData } from "../src/launches/game-data";
 
 const game = kit.launch;
 const data = gameData();
@@ -26,7 +28,7 @@ const status = (text: string, id: string) => intake(text, run).checks.find((c) =
 describe("what connects", () => {
   it("is worked out from the columns", () => {
     expect(game.pairs.map((p) => linkOf(game, p))).toEqual([
-      { kind: "joins", on: ["visitor"] }, { kind: "joins", on: ["click"] }, { kind: "totals", on: ["day", "store"] }, { kind: "totals", on: ["day", "campaign"] },
+      { kind: "joins", on: ["visitor"] }, { kind: "joins", on: ["click"] }, { kind: "totals", on: ["day", "store"] }, { kind: "totals", on: ["day", "campaign"] }, { kind: "totals", on: ["day", "campaign"] }, { kind: "totals", on: ["day"] },
     ].map((l) => ({ ...l, on: expect.arrayContaining(l.on) })));
     const lone = { ...table(game, "store_preorders"), columns: [{ name: "x", type: "TEXT" as const, about: "" }] };
     expect(link(lone, table(game, "site_events")).kind).toBe("none");
@@ -37,13 +39,14 @@ describe("what connects", () => {
 });
 
 describe("queries are checked before they are handed over", () => {
-  const t = game.tables;
+  const t = inDatabase(game);
   it("accepts every query in the launch", () => { for (const q of withDevice.queries) expect(lint(q.sql, t), q.id).toEqual([]); });
   it.each([
     ["SELECT p.buyer_id FROM store_preorders p WHERE p.sale_day BETWEEN '1' AND '2'", /no column called "buyer_id"/],
     ["SELECT x.a FROM made_up x", /no table called "made_up"/],
     ["SELECT l.channel FROM link_clicks l", /crawlers/],
     ["SELECT c.visitor_id FROM conversions c WHERE c.credit = 'credited'", /latest version/],
+    ["SELECT s.views FROM social_export s", /no table called "social_export"/],
     ["DROP TABLE site_events", /only read/],
     ["SELECT 1; SELECT 2", /one statement/],
     ["SELECT '{{start}}'", /unfilled/],
@@ -108,6 +111,10 @@ describe("each way to break it is caught by the check meant for it", () => {
     expect(failed(halfFile(csv))).toEqual(["whole"]);
     expect(failed(halfFile(deviceCsv), withDevice)).toEqual(["whole"]);
   });
+  it("a download that stopped in the middle of a stamp", () => {
+    const cut = csv.lastIndexOf(run.id, csv.length / 2);
+    for (const n of [0, 1, 7, run.id.length]) expect(failed(csv.slice(0, cut + n)), String(n)).toEqual(["whole"]);
+  });
   it("a column that isn't there", () => expect(badColumn(game, [])).toEqual(['buyers: store_preorders has no column called "buyer_id".']));
 });
 
@@ -149,4 +156,48 @@ describe("the report", () => {
     expect(strays("We sold 9,999, up 93%.", ledger)).toEqual(["9,999", "93%"]);
   });
   it("a number that isn't in the ledger is an error", () => expect(() => new Ledger().get("x")).toThrow());
+});
+
+describe("other teams ask for more", () => {
+  const ads = build(game, ["ads"]), social = game.tables.find((t) => t.name === "social_export") as FileTable;
+  let r: Results;
+  beforeAll(() => { r = intake(desk(ads.paste).csv, ads).results; });
+  const everything = adsDrill.start;
+  it("a file on its own needs no new run", () => expect(build(game, ["social"]).id).toBe(run.id));
+  it("the social export adds its section, from the file as it was sent", () => {
+    const file = takeFile(social, makeFile(social, data.social_export!, game.window), game.window);
+    expect(file.ok).toBe(true);
+    const { report, ledger } = gameReport({ ...intake(csv, run).results, social_export: file.rows });
+    expect(report.grids[0]!.title).toMatch(/^Our own posts brought/);
+    expect(ledger.get("views.clipbog").value).toBe(data.social_export!.filter((x) => x[1] === "Clipbog").reduce((s, x) => s + Number(x[3]), 0));
+  });
+  it("the ads team's people agree with the main report, and a difference stops it", () => {
+    expect(gameReport(r).checks.map((c) => c.status)).toEqual(["pass", "pass", "pass", "pass"]);
+    const off = structuredClone(r);
+    off.people_by_ad!.find((x) => x.channel === "Search ads")!.people = "999";
+    expect(gameReport(off).checks.filter((c) => c.status === "fail").map((c) => c.id)).toEqual(["ads.search_ads"]);
+  });
+  it("clicks and spend match the made-up rows, and every cut adds up to the same people", () => {
+    const all = adsDrill.make(r, everything).ledger;
+    expect(all.get("all.clicks").value).toBe(data.link_clicks!.filter((l) => l[5] === 0 && ["Social ads", "Search ads"].includes(String(l[2]))).length);
+    expect(all.get("all.spend").value).toBe(data.ad_spend!.reduce((s, x) => s + Number(x[3]), 0));
+    for (const by of adsDrill.by) {
+      const page = adsDrill.make(r, { ...everything, by });
+      expect(page.grids[0]!.rows.reduce((s, x) => s + page.ledger.get(x.entries[2]!).value, 0), by).toBe(all.get("all.people").value);
+    }
+  });
+  it("shows no rate for an ad with too few people, and says who may have come anyway", () => {
+    const page = adsDrill.make(r, { ...everything, by: "Ad" }), few = page.grids[0]!.rows.filter((x) => x.few);
+    expect(few.length).toBeGreaterThan(0);
+    for (const x of few) expect(x.entries.slice(3)).toEqual(["", ""]);
+    expect(page.headline).toBe("The game's name costs least per person who goes to a store.");
+    expect(page.might).toMatch(/without the ad/);
+  });
+  it("works for every single day and channel", () => {
+    for (const day of DAYS) for (const only of adsDrill.only) for (const by of adsDrill.by) expect(() => adsDrill.make(r, { from: day, to: day, only, by })).not.toThrow();
+  });
+  it("fits under the row limit with everything added", () => {
+    const all = build(game, ["device", "social", "ads"]);
+    expect(intake(desk(all.paste).csv, all).ok).toBe(true);
+  });
 });
