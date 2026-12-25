@@ -233,3 +233,18 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 
 ## ADR-049: By hand first, then a brief
 - A one-off report shows whether anyone needs it before a team builds the pipes. The brief is written from the run itself, so it can't describe something else.
+
+## ADR-050: A lead has to be bigger than luck
+- The report said "Email does better per click" from 40 against 35 in 100, on 621 and 1,242 clicks. Two sources that were really the same would look that far apart more than 1 time in 20. The rebuild had dropped the chance rule the earlier demo held to (ADR-032). The game's data has changed since. Email now leads 41 to 34, which is more than luck would make, so the report says so.
+- `chance.ts` holds one line, 1.96 standard errors, for the picture, the headline, the findings and the email. Shares use Wilson's range and the usual two-share test.
+- It is used where the report says one thing does better, or asks what to put more into. "Cometcart gets the most clicks" is a full count of what happened in the window, so it stays as it is.
+- Ranges go only on counts where one row is one person or one click. Tickets and pre-orders come in bundles, so they have none.
+- The pilot's "does better per person" and the ads team's "costs least per person" hold to the same rule. A cost is judged by how many people each dollar brought, so a cheap ad with few people behind it isn't called a winner.
+- **Limit:** it treats people as independent, so it is the least wobble to expect. It compares the front one with each of the others and doesn't correct for the number of comparisons. It says nothing about bias or cause.
+
+## ADR-051: One question, counted three ways
+- Social ads brought the most link clicks by far, tied for the most people at a store, and came last per click. That is the best example here of a definition changing a decision, and it was in a closed table.
+- It opens on the obvious answer, and the visitor changes what is counted. One name keeps the blue, so the eye follows it from first to last.
+- Rejected: three charts at once. On a phone the first is off the screen by the time you reach the third.
+- It replaces the sources table, which had the same numbers.
+- **Limit:** the pattern was put in the data on purpose, as the footer says. Only the ads have a cost, so it can't say what every source is worth.

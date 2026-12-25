@@ -289,3 +289,28 @@ test("works from the keyboard", async ({ page, browserName }) => {
   await expect(page.locator(".stage")).toBeFocused();
   await expect(page.getByRole("status").first()).toHaveText("Step 2 of 6: Connect");
 });
+
+for (const width of [1280, 390, 320]) test(`the same question counted three ways moves the winner, and the bars match the numbers, at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 });
+  await page.goto("/#step=report");
+  const box = page.locator(".compare"), names = box.locator("li .bar-name");
+  await expect(box.locator(".way-says")).toHaveText("Social ads got the most.");
+  await expect(names).toHaveText(["Social ads", "Search ads", "Creator videos", "Our own posts", "Email"]);
+  for (const [name, says, last] of [["Clicks on our links", "Social ads got the most.", "Email"], ["People who reached a store", "Creator videos and Social ads are too close to call.", "Our own posts"], ["Out of 100 clicks", "Email did best. Social ads came last.", "Social ads"]] as const) {
+    await press(page, name);
+    await expect(page.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+    await expect(box.locator(".way-says")).toHaveText(says);
+    await expect(names.last()).toHaveText(last);
+    // The name to follow keeps its color, wherever it lands.
+    await expect(box.locator("li.follow-me .bar-name")).toHaveText("Social ads");
+    await page.waitForTimeout(350); // the bars' own movement
+    // Drawn length over printed number is the same for every bar, within rounding. The luck line crosses its bar's end.
+    const drawn = await box.locator("li").evaluateAll((rows) => rows.map((r) => { const b = r.querySelector(".bar")!.getBoundingClientRect(), l = r.querySelector(".luck")!.getBoundingClientRect(), t = r.querySelector(".track")!.getBoundingClientRect(); return { px: b.width, n: Number(r.querySelector(".number")!.textContent!.replace(",", "")), spans: l.left < b.right && l.right > b.right, inside: l.right <= t.right + 1 }; }));
+    for (const d of drawn) { expect(Math.abs(d.px / drawn[0]!.px - d.n / drawn[0]!.n)).toBeLessThan(0.035); expect(d.spans && d.inside).toBe(true); }
+    await audit(page); await fits(page);
+  }
+  await press(page, /People from Email who go to a store/);
+  await expect(page.getByRole("dialog")).toContainText("201 ÷ 491 × 100 = 41");
+  await expect(page.getByRole("dialog")).toContainText("Luck alone could put it anywhere from 37 to 45, 19 times out of 20.");
+  await audit(page);
+});

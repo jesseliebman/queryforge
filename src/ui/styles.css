@@ -146,6 +146,23 @@ textarea { font: inherit; width: 100%; padding: 12px; border: 1px solid #757f8f;
 .number { min-width: 44px; min-height: 28px; padding: 1px 4px; border: 0; background: none; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; text-align: left; text-decoration: underline dotted; text-underline-offset: 4px; cursor: pointer; }
 .number:hover { background: var(--sun); }
 .cannot, .findings, .follow, .email, .again { margin-top: 40px; }
+/* One question, counted three ways. The name to follow keeps its blue; the thin line is what luck could do. */
+.compare { margin-top: 40px; }
+.ways { display: flex; flex-wrap: wrap; gap: 8px; }
+.way-btn { min-height: 44px; padding: 8px 14px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); font-size: 16px; font-weight: 600; cursor: pointer; }
+.way-btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.way { margin-top: 18px; }
+.way p { margin: 0; }
+.way .way-says { font-size: 20px; font-weight: 650; line-height: 1.3; }
+.way ol { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 4px; }
+.way li { display: grid; grid-template-columns: 116px minmax(0, 1fr) 62px; min-height: 36px; gap: 10px; align-items: center; }
+.way .track { position: relative; }
+.way .bar { background: #aeb6bf; }
+.way .follow-me .bar { background: var(--accent); }
+.way .follow-me .bar-name { font-weight: 650; }
+.luck { position: absolute; top: 2px; bottom: 2px; border: solid var(--ink); border-width: 0 2px; }
+.luck::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 1px); height: 2px; background: var(--ink); }
+@media (max-width: 520px) { .way-btn { flex: 1 1 100%; text-align: left; } }
 .cannot { border-left: 6px solid var(--ink); background: var(--bg); border-radius: 8px; padding: 18px 20px; }
 .finding-row { border-top: 1px solid var(--line); }
 .finding-row:last-child { border-bottom: 1px solid var(--line); }
@@ -246,7 +263,7 @@ dialog.receipt::backdrop { background: rgb(20 19 17 / 0.55); }
 @media print {
   @page { margin: 14mm; }
   body, .stage { background: #fff; }
-  header.top, footer, .skip, main > nav, .stage > :not(.sheet), .controls, .no-print { display: none !important; }
+  header.top, footer, .skip, main > nav, .stage > :not(.sheet), .controls, .ways, .no-print { display: none !important; }
   main { max-width: none; padding: 0; }
   .stage { border: 0; padding: 0; }
   .print-only { display: block; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 4px solid var(--ink); font-size: 13px; }

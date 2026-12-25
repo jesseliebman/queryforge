@@ -1,3 +1,4 @@
+import { leaders, shareAhead } from "../core/chance";
 import { days, shift, short, span, weeks } from "../core/dates";
 import { SMALL_GROUP } from "../core/intake";
 import { Ledger, whole } from "../core/ledger";
@@ -183,7 +184,8 @@ export function pilotReport(results: Results): { ledger: Ledger; checks: Check[]
   checks.push({ id: "order", label: order ? `${PARTNER}'s count and ours can both be right` : `${PARTNER} counts fewer sessions than we count people`, status: order ? "pass" : "warn", detail: `${whole(sessions)} sessions, ${whole(total)} people. ${order ? "One person can play more than once." : "Everyone who starts should have at least one session."}` });
 
   const channels = c.channels.map((name) => c.people(`from.${slug(name)}`, name, DAYS, name)).sort((a, b) => b.started.value - a.started.value);
-  const few = channels.filter((x) => x.few), read = channels.filter((x) => x.rate), most = channels[0]!, best = [...read].sort((a, b) => b.rate!.value - a.rate!.value)[0]!;
+  const few = channels.filter((x) => x.few), read = channels.filter((x) => x.rate), most = channels[0]!, ranked = [...read].sort((a, b) => b.rate!.value - a.rate!.value), best = ranked[0]!;
+  const tops = leaders(ranked, (a, b) => shareAhead({ part: a.went.value, all: a.started.value }, { part: b.went.value, all: b.started.value })), tie = tops.length > 1;
   checks.push({ id: "small", label: few.length ? `Too few people from ${few.map((x) => x.label).join(" and ")}` : "Every group is big enough to compare", status: few.length ? "warn" : "pass", detail: few.length ? `Fewer than ${SMALL_GROUP} started, so the report leaves out the rate.` : `At least ${SMALL_GROUP} people in each.` });
 
   const change = last.started.value / before.started.value - 1, move = Math.abs(change) < LEVEL ? "level" : change > 0 ? "up" : "down";
@@ -198,7 +200,7 @@ export function pilotReport(results: Results): { ledger: Ledger; checks: Check[]
     trend: { title: "People who start the level, by day", points: daily },
     grids: [
       { title: weekTitle, columns: ["Week", "People who start", "Go to a store", "Sessions", "Minutes per session", "Cost"], rows: all.map((w) => ({ label: w.label, entries: [w.started.id, w.went.id, w.sessions.id, w.average.id, w.cost.id] })), note: `Sessions, minutes and cost are ${PARTNER}'s own. One person can play more than once.` },
-      { title: most === best ? `Most people come from ${most.label}, and they go to a store most often` : `Most come from ${most.label}. ${best.label} does better per person.`, columns: ["Came from", "People who start", "Finish it", "Go to a store, per 100"], rows: channels.map((x) => ({ label: x.label, few: x.few, entries: [x.started.id, x.finished.id, x.rate?.id ?? ""] })), note: "A gap, not a cause. Different links reach different people." },
+      { title: tie ? `Most come from ${most.label}. ${tops.map((x) => x.label).join(" and ").replace(/ and (?=.* and )/g, ", ")} are too close to call per person.` : most === best ? `Most people come from ${most.label}, and they go to a store most often` : `Most come from ${most.label}. ${best.label} does better per person.`, columns: ["Came from", "People who start", "Finish it", "Go to a store, per 100"], rows: channels.map((x) => ({ label: x.label, few: x.few, entries: [x.started.id, x.finished.id, x.rate?.id ?? ""] })), note: "A gap, not a cause. Different links reach different people." },
     ],
     notCovered: ["What anyone did after they reached a store.", `Which players are behind ${PARTNER}'s sessions. The two counts share a day, not a person.`],
     leads: [

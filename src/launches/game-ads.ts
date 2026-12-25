@@ -1,3 +1,4 @@
+import { leaders, perDollarAhead } from "../core/chance";
 import { days, span, weeks } from "../core/dates";
 import { SMALL_GROUP } from "../core/intake";
 import { Ledger } from "../core/ledger";
@@ -33,11 +34,12 @@ function make(results: Results, { from, to, only, by: cut }: Choice): DrillPage 
   if (cut !== "Week") groups.sort((a, b) => b.people.value - a.people.value);
   const read = groups.filter((g) => g.each).sort((a, b) => a.each!.value - b.each!.value), best = read[0], few = groups.filter((g) => g.few);
   const compared = cut !== "Week" && read.length > 1;
-  const byName = compared && NAME_SEARCH.includes(best!.label);
+  const tops = leaders(read, (a, b) => perDollarAhead({ part: a.people.value, all: a.spend!.value }, { part: b.people.value, all: b.spend!.value })), clear = compared && tops.length === 1;
+  const byName = clear && NAME_SEARCH.includes(best!.label);
   return {
     ledger,
-    headline: compared ? `${best!.label} costs least per person who goes to a store.` : `${total.people.text} people went to a store from an ad.`,
-    might: byName ? "People who search for the game already know it. They may have come without the ad." : compared ? "The platforms choose who sees each ad, so it may be the people and not the ad." : "This shows how much, not why.",
+    headline: clear ? `${best!.label} costs least per person who goes to a store.` : `${total.people.text} people went to a store from an ad.`,
+    might: byName ? "People who search for the game already know it. They may have come without the ad." : compared && !clear ? "The cheapest ones are too close to call. Luck could explain the gap." : clear ? "The platforms choose who sees each ad, so it may be the people and not the ad." : "This shows how much, not why.",
     cards: [
       { label: "Ad spend", kind: "As reported", entry: total.spend?.id, note: "What the ad platforms say" },
       { label: "Ad clicks", kind: "Counted", entry: total.clicks.id, note: "Our link tracking, crawlers out" },

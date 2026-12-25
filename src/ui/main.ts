@@ -6,10 +6,10 @@ import { short, span } from "../core/dates";
 import type { Sheet } from "../core/desk";
 import { type FileIn, type FileTable, filesFor, makeFile, recognize, takeFile } from "../core/files";
 import { type Intake, intake } from "../core/intake";
-import { type Ledger, strays } from "../core/ledger";
+import { type Ledger, strays, whole } from "../core/ledger";
 import { leaks, privateIn, printed, sourcesOf } from "../core/share";
 import { badColumn, badFile, halfFile, lastWeek, lateSource } from "../core/trials";
-import type { Check, Choice, Grid, Kit, Launch, Meaning, Report, Results } from "../core/types";
+import type { Check, Choice, Compare, Grid, Kit, Launch, Meaning, Report, Results } from "../core/types";
 import { draftEmail } from "../core/email";
 import { KITS } from "../launches";
 import { type Child, el, scroller } from "./dom";
@@ -21,7 +21,7 @@ const NAMES: Record<Step, string> = { ask: "Ask", connect: "Connect", copy: "Cop
 const ON: Record<Meaning, string> = { visitor: "visitor id", click: "click id", subscriber: "subscriber id", day: "day", store: "store", campaign: "campaign", channel: "channel", country: "country", device: "device", page: "page", network: "network" };
 
 /** Everything after the copy step belongs to one run. A new run id clears it. Files somebody sent don't depend on the queries, so they last as long as the launch. */
-const state = { kitId: "", runId: "", typed: "", sheet: null as Sheet | null, file: null as Intake | null, files: {} as Record<string, FileIn>, choices: {} as Record<string, Choice>, shortcut: false, lead: "", /** The bad file a visitor chose, if any. */ tried: "" };
+const state = { kitId: "", runId: "", typed: "", sheet: null as Sheet | null, file: null as Intake | null, files: {} as Record<string, FileIn>, choices: {} as Record<string, Choice>, shortcut: false, lead: "", /** The way of counting on show. */ way: "", /** The bad file a visitor chose, if any. */ tried: "" };
 let route: Route = decodeRoute(location.hash, KITS);
 let launch: Launch = route.kit.launch;
 const run = () => build(launch, route.add);
@@ -219,6 +219,7 @@ function receipt(ledger: Ledger, id: string, when = `${launch.window.start} to $
     el("h2", { id: "receipt-h" }, `${e.label}: ${e.text}`),
     el("p", {}, e.formula, "."),
     e.working ? el("p", { class: "working" }, `${e.working} = ${e.text}`) : null,
+    e.range ? el("p", {}, `Luck alone could put it anywhere from ${whole(e.range.low)} to ${whole(e.range.high)}, 19 times out of 20.`) : null,
     el("p", { class: "hint" }, `From ${[...files.map((t) => `${t.label} (${t.file!.name})`), ...queries.map((q) => q.purpose.charAt(0).toLowerCase() + q.purpose.slice(1))].join(" and ")}. Run ${state.runId}, ${when}. Every check on the file passed or is noted on the report.`),
     inside ? el("p", {}, el("strong", {}, "Stays inside. "), inside.internal!) : null,
     queries.length ? el("details", { class: "more" }, el("summary", {}, "See the SQL"), ...queries.map((q) => el("pre", { class: "sql", tabindex: "0", role: "region", "aria-label": q.purpose }, q.sql))) : null,
@@ -227,6 +228,26 @@ function receipt(ledger: Ledger, id: string, when = `${launch.window.start} to $
   box.addEventListener("click", (ev) => { if (ev.target === box) box.close(); });
   document.body.append(box);
   box.showModal();
+}
+
+/** One question counted several ways. The same name keeps its color, so you can watch it move. */
+function compareWays(c: Compare, ledger: Ledger, num: Num): HTMLElement {
+  const picture = el("div", { class: "way" }), pick = el("div", { class: "ways", role: "group", "aria-label": "What to count" });
+  const draw = (id: string, aloud = false) => {
+    state.way = id;
+    const w = c.ways.find((x) => x.id === id)!, bars = w.bars.map((b) => ({ ...b, e: ledger.get(b.entry) })), far = Math.max(...bars.map((b) => b.e.range?.high ?? b.e.value)), at = (v: number) => `${(v / far) * 100}%`;
+    for (const b of pick.children) b.setAttribute("aria-pressed", String((b as HTMLElement).dataset.way === id));
+    picture.replaceChildren(el("p", { class: "way-says" }, w.verdict), el("p", {}, w.then), el("ol", {}, ...bars.map((b) => {
+      const bar = el("span", { class: "bar" }), luck = el("span", { class: "luck" });
+      bar.style.width = at(b.e.value);
+      if (b.e.range) { luck.style.left = at(b.e.range.low); luck.style.width = at(b.e.range.high - b.e.range.low); }
+      return el("li", { class: b.label === c.follow ? "follow-me" : "" }, el("span", { class: "bar-name" }, b.label), el("span", { class: "track", "aria-hidden": "true" }, bar, b.e.range ? luck : null), num(ledger, b.entry));
+    })));
+    if (aloud) say(`${w.verdict} ${w.then}`);
+  };
+  pick.append(...c.ways.map((w) => el("button", { type: "button", class: "way-btn", "data-way": w.id, onclick: () => draw(w.id, true) }, w.label)));
+  draw(c.ways.some((w) => w.id === state.way) ? state.way : c.ways[0]!.id);
+  return el("section", { class: "compare", "aria-labelledby": "compare-h" }, el("h3", { id: "compare-h" }, c.title), el("p", { class: "label" }, c.ask), pick, picture, el("p", { class: "hint" }, c.note));
 }
 
 function email(report: Report, ledger: Ledger): HTMLElement {
@@ -340,8 +361,9 @@ function reportStep(): Child[] {
       el("p", { class: "hint" }, report.panelNote, el("span", { class: "no-print" }, " Press any number to see where it comes from.")),
       report.trend ? trend(report.trend, ledger) : null,
       el("section", { class: "cannot" }, el("h3", {}, "What this report can't tell you"), el("ul", { class: "plain" }, ...report.notCovered.map((n) => el("li", {}, n)))),
+      report.compare ? compareWays(report.compare, ledger, num) : null,
       // Each finding is a heading. Its table is one press away, except the one somebody just asked for.
-      el("section", { class: "findings" }, el("p", { class: "label" }, "Also in the report"), ...report.grids.map((g, i) => el("details", { class: "finding-row", open: i === 0 && fresh && report.grids.length > 2 }, el("summary", {}, el("h3", {}, g.title)), gridTable(g, ledger, num), el("p", { class: "hint" }, g.note))))),
+      el("section", { class: "findings" }, el("p", { class: "label" }, "Also in the report"), ...report.grids.map((g, i) => el("details", { class: "finding-row", open: i === 0 && fresh && report.grids.length > 1 }, el("summary", {}, el("h3", {}, g.title)), gridTable(g, ledger, num), el("p", { class: "hint" }, g.note))))),
     print,
     followUps(),
     email(report, ledger),
@@ -357,7 +379,7 @@ async function show(first = false): Promise<void> {
   launch = route.kit.launch;
   const r = run();
   if (state.kitId !== launch.id) Object.assign(state, { kitId: launch.id, files: {}, choices: {} });
-  if (state.runId !== r.id) Object.assign(state, { runId: r.id, typed: "", sheet: null, file: null, shortcut: false, lead: "", tried: "" });
+  if (state.runId !== r.id) Object.assign(state, { runId: r.id, typed: "", sheet: null, file: null, shortcut: false, lead: "", way: "", tried: "" });
   const at = STEPS.indexOf(route.step);
   nav.replaceChildren(...STEPS.map((s, i) => el("li", { class: i === at ? "now" : i < at ? "done" : "" }, i < at ? el("a", { href: encodeRoute({ ...route, step: s }, KITS) || "#", onclick: (e) => { e.preventDefault(); go(s); } }, NAMES[s]) : el("span", i === at ? { "aria-current": "step" } : {}, NAMES[s]))));
   let kids: Child[];

@@ -61,9 +61,12 @@ export interface Bars { title: string; bars: { label: string; entry: string }[] 
 /** An empty entry prints as a blank. `few` marks a row too small to read a rate from. */
 export interface Grid { title: string; columns: string[]; rows: { label: string; entries: string[]; few?: boolean }[]; note: string }
 export interface Trend { title: string; points: { day: string; entry: string }[] }
+/** One question, counted more than one way. Every way keeps the same names, so the picture shows who moves. */
+export interface Way { id: string; label: string; bars: { label: string; entry: string }[]; /** Who leads, or that it's too close to call. */ verdict: string; /** What that would have you do. */ then: string }
+export interface Compare { title: string; ask: string; /** The name to follow from one way to the next. */ follow: string; ways: Way[]; note: string }
 /** One thing the email can lead with. The person picks; the tool doesn't. */
 export interface Lead { id: string; label: string; what: string; next: string }
-export interface Report { headline: string; might: string; panels: Bars[]; /** Each panel gets its own scale, because they cover different lengths of time. */ ownScale?: boolean; panelNote: string; trend?: Trend; grids: Grid[]; notCovered: string[]; leads: Lead[] }
+export interface Report { headline: string; might: string; panels: Bars[]; /** Each panel gets its own scale, because they cover different lengths of time. */ ownScale?: boolean; panelNote: string; trend?: Trend; compare?: Compare; grids: Grid[]; notCovered: string[]; leads: Lead[] }
 
 /** Counted by our tracking, passed on by someone else, or a rate that hints without proving. */
 export type Kind = "Counted" | "As reported" | "A hint";
