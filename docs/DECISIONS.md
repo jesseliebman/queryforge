@@ -1,6 +1,6 @@
 # Decisions (ADRs)
 
-> ADR-035 replaced the product these decisions were first written for. ADR-001 to ADR-034 describe the earlier "which players stick around" demo, which is in the git history. ADR-008 (no framework), ADR-024 (family look) and ADR-031 (a release runs every check) still apply.
+> ADR-035 replaced the product these decisions were first written for. ADR-001 to ADR-034 describe the earlier "which players stick around" demo. It runs again at `second-version/` (ADR-064). ADR-008 (no framework), ADR-024 (family look) and ADR-031 (a release runs every check) still apply.
 
 ## ADR-001: Static, client-side app
 - **Options:** (a) Python/FastAPI backend + DB, (b) Node server, (c) static app with in-browser engine.
@@ -319,28 +319,36 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 ## ADR-063: A phone turns the weekly table on its side
 - Up to nine columns can't fit a phone. Below 900 pixels the weeks go across the top and the measures down the side, so nothing is cut off on either copy. The file cards are tightened so a total shows its last digit. A wrong pick now answers inside the card that was pressed.
 
-## ADR-064: The answer comes first
+## ADR-064: The earlier version is back, beside the current one
+- The version at commit efc26fa asks which channel's players stay, shows the winner flip when "stay" means still paying, and takes typed questions. The current one does none of that. Both now ship in one deploy, with the earlier one at `second-version/`.
+- Its source, tests and browser tests live in `second-version/` and share no code with the current app. Rejected: sharing the files that are still the same, because a change to the current app could then break the earlier one. The cost is a second copy of the fonts and a few small files.
+- The build stops if either app is in the wrong place. Each page is known by its title, its address and words only that app has.
+- What changed in it: its address, title and share tags, a label with a link to the current one, and the paths in its tests. Its share picture is the one it had.
+- The current app links to it at the end of a report and beside the source picture.
+- **Limit:** links shared before the change of version pointed at the front page, and still open the current app's first screen.
+
+## ADR-065: The answer comes first
 - It took eight presses to reach the first result, and most were chores. The first screen is now the answer, and the six steps are one press behind it, for people who want to see how it was made.
 - Only the two leading stores are on it, both in both pictures and each in its own color, so the switch shows. The third store is in the full report.
 - The first screen makes its own clean run. Rejected: showing the visitor's own run there, because a file they broke on purpose would change the answer or block the page.
 - An address with no step now opens the answer. The question that used to be there is at `#step=ask`. Every other old address opens what it did.
 - **Cost:** the queries run as soon as the page opens, so the database (about 340 KB) loads for everyone, not only for people who go that far.
 
-## ADR-065: One press does the chores, and handing back stays
+## ADR-066: One press does the chores, and handing back stays
 - Copy, paste, run and download are one press. Each line is ticked as it happens and says a person does it, because in real use a person does.
 - The press doesn't touch the visitor's clipboard or save a file to their device. The file is made, and "Save a copy of the file" is there if they want it. The queries can still be copied, and the SQL tool still takes anything you type.
 - Rejected: handing the file back in the same press. That's the moment the checks start, and where "Try to break it" is.
 
-## ADR-066: The source reversal has its own screen
+## ADR-067: The source reversal has its own screen
 - Social ads bring the most link clicks and come last per click. It was about 1,600 pixels down the report on a phone. It's now one press from the answer, with its own address, and it opens on the count that turns the order over.
 - In the report it's now a finding you open, and the heading says the result. This changes where ADR-051's picture sits, not how it counts.
 - **Cost:** in the report, the picture is one press further away.
 
-## ADR-067: What to do next is behind one line
-- The email, the extra questions and the build brief are under "More from this run". The closed report went from 3,784 to 2,169 pixels tall at 345 wide. This replaces the part of ADR-052 that kept the build brief in plain sight. "What this report can't tell you" is still straight after the main picture.
+## ADR-068: What to do next is behind one line
+- The email, the extra questions and the build brief are under "More from this run". The closed report went from 3,784 to 2,158 pixels tall at 345 wide. This replaces the part of ADR-052 that kept the build brief in plain sight. "What this report can't tell you" is still straight after the main picture.
 - **Cost:** somebody who wants the email has to open a line to find it.
 
-## ADR-068: The same frame as the other two apps
+## ADR-069: The same frame as the other two apps
 - The header, step list and bottom bar follow ProductFoundry's second version: Back and Next stay in one place, the steps stay in view on a phone, and there is one button that moves you on. Until it can, the bar says what has to happen first. The page is white and the blue is still QueryForge's.
 - The pattern is copied, not shared, so either app can change without breaking the other. **Cost:** a change to the family frame has to be made in each one.
 - The tabs for switching launches are gone. Back from either launch goes up to the first screen, which has both.

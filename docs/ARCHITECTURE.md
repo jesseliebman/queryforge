@@ -26,3 +26,6 @@ made-up rows ─> desk: SQLite in the browser <───────────
 - A source is a `Table`. With `file` it arrives by hand and no query can read it. With `internal` no number made from it may go to a partner. With `with` it only exists once a follow-up is added.
 - A launch with a `partner` has two steps instead of six, drawn by `src/ui/partner.ts`. `src/core/inbox.ts` makes its files, one of them wrong, and the ordinary checks judge them.
 - A `Kit` lists its `outputs`. The first is the report. One with a `drill` makes a new page and a new ledger for every choice, so its numbers have receipts too.
+
+## Two apps, one deploy
+`npm run build` builds the current app to `dist/`, then the earlier one to `dist/second-version/`, then `scripts/check-build.mjs` checks that each is where it should be. The two share no code. The type check, unit tests and browser tests cover both. How the earlier one works, and the AC numbers in its tests, are in this folder's files at commit efc26fa.

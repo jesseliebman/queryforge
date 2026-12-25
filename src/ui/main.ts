@@ -41,6 +41,8 @@ const handed = () => { const all: (Intake | FileIn | null | undefined)[] = [stat
 const PORTFOLIO = "https://jesseliebman.github.io/jesse-liebman-portfolio/";
 /** The other two apps, by the question each one answers. */
 const APPS = [["What does our best ad say?", "ProductFoundry", "https://jesseliebman.github.io/productfoundry-ai/", "pf"], ["What does your team do?", "Capability Atlas", "https://jesseliebman.github.io/capability-atlas/", "ca"]] as const;
+/** The earlier version still takes a typed question. It's a separate app in its own folder. */
+const earlier = () => el("p", { class: "earlier no-print" }, "Same players, opposite winner. ", el("a", { href: "second-version/" }, "Ask your own question in the earlier version."));
 const app = document.getElementById("app")!;
 const live = el("p", { role: "status", class: "sr", "aria-live": "polite" });
 /* The frame, the same on every step and in every app: the header, the step list, and one bar with Back and Next. */
@@ -349,7 +351,7 @@ function compareWays(c: Compare, ledger: Ledger, num: Num, /** The way to open o
   };
   pick.append(...c.ways.map((w) => el("button", { type: "button", class: "way-btn", "data-way": w.id, onclick: () => draw(w.id, true) }, w.label)));
   draw(c.ways.find((w) => w.id === state.ways[place])?.id ?? first);
-  return el("section", { class: "compare", "aria-labelledby": "compare-h" }, el("h3", { id: "compare-h", class: quiet ? "sr" : "" }, c.title), pick, picture, el("p", { class: "hint" }, c.note));
+  return el("section", { class: "compare", "aria-labelledby": "compare-h" }, el("h3", { id: "compare-h", class: quiet ? "sr" : "" }, c.title), pick, picture, el("p", { class: "hint" }, c.note), earlier());
 }
 
 function email(report: Report, ledger: Ledger): HTMLElement {
@@ -418,7 +420,8 @@ function ending(): HTMLElement {
   return el("section", { class: "end" }, el("h3", {}, left ? "That's the whole run." : "That's the whole demo."),
     left ? row(button(`See ${left.words.name.toLowerCase()}`, () => (left.launch.partner ? go(stepsOf(left)[0]!, [], left) : startOver()))) : null,
     el("p", {}, left ? "Or try another app:" : "Try another app:"),
-    el("ul", {}, ...APPS.map(([ask, name, href, mark]) => el("li", {}, el("a", { class: `onward ${mark}`, href }, el("strong", {}, ask), " ", el("span", {}, name))))));
+    el("ul", {}, ...APPS.map(([ask, name, href, mark]) => el("li", {}, el("a", { class: `onward ${mark}`, href }, el("strong", {}, ask), " ", el("span", {}, name))))),
+    earlier());
 }
 
 function reportStep(): Child[] {

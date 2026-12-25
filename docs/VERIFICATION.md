@@ -1,11 +1,21 @@
 # Verification: the answer first, and the family frame (2026-12-25)
 
-- Type check: clean. Unit tests: 109 pass. Browser tests, Chrome: 33 pass, at 1440, 1280, 390, 345 and 320 pixels with axe.
-- The closed report at 345 pixels wide is 2,169 pixels tall when opened from a link, and about 2,070 when reached through the steps. It was 3,784.
+- Type check: clean. Unit tests: 261 pass. Browser tests, Chrome: 125 pass, both versions included, at 1440, 1280, 390, 345 and 320 pixels with axe.
+- The closed report at 345 pixels wide is 2,158 pixels tall when opened from a link, with the line to the earlier version in it. It was 3,784.
 - Looked at by eye at 345x740 and 1440x900: the first screen, the refusal, the source screen, all six steps, the ads team's version, and both of the pilot's steps. That caught one thing the tests had missed: a new style hid the numbers in the pilot's weekly table on a wide screen. It's fixed and tested.
 - The axe checks now use a window as tall as the page, because a button half behind the bottom bar reads as too small.
 
 **Not checked:** Firefox and WebKit, real phones, a screen reader, and whether a first-time visitor understands it.
+
+# Verification: the earlier version beside the current one (2026-12-25)
+
+- Type check: clean. Unit tests: 258 pass, 152 of them the earlier version's. Browser tests, Chrome: 117 pass, 88 of them the earlier version's.
+- The build check was made to fail three ways: the two apps swapped, the earlier one missing, and the wrong title.
+- Walked through the earlier version at 345x740 and 1440x900: who stays (TV Show, 60% to 34%), who still pays (Social Ads, 50% to 32%), then the two side by side. A typed count was answered. A typed question about profit was refused, with three that work.
+- Asked why sign-ups changed in each month from March to December. The small moves (March, April, May, June, July and September) are all "No. Leave it." October is "Maybe". August, November and December are "Yes. Look into it."
+- Looked at by eye: those screens, and both links in the current report, at both sizes.
+
+**Not checked:** real phones, a screen reader, and whether a first-time visitor understands how the two versions relate.
 
 # Verification: how it checks and explains its numbers (2026-12-25)
 

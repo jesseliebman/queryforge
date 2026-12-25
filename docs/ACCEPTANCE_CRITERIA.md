@@ -59,6 +59,9 @@ U: unit test. E: real-browser test.
 | CK-06 | The build brief says who it's for and what it decides. Anything undecided says so, and who should decide | U |
 | CK-07 | The email check reads spelled-out amounts and plain cause words, and says what it can't catch | U, E |
 | CK-08 | At 345 and 320 pixels every number in the pilot's file cards and weekly tables shows whole, and a wrong pick answers beside the card that was pressed | E |
+| EV-01 | The current app is at the front and the earlier version is in `second-version/`. The build stops if not | Build check |
+| EV-02 | The earlier version has its own address, title and share tags, and every screen says it's an earlier version and links to the current one | U, E |
+| EV-03 | A report links to the earlier version at its end and beside the source picture, and Back returns | E |
 | FS-01 | The first screen shows the answer with no presses. Both stores are in both pictures, each keeps its color, and every number can be pressed, at 1440, 390, 345 and 320 pixels | E |
 | FS-02 | "Which ad sold the most pre-orders?" is refused on the first screen, with the reason | E |
 | FS-03 | One press from the answer shows that the source with the most link clicks comes last per click, with that bar in view | E |

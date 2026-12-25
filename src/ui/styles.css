@@ -188,6 +188,8 @@ textarea { font: inherit; width: 100%; padding: 12px; border: 1px solid #757f8f;
 .luck { position: absolute; top: 2px; bottom: 2px; border: solid var(--ink); border-width: 0 2px; }
 .luck::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 1px); height: 2px; background: var(--ink); }
 @media (max-width: 520px) { .way-btn { flex: 1 1 100%; text-align: left; } }
+/* The way to the earlier version, beside the picture and at the end. */
+.compare .earlier { margin: 16px 0 0; } .compare .earlier a { color: var(--accent); }
 .cannot { border-left: 6px solid var(--ink); background: var(--bone); border-radius: 8px; padding: 18px 20px; }
 .finding-row { border-top: 1px solid var(--line); }
 .finding-row:last-child { border-bottom: 1px solid var(--line); }
@@ -388,5 +390,7 @@ dialog.receipt::backdrop { background: rgb(20 19 17 / 0.55); }
 
 /* A finding that opens onto the picture already has its heading. */
 .finding-row .compare, .turned .compare { margin: 0 0 20px; }
-.turned .compare { display: flex; flex-direction: column; } .turned .way { margin-top: 0; } .turned .ways { order: 1; margin-top: 18px; } .turned .compare > .hint { order: 2; }
+.turned .compare { display: flex; flex-direction: column; } .turned .way { margin-top: 0; } .turned .ways { order: 1; margin-top: 18px; } .turned .compare > .hint { order: 2; } .turned .earlier { order: 3; }
 @media (max-width: 520px) { .versions ul { gap: 0 20px; } .versions:not(.flip) a { font-size: 16px; } .versions .hint { margin: 6px 0; } .versions { margin-bottom: 10px; } .sheet > .voice { margin-bottom: 14px; } .cannot { padding: 14px 16px; } .cannot, .findings, .after { margin-top: 24px; } .end { margin-top: 24px; padding-top: 18px; } .end .actions { margin: 10px 0 0; } .end p { margin-top: 8px; } footer { padding-block: 0 12px; } }
+/* The end carries one more line on a phone, so the space around it is tighter. */
+@media (max-width: 520px) { main { padding-block: 16px 12px; } .note { padding: 8px 14px; margin-bottom: 10px; } .end { margin-top: 18px; padding-top: 14px; } .end ul { gap: 8px; } .onward { padding-block: 8px; } .end .earlier { font-size: 16px; line-height: 1.35; } .end .earlier a { display: inline; padding: 0; } .panels { gap: 14px; } }

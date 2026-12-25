@@ -498,7 +498,8 @@ test("the demo ends, and points somewhere else", async ({ page }) => {
   await expect(end).toContainText("That's the whole demo.");
   await apps();
   await expect(end.getByRole("button")).toHaveCount(0);
-  await expect(end.getByRole("link")).toHaveCount(2);
+  // The two apps and the earlier version. The case study is in the bottom bar.
+  await expect(end.getByRole("link")).toHaveCount(3);
   await expect(page.locator("#built")).toHaveAttribute("href", "https://jesseliebman.github.io/jesse-liebman-portfolio/case-studies/queryforge/");
   await expect(page.getByRole("button", { name: /PDF/ })).toHaveCount(0);
 });
@@ -620,4 +621,22 @@ test("the answer on the first screen is never a visitor's broken file, and start
   await page.evaluate(() => { location.hash = "#step=check"; });
   await expect(page.locator(".check")).toHaveCount(0);
   await expect(page.locator(".need.ok")).toHaveCount(0);
+});
+
+for (const [where, width] of [[".compare", 1280], [".compare", 320], [".end", 1280], [".end", 320]] as const) test(`the report leads to the earlier version, and Back returns, from ${where} at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 });
+  await page.goto("/#step=report");
+  // In the report the source picture is a finding you open.
+  const open = async () => { if (where === ".compare") await unfold(page, "Social ads brought the most clicks, but the fewest people per click."); };
+  await open();
+  const line = page.locator(`${where} .earlier`);
+  await expect(line).toHaveText("Same players, opposite winner. Ask your own question in the earlier version.");
+  await audit(page); await fits(page);
+  await line.getByRole("link").click();
+  await expect(page).toHaveURL(/\/second-version\/$/);
+  await expect(page.getByRole("heading", { name: "Which players stay?" })).toBeVisible();
+  await page.goBack();
+  await expect(page.locator(".cannot")).toBeVisible();
+  if (!(await line.isVisible())) await open();
+  await expect(line).toBeVisible();
 });
