@@ -175,6 +175,7 @@ Found by asking about 40 questions outside the advertised examples. Each one use
 | AC-96 | "Result with caution" is followed by one sentence naming the caution that matters most. Refusals and example notes use no inside terms | U/E |
 | AC-97 | The next question comes straight after the answer, before the evidence. At 390x844 it is on screen without scrolling on the first result and on the reversal | E |
 | AC-98 | "Did they stick around?" says "Too few players to tell." when either month has fewer than 30 players measured. A group is called the only one with enough players only when it is | U/E |
+| AC-99 | "Did different people join?" and "Did they stick around?" follow the rule sign-ups follow (AC-72). A gap within chance is never given as a change: it reads "about the same", or "The gap could be chance." when it looks wide. Up to 3 wobbles it says "Probably". With fewer than 30 players in either month, both say "Too few players to tell." | U/E |
 
 ## Out of scope for this phase
 LLM planner, backend or API keys, multiple datasets, joins, user-written SQL, authentication, saved dashboards, cost/payback metrics, real statistical causal inference.

@@ -138,6 +138,7 @@
 - "The change is real" used to mean "outside the range so far". A small dip to a new low was real, and a 37% fall that landed inside the range was not unusual. `causal.ts` now asks every month whether the move is more than chance usually makes, and reports a record separately.
 - The wobble is the square root of the two counts added together. It treats sign-ups as independent, so it is the least wobble to expect. Moves between 1.96 and 3 wobbles are worded as a hint. The 3, the 10% for "back near the average" and the three earlier months are judgments, each one constant.
 - The average for "back near" leaves out the month before, so a spike doesn't raise the level it is judged against.
+- The two clues about shares, who joined and who stuck around, use the same two lines (1.96 and 3) on the gap between two shares. They used to call any gap past 10 or 5 points a change, however few players were behind it.
 
 ## ADR-033: The reversal is explained by taking the passes out
 - Social Ads leads on paying because 45% of its players bought a prepaid pass. The third result counts free players only, and TV Show is ahead.

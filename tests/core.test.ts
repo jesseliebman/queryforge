@@ -990,6 +990,42 @@ describe("AC-98 no claim from too few players, and no false claim about the othe
         expect(e.clue.answer === "Too few players to tell.", `${ch} ${event}`).toBe(few);
       }
   });
+  it("holds who joined and who stuck around to the same chance rule as sign-ups (AC-99)", () => {
+    const seen = new Set<string>();
+    for (const ch of [undefined, ...registry.dimensions.channel!.values])
+      for (let i = 2; i <= 12; i++) {
+        const [prev, event] = [i - 1, i].map((x) => `2025-${String(x).padStart(2, "0")}`) as [string, string];
+        const found = analyzeCausal({ metricId: "players_signed_up", event, filters: ch ? [{ dimension: "channel", values: [ch] }] : [] }, rows, registry).canExamine;
+        // Counted here from the raw rows, not read back from the answer.
+        const month = (mo: string) => rows.filter((r) => r.signup_month === mo && (!ch || r.channel === ch));
+        const mix = [prev, event].map((mo) => [month(mo).filter((r) => r.plan === "Season Pass").length, month(mo).length] as const);
+        const stick = found.find((e) => e.title.includes("day-30"));
+        const cases: [string, string, number, number, number, number, number][] = [["mix", found.find((e) => e.title.includes("pass mix"))!.clue.answer, mix[0]![0], mix[0]![1], mix[1]![0], mix[1]![1], 0.1]];
+        if (stick) {
+          const [n1, n2] = [...stick.detail.matchAll(/n=(\d+)/g)].map((x) => Number(x[1])) as [number, number];
+          const [p1, p2] = [...stick.detail.matchAll(/([\d.]+)% for/g)].map((x) => Number(x[1]) / 100) as [number, number];
+          cases.push(["stick", stick.clue.answer, Math.round(p1 * n1), n1, Math.round(p2 * n2), n2, 0.05]);
+        }
+        for (const [what, answer, a, n1, b, n2, close] of cases) {
+          const p = (a + b) / (n1 + n2);
+          const d = b / n2 - a / n1;
+          const z = d === 0 ? 0 : Math.abs(d) / Math.sqrt(p * (1 - p) * (1 / n1 + 1 / n2));
+          const kind = Math.min(n1, n2) < 30 ? "few" : z > 3 ? "clear" : z > 1.96 ? "slight" : Math.abs(d) < close ? "same" : "chance";
+          const more = d > 0;
+          const expected = {
+            few: "Too few players to tell.",
+            chance: "The gap could be chance.",
+            same: what === "mix" ? "No. About the same mix." : "About the same as before.",
+            slight: what === "mix" ? `Probably. ${more ? "More" : "Fewer"} paid up front.` : `Probably ${more ? "more" : "less"}, but only just.`,
+            clear: what === "mix" ? `Yes. ${more ? "More" : "Fewer"} of them paid up front.` : `${more ? "More" : "Less"} than the month before.`,
+          }[kind];
+          expect(answer, `${what} ${ch} ${event}`).toBe(expected);
+          seen.add(`${what} ${kind}`);
+        }
+      }
+    // Every kind of answer turns up for both questions, so none of the wording above goes untested.
+    expect(seen.size).toBe(10);
+  });
   it("says a group is the only one with enough players only when it is", () => {
     let only = 0;
     for (const m of registry.metrics)

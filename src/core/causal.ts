@@ -58,8 +58,9 @@ const prevMonth = (ym: string) => {
   return m === 1 ? null : `${ym.slice(0, 4)}-${String(m - 1).padStart(2, "0")}`;
 };
 const pctChange = (from: number, to: number) => (from === 0 ? null : (to - from) / from);
-/** A rise or fall this large in Season Pass share is worth pointing at; less than this is the usual month-to-month wobble. */
-const MIX_SHIFT = 0.1;
+/** Two shares closer than this, and no further apart than chance, are "about the same". Wider than this, chance is named instead. */
+const SAME_MIX = 0.1;
+const SAME_STAY = 0.05;
 /**
  * How far apart two monthly counts are, in units of the wobble chance gives them (Poisson counts). Every metric a "why"
  * question can follow is a count. It treats sign-ups as independent, so it is the least wobble to expect.
@@ -73,6 +74,18 @@ const WELL_BEYOND = 3;
 const ENOUGH_MONTHS = 3;
 /** "Back near the average" means within this share of it. */
 const NEAR = 0.1;
+const sizeOf = (w: number): ChangeReading["size"] => (w > WELL_BEYOND ? "clear" : w > BEYOND_CHANCE ? "slight" : "ordinary");
+/** The same rule for two shares: how far apart they are in units of the wobble chance gives them, or "few" when either has too few players. */
+function shareGap(a: number, aN: number, b: number, bN: number): ChangeReading["size"] | "few" {
+  if (Math.min(aN, bN) < MIN_SAMPLE) return "few";
+  const p = (a * aN + b * bN) / (aN + bN);
+  return a === b ? "ordinary" : sizeOf(Math.abs(b - a) / Math.sqrt(p * (1 - p) * (1 / aN + 1 / bN)));
+}
+const gapText = {
+  few: `At least one of them has fewer than ${MIN_SAMPLE} players measured, too few to compare.`,
+  ordinary: "Chance alone can move two months this size by that much.",
+  slight: "That is only a little beyond what chance usually does, so it is a hint and not a finding.",
+};
 const mean = (xs: number[]) => xs.reduce((s, v) => s + v, 0) / xs.length;
 const signed = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(Math.round(x * 100))}%`;
 
@@ -111,8 +124,7 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
   const usual = [...t.byMonth.entries()].filter(([k]) => prev !== null && k < prev).map(([, x]) => x.v).filter((v): v is number => v !== null);
   let change: ChangeReading | undefined;
   if (now !== null && prev && earlier.length) {
-    const w = wobbles(now, before);
-    const size = w > WELL_BEYOND ? "clear" : w > BEYOND_CHANCE ? "slight" : "ordinary";
+    const size = sizeOf(wobbles(now, before));
     const place =
       earlier.length < ENOUGH_MONTHS ? "unsure"
         : now > Math.max(...earlier) ? "high"
@@ -199,12 +211,18 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
     const share = (mo: string) => {
       const a = get(mo, "Season Pass") as number;
       const mth = get(mo, "Free") as number;
-      return a + mth === 0 ? null : a / (a + mth);
+      return a + mth === 0 ? null : { v: a / (a + mth), n: a + mth };
     };
-    const s1 = share(prev);
-    const s2 = share(event);
-    if (s1 !== null && s2 !== null)
-      examine.push({ title: "Who joined: pass mix", detail: `Season Passes were ${Math.round(s1 * 100)}% of ${scope} sign-ups in ${monthName(prev)} and ${Math.round(s2 * 100)}% in ${eventLabel}. ${Math.abs(s2 - s1) >= MIX_SHIFT ? "A shift this large means the people who joined were not simply more of the same." : "The pass mix barely moved."}`, clue: { ask: "Did different people join?", answer: Math.abs(s2 - s1) < MIX_SHIFT ? "No. About the same mix." : s2 > s1 ? "Yes. More of them paid up front." : "Yes. Fewer of them paid up front.", from: `${Math.round(s1 * 100)}%`, to: `${Math.round(s2 * 100)}%`, of: "Bought a Season Pass" }, spec, sql: out.result?.sql ?? "" });
+    const from = share(prev);
+    const to = share(event);
+    if (from && to) {
+      const [s1, s2] = [from.v, to.v];
+      const gap = shareGap(s1, from.n, s2, to.n);
+      const same = Math.abs(s2 - s1) < SAME_MIX;
+      const more = s2 > s1 ? "More" : "Fewer";
+      const answer = { few: "Too few players to tell.", ordinary: same ? "No. About the same mix." : "The gap could be chance.", slight: `Probably. ${more} paid up front.`, clear: `Yes. ${more} of them paid up front.` }[gap];
+      examine.push({ title: "Who joined: pass mix", detail: `Season Passes were ${Math.round(s1 * 100)}% of ${scope} sign-ups in ${monthName(prev)} and ${Math.round(s2 * 100)}% in ${eventLabel}. ${gap === "clear" ? "A shift this large means the people who joined were not simply more of the same." : gap === "ordinary" && same ? "The pass mix barely moved." : gapText[gap]}`, clue: { ask: "Did different people join?", answer, from: `${Math.round(s1 * 100)}%`, to: `${Math.round(s2 * 100)}%`, of: "Bought a Season Pass" }, spec, sql: out.result?.sql ?? "" });
+    }
   }
 
   // Did the added players behave the same way afterwards? Day-30 retention is the earliest governed read.
@@ -219,11 +237,13 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
     const lastDay = Date.UTC(Number(event.slice(0, 4)), Number(event.slice(5, 7)), 0);
     const day90Ready = lastDay + 90 * 86400000 <= Date.parse(reg.dataset.asOf + "T00:00:00Z");
     if (a && b && va != null && vb != null) {
-      const few = Math.min(a.n, b.n) < MIN_SAMPLE;
+      const gap = shareGap(va, a.n, vb, b.n);
+      const more = vb > va ? "more" : "less";
+      const answer = { few: "Too few players to tell.", ordinary: Math.abs(vb - va) < SAME_STAY ? "About the same as before." : "The gap could be chance.", slight: `Probably ${more}, but only just.`, clear: `${vb > va ? "More" : "Less"} than the month before.` }[gap];
       examine.push({
         title: "What happened next: day-30 retention",
-        detail: `Day-30 retention was ${fmt(va, "percent")} for the ${monthName(prev)} cohort (n=${a.n}) and ${fmt(vb, "percent")} for the ${eventLabel} cohort (n=${b.n}). ${few ? `At least one of them has fewer than ${MIN_SAMPLE} players measured, too few to compare. ` : ""}${day90Ready ? `${eventLabel} players are also old enough to measure at day 90.` : `Day 90 cannot be measured for all ${eventLabel} players until they are old enough.`}`,
-        clue: { ask: "Did they stick around?", answer: few ? "Too few players to tell." : Math.abs(vb - va) < 0.05 ? "About the same as before." : vb > va ? "More than the month before." : "Less than the month before.", from: `${Math.round(va * 100)}%`, to: `${Math.round(vb * 100)}%`, of: "Still playing after 30 days" },
+        detail: `Day-30 retention was ${fmt(va, "percent")} for the ${monthName(prev)} cohort (n=${a.n}) and ${fmt(vb, "percent")} for the ${eventLabel} cohort (n=${b.n}). ${gap === "clear" ? "" : `${gapText[gap]} `}${day90Ready ? `${eventLabel} players are also old enough to measure at day 90.` : `Day 90 cannot be measured for all ${eventLabel} players until they are old enough.`}`,
+        clue: { ask: "Did they stick around?", answer, from: `${Math.round(va * 100)}%`, to: `${Math.round(vb * 100)}%`, of: "Still playing after 30 days" },
         spec,
         sql: out.result?.sql ?? "",
       });
