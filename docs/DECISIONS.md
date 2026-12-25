@@ -281,3 +281,7 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 - The pilot skips the steps it shares with the game, so a visitor couldn't see they were shared. A small picture shows what stayed the same and what changed, once the files pass. Rejected: putting it first, where it would push the files down, and going back to six steps (ADR-053).
 - Files are said to pass, not to be right. The checks can't know that a number is true.
 - Comparing sources per click now says it's a gap, not a cause, as the pilot and the ads team's version already did.
+
+## ADR-056: A question the data can answer, and a count that isn't final
+- "Which source would you put more into?" needs a cost for every source, and only the ads have one. It now asks which source brings people to a store. ADR-051's three ways of counting and its twist are the same.
+- Some of the pilot's players go to a store the day after they start, so the newest ones haven't had their chance. The page, the drilldown and the email now say so. Rejected: leaving the last day out, because the week would no longer match Skyhoof's.

@@ -34,7 +34,7 @@ U: unit test. E: real-browser test.
 | L2-11 | Printing opens every table and leaves out the controls | E |
 | L2-12 | Each launch has its own address. Switching never carries a file or report across. Old movie links open the first step | E |
 | UN-01 | Nothing is said to do better per person, per click or per dollar unless the gap is bigger than luck would make 19 times out of 20. Otherwise it's called too close, in the headline, the findings and the email | U |
-| UN-02 | The game's report counts its sources three ways: link clicks, people who went to a store, and people per 100 clicks. Each way says who leads and what you'd do about it, worked out from the numbers | U, E |
+| UN-02 | The game's report counts its sources three ways: link clicks, people who went to a store, and people per 100 clicks. Each way says who leads, worked out from the numbers. None says where to put money, because only the ads have a cost | U, E |
 | UN-03 | Every bar's length matches its printed number, and each shows how far luck could move it. The numbers match counts made without SQL | U, E |
 | UN-04 | The name to follow keeps its color however the order changes. The picture fits, passes axe and reads aloud at 1280, 390 and 320 pixels | E |
 | UN-05 | A rate's receipt gives its range in words | E |
@@ -42,6 +42,7 @@ U: unit test. E: real-browser test.
 | UN-07 | "More" or "fewer" people started last week only when the gap is bigger than luck. Otherwise it's "about as many", and the sentence says what was compared | U |
 | UN-08 | A finding says which dates it covers when the page has more than one, says "share" when it means a share, and says "most come from" only for more than half. Days that tie for the highest are all named | U, E |
 | UN-09 | The number a finding rests on is on the screen at 1280, 390 and 320 pixels without scrolling a table sideways | E |
+| UN-10 | The pilot says its newest players may still go to a store, on the page, in the drilldown and in the email | U, E |
 | EZ-01 | The game's file can be looked at, taken out and put back. While it's out, the report can't be opened | E |
 | EZ-02 | Every step has a way back, and any step this run has reached can be opened again without losing anything | E |
 | EZ-03 | A follow-up is one press: it's run, checked and open in the report | E |

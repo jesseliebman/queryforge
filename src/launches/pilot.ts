@@ -195,7 +195,7 @@ export function pilotReport(results: Results): { ledger: Ledger; checks: Check[]
     headline: `Last week, ${last.rate!.text} out of 100 people who started the free level went on to a store.`,
     might: "They may have been on their way there already. To know, we'd need a group who never saw the level.",
     panels: [{ title: `Last seven days, ${last.label}`, bars: funnel(last) }],
-    panelNote: "A visit isn't a person. People can go to a store without finishing.",
+    panelNote: "A visit isn't a person. People can go to a store without finishing, and the newest players may still go.",
     trend: { title: "People who start the level, by day", points: daily },
     inside: {
       title: weekTitle, columns: ["Week", "People who start", "Go to a store", "Sessions", "Minutes per session", "Cost", "Our ad spend", "Both costs, per store visitor"],
@@ -207,7 +207,7 @@ export function pilotReport(results: Results): { ledger: Ledger; checks: Check[]
     ],
     notCovered: ["What anyone did after they reached a store.", `Which players are behind ${PARTNER}'s sessions. The two counts share a day, not a person.`],
     leads: [
-      { id: "funnel", label: "How far people get", what: `Last week ${last.started.text} people started the free level. ${last.finished.text} finished it. ${last.went.text} went on to a store, whether they finished or not.`, next: "Find out where people stop playing." },
+      { id: "funnel", label: "How far people get", what: `Last week ${last.started.text} people started the free level. ${last.finished.text} finished it. ${last.went.text} have gone on to a store so far, whether they finished or not.`, next: "Find out where people stop playing." },
       { id: "play", label: "How long people play", what: `Last week you reported ${last.sessions.text} sessions of about ${last.average.text} minutes each, for ${last.cost.text}. We counted ${last.started.text} new players.`, next: "Agree on what would make us want to run this for longer." },
     ],
   };
@@ -237,7 +237,7 @@ function make(results: Results, { from, to, only, by: cut }: Choice): DrillPage 
       { label: "Visits to the page", kind: "As reported", entry: one ? undefined : visits.id, note: one ? split : "Analytics tool. Visits, not people" },
       { label: "Started the level", kind: "Counted", entry: now.started.id, note: "Each person once" },
       { label: "Finished it", kind: "Counted", entry: now.finished.id, note: "Of the people who started" },
-      { label: "Went to a store", kind: "Counted", entry: now.went.id, note: "After they started" },
+      { label: "Went to a store", kind: "Counted", entry: now.went.id, note: "So far, after they started" },
       { label: `${PARTNER} sessions`, kind: "As reported", entry: one ? undefined : skyhoof.sessions.id, note: one ? split : "One person can play twice" },
       { label: "Minutes per session", kind: "As reported", entry: one ? undefined : skyhoof.average.id, note: one ? split : `${PARTNER}'s minutes and sessions` },
       { label: `${PARTNER} cost per store visitor`, kind: "A hint", entry: one ? undefined : each?.id, note: one ? split : each ? "The cost covers every session" : "Too few people to say" },

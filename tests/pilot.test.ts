@@ -137,6 +137,14 @@ describe("words the data has to hold up", () => {
     const did = (name: string) => new Set(data.level_events!.filter((e) => e[4] === 0 && e[3] === name).map((e) => e[1])), started = did("start"), finished = did("finish");
     expect([...did("store_click")].filter((p) => started.has(p) && !finished.has(p)).length).toBeGreaterThan(0);
   });
+  it("says last week's count isn't final, because people do go to a store on a later day", () => {
+    const real = data.level_events!.filter((e) => e[4] === 0), first = new Map<unknown, string>();
+    for (const e of real) if (e[3] === "start" && !first.has(e[1])) first.set(e[1], String(e[2]));
+    expect(real.some((e) => e[3] === "store_click" && first.has(e[1]) && String(e[2]) > first.get(e[1])!)).toBe(true);
+    const { report } = pilot.report(all);
+    expect(report.panelNote).toMatch(/newest players may still go/);
+    expect(report.leads.find((l) => l.id === "funnel")!.what).toMatch(/so far/);
+  });
   it("the channel that brought the most people isn't said to have brought most of them", () => {
     const { report, ledger } = pilot.report(all), rows = report.grids[1]!.rows.map((r) => ledger.get(r.entries[0]!).value);
     expect(rows[0]! / rows.reduce((a, b) => a + b, 0)).toBeLessThan(0.5);
