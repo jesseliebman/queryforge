@@ -93,11 +93,21 @@ describe("no claim from a gap luck could make", () => {
     expect(report.grids[0]!.title).toBe("Most people visit on a phone. No device clearly does better.");
     expect(report.leads.map((l) => l.id)).not.toContain("device");
   });
+  it("the biggest device isn't said to click through most when luck could explain it", () => {
+    const by = (r: Results, d: string) => r.people_by_device!.find((x) => x.device === d)!;
+    const { report } = withRows((r) => { Object.assign(by(r, "Phone"), { people: "1800" }); Object.assign(by(r, "Computer"), { people: "700" }); Object.assign(by(r, "Tablet"), { people: "100" }); });
+    expect(report.grids[0]!.title).toBe("Most people visit on a phone. No device clearly does better.");
+  });
+  it("a device isn't named when it beats the biggest one but not the next one", () => {
+    const { report } = withRows((r) => Object.assign(r.people_by_device!.find((x) => x.device === "Tablet")!, { people: "178" }));
+    expect(report.grids[0]!.title).toBe("Most people visit on a phone. No device clearly does better.");
+    expect(report.leads.map((l) => l.id)).not.toContain("device");
+  });
   it("the pilot's channels", () => {
-    expect(pilot.report(pilotResults).report.grids[1]!.title).toBe("Most come from Social ads. Email does better per person.");
+    expect(pilot.report(pilotResults).report.grids[1]!.title).toBe("The biggest group comes from Social ads. Email does better per person.");
     // The same people from email, with fewer going on to a store: ahead of the next one, but not by enough.
     const { report } = withRows((r) => { let cut = 14; for (const x of r.level_by_channel!) if (x.channel === "Email") while (cut && Number(x.went)) { x.went = String(Number(x.went) - 1); cut--; } }, pilotResults, pilot);
-    expect(report.grids[1]!.title).toMatch(/^Most come from Social ads\. .*Email.* are too close to call per person\.$/);
+    expect(report.grids[1]!.title).toMatch(/^The biggest group comes from Social ads\. .*Email.* are too close to call per person\.$/);
   });
   it("what an ad costs", () => {
     expect(perDollarAhead({ part: 40, all: 400 }, { part: 35, all: 400 })).toBe(false);
@@ -106,5 +116,45 @@ describe("no claim from a gap luck could make", () => {
     const social = adsDrill.make(results, { ...adsDrill.start, only: "Social ads", from: "2026-03-16" });
     expect(social.headline).not.toMatch(/costs least/);
     expect(social.might).toMatch(/too close to call/);
+  });
+});
+
+describe("what the words say is what was counted", () => {
+  const people = (rows: { [k: string]: unknown[][] }, device: string, name: string) => new Set(rows.site_events!.filter((e) => e[5] === device && (name === "any" || e[3] === name)).map((e) => e[1])).size;
+  it("more people go to a store from a phone, so the computer's lead is said as how often", () => {
+    const { report } = game.report(results), rows = data as unknown as { [k: string]: unknown[][] };
+    expect(people(rows, "Phone", "store_click")).toBeGreaterThan(people(rows, "Computer", "store_click"));
+    expect(people(rows, "Phone", "any")).toBeGreaterThan(people(rows, "Computer", "any") + people(rows, "Tablet", "any"));
+    expect(report.grids[0]!.title).toBe("Most people visit on a phone. People on a computer click through more often.");
+  });
+  it("a group under half is the biggest group, never most", () => {
+    const { ledger, report } = pilot.report(pilotResults);
+    expect(ledger.get("from.social_ads.started").value / ledger.get("all.started").value).toBeLessThan(0.5);
+    expect(report.grids[1]!.title).not.toMatch(/\bmost (come|people)/i);
+  });
+  it("the pilot's headline names its week, because three weeks give another number", () => {
+    const { ledger, report } = pilot.report(pilotResults);
+    expect(ledger.get("week3.rate").text).not.toBe(ledger.get("all.rate").text);
+    expect(report.headline).toBe(`Last week, ${ledger.get("week3.rate").text} out of 100 people who started the free level went on to a store.`);
+  });
+  it("the email about sources gives the same advice as the picture, and neither calls the gap a cause", () => {
+    for (const change of [() => {}, (r: Results) => set(r, "Social ads", 1500), (r: Results) => set(r, "Email", 185)]) {
+      const { report } = withRows(change), rate = report.compare!.ways[2]!, lead = report.leads.find((l) => l.id === "sources")!;
+      for (const text of [rate.then, lead.what]) expect(text).toContain("a gap, not a cause");
+      const last = /came last/.test(rate.verdict);
+      expect(lead.next).toMatch(last ? /^Find out why before anyone puts more into Social ads\.$/ : /^Look at Social ads first\.$/);
+      expect(rate.then).toMatch(last ? /look hard at Social ads/ : /look at Social ads first/);
+    }
+  });
+  it("the email counts are compared the way the numbers fall", () => {
+    const title = (clicked: string) => withRows((r) => { r.email_by_campaign!.forEach((x, i) => { x.clicked = i ? "0" : clicked; }); }).report.grids.at(-1)!.title;
+    expect(title("900")).toBe("The email system counts more clicks than our link tracking does");
+    expect(title("100")).toBe("The email system and our link tracking count clicks differently");
+    expect(game.report(results).report.grids.at(-1)!.note).toMatch(/can include security scanners/);
+  });
+  it("a cost names what is in it", () => {
+    const { ledger, report } = pilot.report(pilotResults);
+    expect(report.inside!.columns.at(-1)).toBe("Ads and Skyhoof, per store visitor");
+    expect(ledger.get("week3.each").label).toMatch(/our ad spend and Skyhoof's cost/);
   });
 });

@@ -142,8 +142,8 @@ describe("the report", () => {
     expect(gameReport(r).report.headline).toBe("Cometcart gets the most clicks and the most pre-orders.");
   });
   it("adds the device section only when it was asked for", () => {
-    expect(made().report.grids.map((g) => g.title)).toEqual(["The email system counts more clicks than the website does"]);
-    expect(made(deviceCsv, withDevice).report.grids[0]!.title).toBe("Most people visit on a phone. More click through on a computer.");
+    expect(made().report.grids.map((g) => g.title)).toEqual(["The email system counts more clicks than our link tracking does"]);
+    expect(made(deviceCsv, withDevice).report.grids[0]!.title).toBe("Most people visit on a phone. People on a computer click through more often.");
   });
   it("every email draft uses only numbers from the report, and says what we can't tell", () => {
     const { report, ledger } = made(deviceCsv, withDevice);

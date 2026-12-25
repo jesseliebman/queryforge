@@ -1,3 +1,11 @@
+# Verification: who acts, what carries over, and what the words claim (2026-12-25)
+
+- Type check: clean. Unit tests: 83 pass. Browser tests, Chrome: 22 pass, at 1280, 390 and 320 pixels with axe.
+- Every sentence that names a winner, a cause or a next step was read against the data. The ones that were wrong are listed in ADR-054, and each has a test.
+- Looked at by eye: the changed screens of both launches, at desktop and phone width.
+
+**Not checked:** real phones, a screen reader, and whether a first-time visitor can say what it does after a minute.
+
 # Verification: the pilot as its own demo (2026-12-25)
 
 - Type check: clean. Unit tests: 75 pass. Browser tests, Chrome: 22 pass, at 1280, 390 and 320 pixels with axe.

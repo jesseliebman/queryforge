@@ -16,7 +16,9 @@ Demo: https://jesseliebman.github.io/queryforge/
 5. **Check.** The file is recognized by the stamp inside it, then checked. A failed check stops the report.
 6. **Report.** Press any number to see its formula, source and SQL. Pick what matters, and the email follows.
 
-The game's report also asks which source you'd put more into, and counts it three ways. The one with the most clicks comes last per click. A lead that luck could explain is called too close.
+The game's report also asks which source you'd put more into, and counts it three ways. The one with the most clicks comes last per click. A lead that luck could explain is called too close. When people keep asking, **the build brief** has the sources, joins, rules, checks, definitions and SQL a team would need to automate it.
+
+Each step says who acts: AI, a rule or a person. AI's part was done ahead of time.
 
 ## The partner pilot
 A second, shorter demo with its own question: **what can we send the partner?** It has two steps.
@@ -26,7 +28,7 @@ A second, shorter demo with its own question: **what can we send the partner?** 
 - **Files somebody sends** are known by the title inside them. Each has to have the known columns, cover every day and agree with its own total.
 - **The partner's copy** is checked before it can go: no number on it, or in its email, may come from a source marked as inside only.
 - **A drilldown** filters by date, channel and row. Every number still opens its formula and source.
-- **The build brief** is for when people keep asking: the sources, joins, rules, checks, definitions and SQL that a team would need to automate it.
+- **What carries over** is shown once the files pass: the same process as the game, with different sources and readers.
 
 "Try to break it" on steps 3 and 5 of the game lets a visitor hand over something wrong: a missing column, last week's file, data that stops a day early or a half download. The pilot hides a day missing, last week's file or a wrong total. The ordinary checks catch each one.
 

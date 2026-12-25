@@ -205,6 +205,8 @@ GROUP BY p.buyer_id` } },
 interface Source { name: string; people: Entry; links: Entry; rate: Entry }
 const part = (some: Entry, all: Entry): Part => ({ part: some.value, all: all.value });
 const names = (xs: { name: string }[]) => xs.map((x) => x.name).join(" and ").replace(/ and (?=.* and )/g, ", ");
+/** A rate by source always carries this, on the page and in the email. */
+const GAP = "Each source reaches different people, so this is a gap, not a cause.";
 /** Which source is best, counted three ways. Each verdict is worked out from the numbers and says so when luck could explain the lead. */
 function bySource(sources: Source[], untracked: { people: Entry }[]): { picture: Compare; lead: Lead } {
   const order = (key: "links" | "people" | "rate") => [...sources].sort((a, b) => b[key].value - a[key].value);
@@ -218,18 +220,18 @@ function bySource(sources: Source[], untracked: { people: Entry }[]): { picture:
     picture: {
       title: "Which source would you put more into?", follow: busy.name,
       ways: [
-        { id: "links", label: "Clicks on our links", bars: bars(links, "links"), verdict: verdict(topLinks, "got the most."), then: `You'd put more into ${names(topLinks)}. But a click on a link isn't a visit to a store.` },
-        { id: "people", label: "People who reached a store", bars: bars(people, "people"), verdict: verdict(topPeople, "brought the most."), then: topPeople.length > 1 ? "Luck could explain the gap, so this can't pick one." : "But it may only bring more because more people clicked." },
-        { id: "rate", label: "Out of 100 clicks", bars: bars(rate, "rate"), verdict: `${verdict(topRate, "did best.")}${last ? ` ${busy.name} came last.` : ""}`, then: last ? `Now you'd look hard at ${busy.name} before you put in more.` : `Now you'd look at ${names(topRate)} first.` },
+        { id: "links", label: "Clicks on our links", bars: bars(links, "links"), verdict: verdict(topLinks, "got the most."), then: `By this count you'd put more into ${names(topLinks)}. But a click on a link isn't a visit to a store.` },
+        { id: "people", label: "People who went to a store", bars: bars(people, "people"), verdict: verdict(topPeople, "brought the most."), then: topPeople.length > 1 ? "Luck could explain the gap, so this can't pick one." : "But it may only bring more because more people clicked." },
+        { id: "rate", label: "Out of 100 clicks", bars: bars(rate, "rate"), verdict: `${verdict(topRate, "did best.")}${last ? ` ${busy.name} came last.` : ""}`, then: `${last ? `Now you'd look hard at ${busy.name} before you put in more.` : `Now you'd look at ${names(topRate)} first.`} ${GAP}` },
       ],
-      note: `The thin line is how far luck alone could move a number, 19 times out of 20.${untracked.length ? ` Another ${untracked.map((u) => u.people.text).join(" and ")} people reached a store with no tracked source.` : ""}`,
+      note: `The thin line is how far luck alone could move a number, 19 times out of 20.${untracked.length ? ` Another ${untracked.map((u) => u.people.text).join(" and ")} people went to a store with no tracked source.` : ""}`,
     },
     lead: {
       id: "sources", label: last ? `${busy.name} brought the most clicks and the least per click` : topRate.length > 1 ? "No source clearly does best per click" : `${topRate[0]!.name} does best per click`,
       what: last
-        ? `${busy.name} brought the most link clicks, but only ${busy.rate.text} in 100 of them ended with a person at a store. ${topRate.map((s) => `From ${s.name} it's ${s.rate.text}.`).join(" ")}${topRate.length > 1 ? " Those are too close to call between them." : ""}`
-        : `For every 100 link clicks from ${rate[0]!.name}, ${rate[0]!.rate.text} people go on to a store.${topRate.length > 1 ? " Luck could explain the lead." : ""}`,
-      next: `Look at what people from ${names(topRate)} see before they click through.`,
+        ? `${busy.name} brought the most link clicks, but only ${busy.rate.text} in 100 of them ended with a person at a store. ${topRate.map((s) => `From ${s.name} it's ${s.rate.text}.`).join(" ")}${topRate.length > 1 ? " Those are too close to call between them." : ""} ${GAP}`
+        : `For every 100 link clicks from ${rate[0]!.name}, ${rate[0]!.rate.text} people go on to a store.${topRate.length > 1 ? " Luck could explain the lead." : ""} ${GAP}`,
+      next: last ? `Find out why before anyone puts more into ${busy.name}.` : `Look at ${names(topRate)} first.`,
     },
   };
 }
@@ -281,10 +283,10 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
     compare: compare.picture,
     grids: [
       {
-        title: "The email system counts more clicks than the website does",
+        title: !mail ? "How many emails were sent and clicked" : opened.value > mail.value ? "The email system counts more clicks than our link tracking does" : "The email system and our link tracking count clicks differently",
         columns: ["Email", "Count"],
         rows: [{ label: "Sent", entries: [sent.id] }, { label: "Clicks, says the email system", entries: [opened.id] }, ...(mail ? [{ label: "Clicks, says link tracking", entries: [mail.id] }] : [])],
-        note: "Some of the email system's clicks are security scanners. Compare the two, never add them.",
+        note: "The email system's clicks can include security scanners. Compare the two, never add them.",
       },
     ],
     notCovered: ["Which ad or email led to a pre-order.", "People who went straight to a store without visiting the site."],
@@ -299,7 +301,6 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
       compare.lead,
     ],
   };
-  if (split && email.length && mail && opened.value <= mail.value) report.grids[0]!.title = "The email system and the website count email clicks differently";
 
   const devices = results["people_by_device"];
   if (devices?.length) {
@@ -309,18 +310,18 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
       const p = count(`device.${slug(name)}`, `${name} visitors who went to a store`, Number(r.people), "Different people who clicked to a store", "people_by_device", true);
       return { name, visitors: v, went: p, rate: per100(`device.${slug(name)}.rate`, `Out of 100 ${name.toLowerCase()} visitors, how many go to a store`, p, v) };
     }).sort((a, b) => b.visitors.value - a.visitors.value);
-    const big = rows[0]!, high = [...rows].sort((a, b) => b.rate.value - a.rate.value)[0]!;
-    // A tie is said as a tie. Only a clear gap is worth an email.
-    const differs = big !== high && shareAhead(part(high.went, high.visitors), part(big.went, big.visitors)), tie = big !== high && !differs;
+    const big = rows[0]!, tops = leaders([...rows].sort((a, b) => b.rate.value - a.rate.value), (a, b) => shareAhead(part(a.went, a.visitors), part(b.went, b.visitors))), high = tops[0]!;
+    // A tie is said as a tie. Only a clear gap is worth an email. The rate is named as a rate, because the biggest group can still send more people.
+    const clear = tops.length === 1, differs = clear && big !== high;
     report.grids.unshift({
-      title: differs ? `Most people visit on a ${big.name.toLowerCase()}. More click through on a ${high.name.toLowerCase()}.` : tie ? `Most people visit on a ${big.name.toLowerCase()}. No device clearly does better.` : `${big.name} visitors come most and click through most.`,
+      title: differs ? `Most people visit on a ${big.name.toLowerCase()}. People on a ${high.name.toLowerCase()} click through more often.` : !clear ? `Most people visit on a ${big.name.toLowerCase()}. No device clearly does better.` : `${big.name} visitors come most and click through most often.`,
       columns: ["Device", "Visitors", "Go to a store, per 100"], rows: rows.map((r) => ({ label: r.name, entries: [r.visitors.id, r.rate.id] })),
       note: "This shows a gap, not a cause. Different people use different devices.",
     });
     if (differs) report.leads.unshift({
       id: "device", label: `The ${big.name.toLowerCase()} gap`,
-      what: `Out of 100 people who visit on a ${big.name.toLowerCase()}, ${big.rate.text} go on to a store. On a ${high.name.toLowerCase()} it's ${high.rate.text}.`,
-      next: `Try the page on a ${big.name.toLowerCase()} and see what gets in the way of the store buttons.`,
+      what: `Out of 100 people who visit on a ${big.name.toLowerCase()}, ${big.rate.text} go on to a store. On a ${high.name.toLowerCase()} it's ${high.rate.text}. Different people use different devices, so this is a gap, not a cause.`,
+      next: `Try the page on a ${big.name.toLowerCase()} and see if anything gets in the way of the store buttons.`,
     });
   }
 
@@ -357,7 +358,7 @@ export const game: Kit = {
   ],
   words: {
     name: "The game launch", question: "Which stores are people heading to?",
-    problem: "The website sees who clicks through to a store. The stores report what they sold. Nobody can match the two.",
+    problem: "The website sees who clicks through to a store. The stores report what they sold. Nobody can match the two. QueryForge works out what still lines up, then builds a checked report.",
     connect: "Clicks and pre-orders never meet.", emailSubject: "Pre-order update", emailUnknown: "which of our clicks turned into pre-orders. The stores don't share that.",
   },
 };

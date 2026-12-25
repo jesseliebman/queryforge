@@ -16,7 +16,7 @@ import { KITS } from "../launches";
 import { type Child, el } from "./dom";
 import { drillView, gridTable, type Num } from "./drill";
 import { type Box, filesScreen, sendScreen } from "./partner";
-import { button, checkList, download, openBox, peek, row, sheetTable, title } from "./parts";
+import { button, checkList, download, openBox, peek, row, sheetTable, title, who } from "./parts";
 import { decodeRoute, encodeRoute, outputs, type Route, type Step, STEPS, stepsOf } from "./route";
 import { loadDesk, sideDesk } from "./sql";
 
@@ -63,6 +63,7 @@ function ask(): Child[] {
     launches(),
     title(route.kit.words.question),
     el("p", { class: "lede" }, route.kit.words.problem),
+    who(["ai", "wrote the queries ahead of time"], ["rule", "checks them"], ["person", "runs them and decides what to send"]),
     row(button("See what connects", () => go("connect")), button(refuse.ask, () => no.replaceChildren(el("div", { class: "refusal" }, el("strong", {}, "This data can't answer that."), el("p", {}, refuse.say))), "btn secondary")),
     no,
   ];
@@ -77,6 +78,7 @@ function connect(): Child[] {
         el("li", {}, el("strong", {}, `${table(launch, p.a).label} + ${table(launch, p.b).label}`), el("span", { class: "on" }, `Shared: ${l.on.map((m) => ON[m]).join(", ")}`)))));
   return [
     title(route.kit.words.connect),
+    who(["rule", "sorts these by the columns they share"]),
     el("div", { class: "links" },
       group("joins", "Joins exactly"),
       group("totals", "Only lines up in total"),
@@ -104,7 +106,8 @@ function copy(): Child[] {
   };
   return [
     title(more ? `${more === 1 ? "One more query" : `${more} more queries`}, and a new run.` : `${r.queries.length} queries, one paste.`),
-    el("p", { class: "lede" }, more ? "The run has a new stamp, so the last file can't be used by mistake." : "You don't write any SQL. Each one was checked first."),
+    who(["ai", "wrote these ahead of time"], ["rule", "checked each one"]),
+    more ? el("p", { class: "lede" }, "The run has a new stamp, so the last file can't be used by mistake.") : null,
     el("ul", { class: "queries" }, ...r.queries.map((q) => el("li", {}, el("span", { class: "tick", "aria-hidden": "true" }, "✓"), q.purpose, added.some((f) => f.queries.some((x) => x.id === q.id)) ? el("span", { class: "badge" }, "New") : null))),
     row(button("Copy the queries", () => void next())), note,
     sent().length ? el("p", { class: "hint" }, `The rest arrives as ${sent().length === 1 ? "a file" : `${sent().length} files`}.`) : null,
@@ -139,7 +142,8 @@ function runStep(): Child[] {
   if (state.sheet) showSheet(state.sheet);
   return [
     title("Paste, run, download."),
-    el("p", { class: "lede" }, "A person does this part. QueryForge has no login to the database."),
+    who(["person", "does this part"]),
+    el("p", { class: "lede" }, "QueryForge has no login to the database."),
     el("div", { class: "desk" }, el("label", { for: "sql" }, "SQL tool"), box,
       row(button("Run", () => void start()), button("Paste it for me", () => { box.value = state.typed = r.paste; say("Pasted."); }, "btn secondary"))),
     out,
@@ -201,7 +205,8 @@ function check(): Child[] {
   render();
   return [
     title(files.length ? "Bring everything back." : "Bring the file back."),
-    el("p", { class: "lede" }, files.length ? "Each file is known by what's inside it, not its name." : "QueryForge knows its own file by the stamp inside."),
+    who(["person", "hands it over"], ["rule", "checks it"]),
+    el("p", { class: "lede" }, "The real tool watches for the download. A web page can't, so you hand it over."),
     needs, out, zone,
     el("details", { class: "trials", open: !!state.tried }, el("summary", {}, el("h3", {}, "Try to break it")), el("p", { class: "hint" }, "Hand it a bad file and see if it notices."), row(
       trial("Last week's file", async () => (await loadDesk(launch, route.kit.data))(lastWeek(launch, route.add).paste).csv),
@@ -276,7 +281,7 @@ function email(report: Report, ledger: Ledger): HTMLElement {
     return el("label", { class: "lead" }, input, l.label);
   });
   if (state.lead) draft();
-  return el("section", { class: "email" }, el("h3", {}, "Draft the email"), el("p", { class: "hint" }, "Pick what matters most."), el("fieldset", {}, el("legend", { class: "sr" }, "What the email should lead with"), ...options), out);
+  return el("section", { class: "email" }, el("h3", {}, "Draft the email"), who(["person", "picks what matters most and who gets it"], ["ai", "wrote the wording ahead of time"]), el("fieldset", {}, el("legend", { class: "sr" }, "What the email should lead with"), ...options), out);
 }
 
 const num: Num = (ledger, id, when) => { const e = ledger.get(id); return el("button", { type: "button", class: "number", "aria-label": `${e.label}: ${e.text}. See where it comes from`, onclick: () => receipt(ledger, id, when) }, e.text); };
@@ -339,6 +344,7 @@ function reportStep(): Child[] {
       const f = versions.includes(o) ? undefined : launch.followUps.find((x) => x.id === o.with);
       return el("li", {}, el("a", { href: encodeRoute({ ...route, add: f ? withAdded(f) : route.add, view: o.id }, KITS), ...(o === here ? { "aria-current": "page" } : {}), onclick: (e) => { e.preventDefault(); if (f) addIt(f); else if (o !== here) go("report", route.add, route.kit, o.id); } }, o.label));
     })), el("p", { class: "hint" }, here.who)),
+    who(["rule", "worked out every number"]),
   ];
   const stamp = el("p", { class: "print-only" }, `Moosetail Media · ${here.label} · ${span(launch.window.start, launch.window.end)} · ${state.runId} · Made-up company, made-up data`);
   if (here.drill) {

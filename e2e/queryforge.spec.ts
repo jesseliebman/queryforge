@@ -19,21 +19,30 @@ for (const width of [1280, 390, 320]) test(`the whole launch at ${width}px, with
   page.on("request", (r) => { if (!/^(http:\/\/127\.0\.0\.1|blob:|data:)/.test(r.url())) outside.push(r.url()); });
   page.on("pageerror", (e) => errors.push(e.message));
   const look = async () => { await audit(page); await fits(page); };
+  // Each step says who acts, and AI's part is always said to be done ahead.
+  const doers = (...who: string[]) => expect(page.locator(".doers b")).toHaveText(who);
   await page.goto("/");
+  await expect(page.locator(".lede")).toContainText("builds a checked report");
+  await doers("AI", "A rule", "A person");
+  await expect(page.locator(".doers")).toContainText("AI wrote the queries ahead of time");
   await press(page, "Which ad sold the most pre-orders?");
   await expect(page.getByText("This data can't answer that.")).toBeVisible();
   await look();
   await press(page, "See what connects");
   await expect(page.locator(".link.none")).toContainText("Did the people who clicked go on to buy?");
+  await doers("A rule");
   await look();
   await press(page, "Write the queries");
   await page.getByText("See the SQL").click();
+  await doers("AI", "A rule");
+  await expect(page.locator(".doers")).toContainText("AI wrote these ahead of time");
   await look();
   await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t: string) => { (window as unknown as { copied: string }).copied = t; } } }); });
   await press(page, "Copy the queries");
   await page.getByLabel("SQL tool").fill(await page.evaluate(() => (window as unknown as { copied: string }).copied));
   await press(page, "Run");
   await expect(page.getByText(/^\d+ rows\. Here are/)).toBeVisible();
+  await doers("A person");
   await look();
   const saved = page.waitForEvent("download");
   await press(page, "Download the CSV");
@@ -42,9 +51,12 @@ for (const width of [1280, 390, 320]) test(`the whole launch at ${width}px, with
   await page.locator("#file").setInputFiles({ name: "untitled (7).csv", mimeType: "text/csv", buffer: csv });
   await expect(page.locator(".check.pass")).toHaveCount(6);
   await page.getByText("6 checks passed").click();
+  await doers("A person", "A rule");
   await look();
   await press(page, "See the report");
   await expect(h2(page)).toHaveText("Cometcart gets the most clicks. Lanternshop gets the most pre-orders.");
+  await doers("A rule", "A person", "AI");
+  await expect(page.locator(".email .doers")).toContainText("AI wrote the wording ahead of time");
   await look();
   await press(page, /Cometcart's share of store clicks/);
   await expect(page.getByRole("dialog")).toContainText("970 ÷ 1,863 = 52%");
@@ -74,7 +86,7 @@ test("a hunch about device becomes a new metric, a new run and a new section, an
   await press(page, "Add device");
   // One press: it's run, checked, and open in the report.
   await expect(page.locator(".note")).toContainText("Added.");
-  await expect(page.getByRole("heading", { name: "Most people visit on a phone. More click through on a computer." })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Most people visit on a phone. People on a computer click through more often." })).toBeInViewport();
   await page.goto("/#step=check&add=device");
   await page.locator("#file").setInputFiles({ name: "results.csv", mimeType: "text/csv", buffer: old });
   await expect(page.locator(".check.fail")).toContainText("This file is from a different run");
@@ -87,7 +99,7 @@ test("a hunch about device becomes a new metric, a new run and a new section, an
   await press(page, "Skip the download");
   await press(page, "Use the file you just made");
   await press(page, "See the report");
-  await expect(page.getByRole("heading", { name: "Most people visit on a phone. More click through on a computer." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Most people visit on a phone. People on a computer click through more often." })).toBeVisible();
   await expect(page.getByLabel("The phone gap")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add device" })).toHaveCount(0);
 });
@@ -129,6 +141,8 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   await page.getByRole("link", { name: "The partner pilot" }).click();
   await expect(h2(page)).toHaveText("Three files landed. One is wrong.");
   await expect(page.getByRole("navigation", { name: "Steps" }).getByRole("listitem")).toHaveText(["Files", "Send"]);
+  await expect(page.locator(".doers b")).toHaveText(["A person", "A rule"]);
+  await expect(page.locator(".carries")).toHaveCount(0);
   await look();
   // The wrong pick is told apart from the right one, and the file can be read in full.
   await press(page, "Send this one back: Website visits");
@@ -148,6 +162,10 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   await press(page, "Get the right one from Skyhoof");
   await expect(page.locator(".landed.ok")).toHaveCount(3);
   await expect(page.getByRole("button", { name: "See what Skyhoof gets" })).toBeFocused();
+  // Once the files pass, it shows what this launch shares with the first and what changed.
+  await expect(page.locator(".carries .same li")).toHaveCount(4);
+  await expect(page.locator(".carries tbody tr")).toHaveText([/Goes in.*store totals.*A PDF, a CSV/, /Reads it.*Skyhoof, and us/]);
+  await look();
   // Two more mistakes, in a different file and in a different way.
   await press(page, "Hide another mistake");
   await press(page, "Send this one back: Our own numbers");
@@ -161,9 +179,10 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   await look();
   await press(page, "See what Skyhoof gets");
   // The partner's copy
-  await expect(h2(page)).toHaveText(/^Out of 100 people who start the free level/);
+  await expect(h2(page)).toHaveText(/^Last week, \d+ out of 100 people who started the free level/);
   await expect(page.locator(".sheet")).not.toContainText(/ad spend|on ads/i);
   await expect(page.locator(".secret")).toHaveCount(0);
+  await expect(page.locator(".send .doers b")).toHaveText(["A person", "A rule"]);
   await look();
   await press(page, "Send this to Skyhoof");
   await expect(page.locator(".send .check.pass")).toContainText("Safe to send to Skyhoof");
@@ -317,7 +336,7 @@ for (const width of [1280, 390, 320]) test(`the same question counted three ways
   const box = page.locator(".compare"), names = box.locator("li .bar-name");
   await expect(box.locator(".way-says")).toHaveText("Social ads got the most.");
   await expect(names).toHaveText(["Social ads", "Search ads", "Creator videos", "Our own posts", "Email"]);
-  for (const [name, says, last] of [["Clicks on our links", "Social ads got the most.", "Email"], ["People who reached a store", "Creator videos and Social ads are too close to call.", "Our own posts"], ["Out of 100 clicks", "Email did best. Social ads came last.", "Social ads"]] as const) {
+  for (const [name, says, last] of [["Clicks on our links", "Social ads got the most.", "Email"], ["People who went to a store", "Creator videos and Social ads are too close to call.", "Our own posts"], ["Out of 100 clicks", "Email did best. Social ads came last.", "Social ads"]] as const) {
     await press(page, name);
     await expect(page.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
     await expect(box.locator(".way-says")).toHaveText(says);

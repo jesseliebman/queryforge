@@ -34,12 +34,16 @@ U: unit test. E: real-browser test.
 | L2-11 | Printing opens every table and leaves out the controls | E |
 | L2-12 | Each launch has its own address. Switching never carries a file or report across. Old movie links open the first step | E |
 | UN-01 | Nothing is said to do better per person, per click or per dollar unless the gap is bigger than luck would make 19 times out of 20. Otherwise it's called too close, in the headline, the findings and the email | U |
-| UN-02 | The game's report counts its sources three ways: link clicks, people who reached a store, and people per 100 clicks. Each way says who leads and what you'd do about it, worked out from the numbers | U, E |
+| UN-02 | The game's report counts its sources three ways: link clicks, people who went to a store, and people per 100 clicks. Each way says who leads and what you'd do about it, worked out from the numbers. The email gives the same advice as the picture | U, E |
 | UN-03 | Every bar's length matches its printed number, and each shows how far luck could move it. The numbers match counts made without SQL | U, E |
 | UN-04 | The name to follow keeps its color however the order changes. The picture fits, passes axe and reads aloud at 1280, 390 and 320 pixels | E |
+| UN-06 | "Most" is only said of more than half, a higher rate is never worded as a higher count, a headline about one week names the week, and a cost names what is in it | U |
 | UN-05 | A rate's receipt gives its range in words | E |
 | EZ-01 | The game's file can be looked at, taken out and put back. While it's out, the report can't be opened | E |
 | EZ-02 | Every step has a way back, and any step this run has reached can be opened again without losing anything | E |
 | EZ-03 | A follow-up is one press: it's run, checked and open in the report | E |
 | EZ-05 | Every version of a report has a tab from the start, and the build brief is in plain sight | E |
 | EZ-04 | The report ends. The other launch is offered until it's been seen, then only the other apps and the case study | E |
+| WH-01 | The first screen says what goes in, what comes out and why it's hard | E |
+| WH-02 | Each step says whether AI, a rule or a person acts. AI's part is always said to be done ahead of time | E |
+| WH-03 | Once the pilot's files pass, it shows what it shares with the game launch and what changed. It doesn't repeat the six steps | E |

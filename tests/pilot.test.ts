@@ -95,7 +95,7 @@ describe("the pilot, through the same process", () => {
   });
   it("has its headline and checks, and says so when something moves", () => {
     const { report, checks } = pilot.report(all);
-    expect(report.headline).toMatch(/^Out of 100 people who start the free level, \d+ go on to a store\.$/);
+    expect(report.headline).toMatch(/^Last week, \d+ out of 100 people who started the free level went on to a store\.$/);
     expect(checks.map((c) => c.status)).toEqual(["pass", "pass", "warn"]);
     expect(report.grids[1]!.rows.find((r) => r.label === "Fan forum")).toMatchObject({ few: true, entries: [expect.any(String), expect.any(String), ""] });
     expect(report.grids[0]!.title).toBe("Last week was about the same as the week before");

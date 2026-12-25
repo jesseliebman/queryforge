@@ -172,7 +172,7 @@ export function pilotReport(results: Results): { ledger: Ledger; checks: Check[]
     return { id, when, ...c.people(id, label, when), visits: c.visits(id, label, when), ...c.partner(id, label, when), spend: c.spend(id, label, when) };
   }).map((w) => {
     const total = ledger.add({ id: `${w.id}.total`, label: `${w.label}: our ad spend and ${PARTNER}'s cost`, value: w.spend.value + w.cost.value, text: `$${whole(w.spend.value + w.cost.value)}`, formula: `Our ad spend + ${PARTNER}'s cost`, working: `${w.spend.text} + ${w.cost.text}`, from: [...w.spend.from, ...w.cost.from] });
-    return { ...w, each: c.costPer(`${w.id}.each`, `${w.label}: all costs, per person who went to a store`, total, w.went) };
+    return { ...w, each: c.costPer(`${w.id}.each`, `${w.label}: our ad spend and ${PARTNER}'s cost, per person who went to a store`, total, w.went) };
   });
   const last = all.at(-1)!, before = all.at(-2)!;
   const whole3 = c.people("all", "All three weeks", DAYS);
@@ -193,18 +193,18 @@ export function pilotReport(results: Results): { ledger: Ledger; checks: Check[]
   const weekTitle = move === "level" ? "Last week was about the same as the week before" : `${move === "up" ? "More" : "Fewer"} people started last week`;
   const funnel = (w: typeof last) => [{ label: "Visit the page", entry: w.visits.id }, ...STEPS.map(([k, label]) => ({ label, entry: w[k].id }))];
   const report: Report = {
-    headline: `Out of 100 people who start the free level, ${last.rate!.text} go on to a store.`,
+    headline: `Last week, ${last.rate!.text} out of 100 people who started the free level went on to a store.`,
     might: "They may have been on their way there already. To know, we'd need a group who never saw the level.",
     panels: [{ title: `Last seven days, ${last.label}`, bars: funnel(last) }],
     panelNote: "Visits come from the analytics tool and people from our tracking, so the first step is a hint, not a rate.",
     trend: { title: "People who start the level, by day", points: daily },
     inside: {
-      title: weekTitle, columns: ["Week", "People who start", "Go to a store", "Sessions", "Minutes per session", "Cost", "Our ad spend", "All costs, per store visitor"],
+      title: weekTitle, columns: ["Week", "People who start", "Go to a store", "Sessions", "Minutes per session", "Cost", "Our ad spend", `Ads and ${PARTNER}, per store visitor`],
       rows: all.map((w) => ({ label: w.label, entries: [w.started.id, w.went.id, w.sessions.id, w.average.id, w.cost.id, w.spend.id, w.each.id] })), note: "",
     },
     grids: [
       { title: weekTitle, columns: ["Week", "People who start", "Go to a store", "Sessions", "Minutes per session", "Cost"], rows: all.map((w) => ({ label: w.label, entries: [w.started.id, w.went.id, w.sessions.id, w.average.id, w.cost.id] })), note: `Sessions, minutes and cost are ${PARTNER}'s own. One person can play more than once.` },
-      { title: tie ? `Most come from ${most.label}. ${tops.map((x) => x.label).join(" and ").replace(/ and (?=.* and )/g, ", ")} are too close to call per person.` : most === best ? `Most people come from ${most.label}, and they go to a store most often` : `Most come from ${most.label}. ${best.label} does better per person.`, columns: ["Came from", "People who start", "Finish it", "Go to a store, per 100"], rows: channels.map((x) => ({ label: x.label, few: x.few, entries: [x.started.id, x.finished.id, x.rate?.id ?? ""] })), note: "A gap, not a cause. Different links reach different people." },
+      { title: tie ? `The biggest group comes from ${most.label}. ${tops.map((x) => x.label).join(" and ").replace(/ and (?=.* and )/g, ", ")} are too close to call per person.` : most === best ? `The biggest group comes from ${most.label}, and they go to a store most often` : `The biggest group comes from ${most.label}. ${best.label} does better per person.`, columns: ["Came from", "People who start", "Finish it", "Go to a store, per 100"], rows: channels.map((x) => ({ label: x.label, few: x.few, entries: [x.started.id, x.finished.id, x.rate?.id ?? ""] })), note: "A gap, not a cause. Different links reach different people." },
     ],
     notCovered: ["What anyone did after they reached a store.", `Which players are behind ${PARTNER}'s sessions. The two counts share a day, not a person.`],
     leads: [
@@ -242,7 +242,7 @@ function make(results: Results, { from, to, only, by: cut }: Choice): DrillPage 
       { label: `${PARTNER} sessions`, kind: "As reported", entry: one ? undefined : skyhoof.sessions.id, note: one ? split : "One person can play twice" },
       { label: "Minutes per session", kind: "As reported", entry: one ? undefined : skyhoof.average.id, note: one ? split : `${PARTNER}'s minutes and sessions` },
       { label: `${PARTNER} cost per store visitor`, kind: "A hint", entry: one ? undefined : each?.id, note: one ? split : each ? "The cost covers every session" : "Too few people to say" },
-      { label: "Ad spend", kind: "As reported", entry: paid ? spend.id : undefined, note: paid ? `Never in ${PARTNER}'s copy` : "Only social ads cost us money" },
+      { label: "Ad spend", kind: "As reported", entry: paid ? spend.id : undefined, note: paid ? `Never in ${PARTNER}'s copy` : "We only have spend for social ads" },
     ],
     grids: [
       { title: `${cut} by ${cut.toLowerCase()}`, columns: [cut, "Visits", "Start", "Finish", "Go to a store", "Per 100 who start", "Sessions", `${PARTNER} cost`], rows: parts.map((p) => ({ label: p.label, few: p.few, entries: p.entries })), note: `${parts.some((p) => p.few) ? `${faint} ` : ""}${one ? `Visits, sessions and cost ${split.toLowerCase()}, so they're blank.` : "People count on the day they first start."}` },
