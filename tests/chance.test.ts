@@ -92,12 +92,20 @@ describe("no claim from a gap luck could make", () => {
     const { report } = withRows((r) => { const by = (d: string) => r.people_by_device!.find((x) => x.device === d)!; Object.assign(by("Computer"), { visitors: "200", people: "40" }); Object.assign(by("Tablet"), { visitors: "200", people: "38" }); });
     expect(report.grids[0]!.title).toBe("Most people visit on a phone. No device clearly does better.");
     expect(report.leads.map((l) => l.id)).not.toContain("device");
+    // The biggest group can also be ahead by luck alone.
+    const near = withRows((r) => { const by = (d: string) => r.people_by_device!.find((x) => x.device === d)!; Object.assign(by("Phone"), { visitors: "300", people: "63" }); Object.assign(by("Computer"), { visitors: "200", people: "40" }); Object.assign(by("Tablet"), { visitors: "200", people: "38" }); }).report;
+    expect(near.grids[0]!.title).toBe("Most people visit on a phone. No device clearly does better.");
+  });
+  it("the pilot's weeks", () => {
+    const starts = (n: number) => withRows((r) => { let left = n; for (const x of r.level_by_channel!) if (x.day! > "2026-05-17") { x.started = "0"; if (left) { x.started = String(left); left = 0; } } let day = n; for (const x of r.starts_by_day!) if (x.day! > "2026-05-17") { x.people = String(day); day = 0; } }, pilotResults, pilot).report.grids[0]!.title;
+    // 767 the week before: luck reaches from 693 to 845.
+    expect([starts(845), starts(846), starts(693), starts(692)]).toEqual(["About as many people started last week as the week before", "More people started last week", "About as many people started last week as the week before", "Fewer people started last week"]);
   });
   it("the pilot's channels", () => {
-    expect(pilot.report(pilotResults).report.grids[1]!.title).toBe("Most come from Social ads. Email does better per person.");
+    expect(pilot.report(pilotResults).report.grids[1]!.title).toBe("Over all three weeks, Social ads brought the most people. People from Email went to a store more often.");
     // The same people from email, with fewer going on to a store: ahead of the next one, but not by enough.
     const { report } = withRows((r) => { let cut = 14; for (const x of r.level_by_channel!) if (x.channel === "Email") while (cut && Number(x.went)) { x.went = String(Number(x.went) - 1); cut--; } }, pilotResults, pilot);
-    expect(report.grids[1]!.title).toMatch(/^Most come from Social ads\. .*Email.* are too close to call per person\.$/);
+    expect(report.grids[1]!.title).toMatch(/^Over all three weeks, Social ads brought the most people\. .*Email.* are too close to call per person\.$/);
   });
   it("what an ad costs", () => {
     expect(perDollarAhead({ part: 40, all: 400 }, { part: 35, all: 400 })).toBe(false);
@@ -106,5 +114,27 @@ describe("no claim from a gap luck could make", () => {
     const social = adsDrill.make(results, { ...adsDrill.start, only: "Social ads", from: "2026-03-16" });
     expect(social.headline).not.toMatch(/costs least/);
     expect(social.might).toMatch(/too close to call/);
+  });
+  it("an ad is called cheapest only if it beats every other ad with a cost, small ones and links with no campaign included", () => {
+    const all = game.launch.window, days = [...new Set(results.spend_by_ad!.map((r) => r.day!))].sort();
+    expect([days[0], days.at(-1)]).toEqual([all.start, all.end]);
+    let called = 0;
+    for (const [i, from] of days.entries()) for (const to of days.slice(i)) for (const only of adsDrill.only) for (const by of ["Campaign", "Ad"]) {
+      const { headline } = adsDrill.make(results, { from, to, only, by }), best = headline.match(/^(.*) costs least/)?.[1];
+      if (!best) continue;
+      called++;
+      const key = by === "Ad" ? "ad" : "campaign", inside = (r: Record<string, string>) => r.day! >= from && r.day! <= to;
+      const rows = results.people_by_ad!.filter((r) => inside(r) && (only === "All" || r.channel === only)), add = (rs: typeof rows, col: string) => rs.reduce((s, r) => s + Number(r[col]), 0);
+      const of = (name: string) => ({ part: add(rows.filter((r) => r[key] === name), "people"), all: add(results.spend_by_ad!.filter((r) => inside(r) && r[key] === name), "spend") });
+      for (const name of new Set(rows.map((r) => r[key]!))) {
+        const it = of(name); if (name === best || !it.all) continue;
+        const channel = rows.find((r) => r[key] === name)!.channel;
+        it.part += add(rows.filter((r) => r.channel === channel && r.campaign === "No campaign on the link"), "people");
+        expect(perDollarAhead(of(best), it), `${from} to ${to}, ${only}, ${by}: ${best} against ${name}`).toBe(true);
+      }
+    }
+    expect(called).toBeGreaterThan(100);
+    // 30 people came on links with no campaign. Give them to Space fans and the gap is gone.
+    expect(adsDrill.make(results, { ...adsDrill.start, only: "Social ads" }).headline).not.toMatch(/costs least/);
   });
 });

@@ -18,6 +18,10 @@ Demo: https://jesseliebman.github.io/queryforge/
 
 The game's report also asks which source you'd put more into, and counts it three ways. The one with the most clicks comes last per click. A lead that luck could explain is called too close.
 
+The ads team has its own version, with spend. An ad is called cheapest only if it beats every other ad, counting the people whose link had no campaign against it.
+
+**The build brief** is for when people keep asking: the sources, joins, rules, checks, definitions and SQL that a team would need to automate it.
+
 ## The partner pilot
 A second, shorter demo with its own question: **what can we send the partner?** It has two steps.
 1. **Files.** A partner's PDF, a website CSV and a query result land together, and one is wrong. You pick the one to send back. There are three mistakes to find: two you can see and one you can't.
@@ -26,7 +30,6 @@ A second, shorter demo with its own question: **what can we send the partner?** 
 - **Files somebody sends** are known by the title inside them. Each has to have the known columns, cover every day and agree with its own total.
 - **The partner's copy** is checked before it can go: no number on it, or in its email, may come from a source marked as inside only.
 - **A drilldown** filters by date, channel and row. Every number still opens its formula and source.
-- **The build brief** is for when people keep asking: the sources, joins, rules, checks, definitions and SQL that a team would need to automate it.
 
 "Try to break it" on steps 3 and 5 of the game lets a visitor hand over something wrong: a missing column, last week's file, data that stops a day early or a half download. The pilot hides a day missing, last week's file or a wrong total. The ordinary checks catch each one.
 

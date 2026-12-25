@@ -41,13 +41,13 @@ export function filesScreen(o: { launch: Launch; files: FileTable[]; run: Run; b
   return [out];
 }
 
-/** Columns by day. Only the highest and the newest are labeled; the rest are in the drilldown. */
+/** Columns by day. Only the highest, every day that ties for it, and the newest are labeled; the rest are in the drilldown. */
 export function trend(t: NonNullable<Report["trend"]>, ledger: Ledger, num: Num): HTMLElement {
-  const points = t.points.map((p) => ({ ...p, v: ledger.get(p.entry).value })), top = points.reduce((a, b) => (b.v > a.v ? b : a)), last = points.at(-1)!;
+  const points = t.points.map((p) => ({ ...p, v: ledger.get(p.entry).value })), high = Math.max(...points.map((p) => p.v)), tops = points.filter((p) => p.v === high), last = points.at(-1)!;
   return el("section", { class: "trend" }, el("h3", {}, t.title),
-    el("div", { class: "days", "aria-hidden": "true" }, ...points.map((p) => { const b = el("span", { class: p === top || p === last ? "day marked" : "day" }); b.style.height = `${(p.v / top.v) * 100}%`; return b; })),
+    el("div", { class: "days", "aria-hidden": "true" }, ...points.map((p) => { const b = el("span", { class: tops.includes(p) || p === last ? "day marked" : "day" }); b.style.height = `${(p.v / high) * 100}%`; return b; })),
     el("p", { class: "ends", "aria-hidden": "true" }, el("span", {}, short(points[0]!.day)), el("span", {}, short(last.day))),
-    el("p", { class: "marks" }, "Highest: ", num(ledger, top.entry), ` on ${short(top.day)}.`, ...(top === last ? [] : [" Newest: ", num(ledger, last.entry), ` on ${short(last.day)}.`])));
+    el("p", { class: "marks" }, "Highest: ", num(ledger, tops[0]!.entry), ` on ${tops.map((p) => short(p.day)).join(" and ").replace(/ and (?=.* and )/g, ", ")}.`, ...(tops.includes(last) ? [] : [" Newest: ", num(ledger, last.entry), ` on ${short(last.day)}.`])));
 }
 
 /** The two copies are one page. Ours has the yellow parts, and only the other one can be sent. */
@@ -71,8 +71,8 @@ export function sendScreen(o: { launch: Launch; report: Report; ledger: Ledger; 
     el("div", { class: `sheet copy ${o.inside ? "ours" : ""}` },
       title(report.headline),
       el("p", { class: "voice" }, report.might),
-      o.inside ? el("p", { class: "only-us" }, "We spent ", num(ledger, newest[0]!), " on ads that week. With everything added up, each person who went to a store cost ", num(ledger, newest[1]!), ".") : null,
-      el("section", { class: "panel" }, el("h3", {}, funnel.title), el("ul", {}, ...funnel.bars.map((b) => el("li", {}, el("span", { class: "bar-name" }, b.label), el("span", { class: "track", "aria-hidden": "true" }, bar(ledger.get(b.entry).value)), num(ledger, b.entry))))),
+      o.inside ? el("p", { class: "only-us" }, "We spent ", num(ledger, newest[0]!), ` on ads last week. With ${partner}'s cost, that's `, num(ledger, newest[1]!), " for each player who went to a store.") : null,
+      el("section", { class: "panel" }, el("h3", {}, funnel.title), el("ul", {}, ...funnel.bars.map((b) => el("li", {}, el("span", { class: "bar-name" }, b.label), el("span", { class: "track", "aria-hidden": "true" }, bar(ledger.get(b.entry).value)), num(ledger, b.entry)))), el("p", { class: "hint" }, report.panelNote)),
       weekTable(weeks!, launch, ledger, num),
       report.trend ? trend(report.trend, ledger, num) : null,
       el("section", { class: "findings" }, ...others.map((g) => el("details", { class: "finding-row" }, el("summary", {}, el("h3", {}, g.title)), gridTable(g, ledger, num), el("p", { class: "hint" }, g.note))),
@@ -88,5 +88,5 @@ function weekTable(g: Grid, launch: Launch, ledger: Ledger, num: Num): HTMLEleme
   const ours = g.columns.map((_, i) => i > 0 && g.rows.some((r) => r.entries[i - 1] && isPrivate(launch, ledger.get(r.entries[i - 1]!))));
   return el("section", { class: "week-table" }, el("h3", {}, g.title), el("div", scroller(g.title), el("table", { class: "grid" },
     el("thead", {}, el("tr", {}, ...g.columns.map((c, i) => el("th", { scope: "col", class: `${i ? "n" : ""} ${ours[i] ? "secret" : ""}` }, c)))),
-    el("tbody", {}, ...g.rows.map((r) => el("tr", {}, el("th", { scope: "row" }, r.label), ...r.entries.map((e, i) => el("td", { class: `n ${ours[i + 1] ? "secret" : ""}` }, e ? num(ledger, e) : ""))))))));
+    el("tbody", {}, ...g.rows.map((r) => el("tr", {}, el("th", { scope: "row" }, r.label), ...r.entries.map((e, i) => el("td", { class: `n ${ours[i + 1] ? "secret" : ""}` }, e ? num(ledger, e) : ""))))))), el("p", { class: "hint" }, g.note));
 }

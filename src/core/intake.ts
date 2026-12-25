@@ -19,7 +19,7 @@ export function intake(text: string, run: Run): Intake {
   const end = body.at(-1);
   if (body.length > 1 && end?.length === 1 && run.id.startsWith(end[0]!)) body.pop();
   const stamps = [...new Set(body.map((r) => r[0] ?? ""))];
-  if (stamps.length !== 1 || stamps[0] !== run.id) return stop("This file is from a different run", `It says ${stamps.join(", ") || "nothing"}. This run is ${run.id}.`);
+  if (stamps.length !== 1 || stamps[0] !== run.id) return stop("This file is from a different run", `The stamp inside says ${stamps.join(", ") || "nothing"}. This report needs ${run.id}.`);
   add("stamp", "It's the right file", "pass", `Recognized by the stamp inside it, ${run.id}. The file name doesn't matter.`);
 
   const full = body.length >= ROW_LIMIT;

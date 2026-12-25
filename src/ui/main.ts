@@ -8,7 +8,7 @@ import { type FileIn, type FileTable, filesFor, makeFile, recognize, takeFile } 
 import { type Intake, intake } from "../core/intake";
 import { type Ledger, strays, whole } from "../core/ledger";
 import { land, MISTAKES } from "../core/inbox";
-import { privateIn, sourcesOf } from "../core/share";
+import { isPrivate, privateIn, sourcesOf } from "../core/share";
 import { badColumn, halfFile, lastWeek, lateSource } from "../core/trials";
 import type { Choice, Compare, Kit, Launch, Meaning, Report, Results } from "../core/types";
 import { draftEmail } from "../core/email";
@@ -320,7 +320,7 @@ function reportStep(): Child[] {
     seen.add(launch.id);
     const inside = route.kit.outputs.find((o) => o.drill)!;
     return sendScreen({ launch, report, ledger, num, inside: route.view === inside.id, outputs: route.kit.outputs, href: (id) => encodeRoute({ ...route, view: id }, KITS), flip: (id) => go("report", [], route.kit, id),
-      email: () => email(report, ledger), drill: () => drillView(inside.drill!, launch.window, data, (state.choices[inside.id] ??= { ...inside.drill!.start }), num, (t) => el("h4", { class: "drill-title" }, t), say), ending, say });
+      email: () => email(report, ledger), drill: () => drillView(inside.drill!, launch.window, data, (state.choices[inside.id] ??= { ...inside.drill!.start }), num, (t) => el("h4", { class: "drill-title" }, t), say, (e) => isPrivate(launch, e)), ending, say });
   }
   const versions = outputs(route.kit, route.add), here = versions.find((o) => o.id === route.view) ?? versions[0]!;
   const careful = [...state.file!.checks, ...checks].filter((c) => c.status === "warn");

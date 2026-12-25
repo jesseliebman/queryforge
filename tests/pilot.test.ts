@@ -94,11 +94,14 @@ describe("the pilot, through the same process", () => {
     expect(ledger.get("week3.cost").value).toBe(data.partner_report!.slice(14).reduce((s, r) => s + Number(r[3]), 0));
   });
   it("has its headline and checks, and says so when something moves", () => {
-    const { report, checks } = pilot.report(all);
-    expect(report.headline).toMatch(/^Out of 100 people who start the free level, \d+ go on to a store\.$/);
+    const { report, checks, ledger } = pilot.report(all);
+    expect(report.headline).toMatch(/^Last week, \d+ out of 100 people who started the free level went on to a store\.$/);
+    // The headline is one week, and the channels are all three, so each says which.
+    expect(report.headline).toContain(`, ${ledger.get("week3.rate").text} out of`);
+    expect(report.grids[1]!.title).toMatch(/^Over all three weeks/);
     expect(checks.map((c) => c.status)).toEqual(["pass", "pass", "warn"]);
-    expect(report.grids[1]!.rows.find((r) => r.label === "Fan forum")).toMatchObject({ few: true, entries: [expect.any(String), expect.any(String), ""] });
-    expect(report.grids[0]!.title).toBe("Last week was about the same as the week before");
+    expect(report.grids[1]!.rows.find((r) => r.label === "Fan forum")).toMatchObject({ few: true, entries: [expect.any(String), ""] });
+    expect(report.grids[0]!.title).toBe("About as many people started last week as the week before");
     const r = structuredClone(all);
     for (const k of ["level_by_channel", "starts_by_day"]) for (const x of r[k]!) if (x.day! > DAYS[13]!) for (const c of ["started", "people"]) if (x[c]) x[c] = String(Number(x[c]) * 2);
     expect(pilot.report(r).report.grids[0]!.title).toBe("More people started last week");
@@ -122,6 +125,22 @@ describe("the files that land", () => {
     for (const t of Object.values(texts)) expect(last(t)).toBe(DAYS[20]);
     expect(open(csv, "starts_by_day")).toMatchObject({ heads: ["Day", "People"], rows: expect.objectContaining({ length: 21 }) });
     for (const m of MISTAKES.slice(0, 2)) expect(last(land(launch, files, data, csv, old, m)[m.file]!), m.kind).not.toBe(DAYS[20]);
+  });
+});
+
+describe("words the data has to hold up", () => {
+  it("ad spend is never given to one channel, because its source has no channel", () => {
+    expect(launch.tables.find((t) => t.name === "level_spend")!.columns.map((c) => c.means)).not.toContain("channel");
+    for (const g of drill.make(all, { ...drill.start, by: "Week" }).grids) expect(g.columns).not.toContain("Ad spend");
+  });
+  it("people do go to a store without finishing, as the page says", () => {
+    const did = (name: string) => new Set(data.level_events!.filter((e) => e[4] === 0 && e[3] === name).map((e) => e[1])), started = did("start"), finished = did("finish");
+    expect([...did("store_click")].filter((p) => started.has(p) && !finished.has(p)).length).toBeGreaterThan(0);
+  });
+  it("the channel that brought the most people isn't said to have brought most of them", () => {
+    const { report, ledger } = pilot.report(all), rows = report.grids[1]!.rows.map((r) => ledger.get(r.entries[0]!).value);
+    expect(rows[0]! / rows.reduce((a, b) => a + b, 0)).toBeLessThan(0.5);
+    expect(report.grids[1]!.title).not.toMatch(/most (people )?come/i);
   });
 });
 
@@ -170,7 +189,7 @@ describe("two versions of the same numbers", () => {
     expect([...drill.only].sort()).toEqual(["All", ...new Set(all.level_by_channel!.map((r) => r.channel!))].sort());
     for (const day of DAYS) for (const only of drill.only) for (const by of drill.by) {
       const page = drill.make(all, { from: day, to: day, only, by });
-      if (only !== "All") expect(page.cards.filter((c) => /Visits|Skyhoof|Minutes/.test(c.label)).map((c) => c.entry)).toEqual([undefined, undefined, undefined, undefined]);
+      if (only !== "All") expect(page.cards.filter((c) => /Visits|Skyhoof|Minutes|Ad spend/.test(c.label)).map((c) => c.entry)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     }
   });
   it("the build brief carries the queries, the files, the rules and what stays inside", () => {

@@ -1,4 +1,4 @@
-import { leaders, shareAhead } from "../core/chance";
+import { countAhead, leaders, shareAhead } from "../core/chance";
 import { days, shift, short, span, weeks } from "../core/dates";
 import { SMALL_GROUP } from "../core/intake";
 import { Ledger, whole } from "../core/ledger";
@@ -134,8 +134,6 @@ GROUP BY e.player_name` } },
   },
 };
 
-/** Weeks closer than this are called the same. A judgment, not a statistical line. */
-const LEVEL = 0.1;
 const STEPS = [["started", "Start the level"], ["finished", "Finish it"], ["went", "Go to a store"]] as const;
 
 /** Both versions count through here, so a window means the same thing in each. */
@@ -172,7 +170,7 @@ export function pilotReport(results: Results): { ledger: Ledger; checks: Check[]
     return { id, when, ...c.people(id, label, when), visits: c.visits(id, label, when), ...c.partner(id, label, when), spend: c.spend(id, label, when) };
   }).map((w) => {
     const total = ledger.add({ id: `${w.id}.total`, label: `${w.label}: our ad spend and ${PARTNER}'s cost`, value: w.spend.value + w.cost.value, text: `$${whole(w.spend.value + w.cost.value)}`, formula: `Our ad spend + ${PARTNER}'s cost`, working: `${w.spend.text} + ${w.cost.text}`, from: [...w.spend.from, ...w.cost.from] });
-    return { ...w, each: c.costPer(`${w.id}.each`, `${w.label}: all costs, per person who went to a store`, total, w.went) };
+    return { ...w, each: c.costPer(`${w.id}.each`, `${w.label}: both costs, per person who went to a store`, total, w.went) };
   });
   const last = all.at(-1)!, before = all.at(-2)!;
   const whole3 = c.people("all", "All three weeks", DAYS);
@@ -189,26 +187,27 @@ export function pilotReport(results: Results): { ledger: Ledger; checks: Check[]
   const tops = leaders(ranked, (a, b) => shareAhead({ part: a.went.value, all: a.started.value }, { part: b.went.value, all: b.started.value })), tie = tops.length > 1;
   checks.push({ id: "small", label: few.length ? `Too few people from ${few.map((x) => x.label).join(" and ")}` : "Every group is big enough to compare", status: few.length ? "warn" : "pass", detail: few.length ? `Fewer than ${SMALL_GROUP} started, so the report leaves out the rate.` : `At least ${SMALL_GROUP} people in each.` });
 
-  const change = last.started.value / before.started.value - 1, move = Math.abs(change) < LEVEL ? "level" : change > 0 ? "up" : "down";
-  const weekTitle = move === "level" ? "Last week was about the same as the week before" : `${move === "up" ? "More" : "Fewer"} people started last week`;
-  const funnel = (w: typeof last) => [{ label: "Visit the page", entry: w.visits.id }, ...STEPS.map(([k, label]) => ({ label, entry: w[k].id }))];
+  const [now, then] = [last.started.value, before.started.value], move = countAhead(now, then) ? "More" : countAhead(then, now) ? "Fewer" : "";
+  const weekTitle = move ? `${move} people started last week` : "About as many people started last week as the week before";
+  const weekNote = `Sessions, minutes and cost are ${PARTNER}'s own. One person can play more than once.`;
+  const funnel = (w: typeof last) => [{ label: "Page visits", entry: w.visits.id }, ...STEPS.map(([k, label]) => ({ label, entry: w[k].id }))];
   const report: Report = {
-    headline: `Out of 100 people who start the free level, ${last.rate!.text} go on to a store.`,
+    headline: `Last week, ${last.rate!.text} out of 100 people who started the free level went on to a store.`,
     might: "They may have been on their way there already. To know, we'd need a group who never saw the level.",
     panels: [{ title: `Last seven days, ${last.label}`, bars: funnel(last) }],
-    panelNote: "Visits come from the analytics tool and people from our tracking, so the first step is a hint, not a rate.",
+    panelNote: "A visit isn't a person. People can go to a store without finishing.",
     trend: { title: "People who start the level, by day", points: daily },
     inside: {
-      title: weekTitle, columns: ["Week", "People who start", "Go to a store", "Sessions", "Minutes per session", "Cost", "Our ad spend", "All costs, per store visitor"],
-      rows: all.map((w) => ({ label: w.label, entries: [w.started.id, w.went.id, w.sessions.id, w.average.id, w.cost.id, w.spend.id, w.each.id] })), note: "",
+      title: weekTitle, columns: ["Week", "People who start", "Go to a store", "Sessions", "Minutes per session", "Cost", "Our ad spend", "Both costs, per store visitor"],
+      rows: all.map((w) => ({ label: w.label, entries: [w.started.id, w.went.id, w.sessions.id, w.average.id, w.cost.id, w.spend.id, w.each.id] })), note: weekNote,
     },
     grids: [
-      { title: weekTitle, columns: ["Week", "People who start", "Go to a store", "Sessions", "Minutes per session", "Cost"], rows: all.map((w) => ({ label: w.label, entries: [w.started.id, w.went.id, w.sessions.id, w.average.id, w.cost.id] })), note: `Sessions, minutes and cost are ${PARTNER}'s own. One person can play more than once.` },
-      { title: tie ? `Most come from ${most.label}. ${tops.map((x) => x.label).join(" and ").replace(/ and (?=.* and )/g, ", ")} are too close to call per person.` : most === best ? `Most people come from ${most.label}, and they go to a store most often` : `Most come from ${most.label}. ${best.label} does better per person.`, columns: ["Came from", "People who start", "Finish it", "Go to a store, per 100"], rows: channels.map((x) => ({ label: x.label, few: x.few, entries: [x.started.id, x.finished.id, x.rate?.id ?? ""] })), note: "A gap, not a cause. Different links reach different people." },
+      { title: weekTitle, columns: ["Week", "People who start", "Go to a store", "Sessions", "Minutes per session", "Cost"], rows: all.map((w) => ({ label: w.label, entries: [w.started.id, w.went.id, w.sessions.id, w.average.id, w.cost.id] })), note: weekNote },
+      { title: `Over all three weeks, ${most.label} brought the most people${tie ? `. ${tops.map((x) => x.label).join(" and ").replace(/ and (?=.* and )/g, ", ")} are too close to call per person.` : most === best ? ", and they went to a store more often." : `. People from ${best.label} went to a store more often.`}`, columns: ["Came from", "People who start", "Go to a store, per 100"], rows: channels.map((x) => ({ label: x.label, few: x.few, entries: [x.started.id, x.rate?.id ?? ""] })), note: "A gap, not a cause. Different links reach different people." },
     ],
     notCovered: ["What anyone did after they reached a store.", `Which players are behind ${PARTNER}'s sessions. The two counts share a day, not a person.`],
     leads: [
-      { id: "funnel", label: "How far people get", what: `Last week ${last.started.text} people started the free level. ${last.finished.text} finished it and ${last.went.text} went on to a store.`, next: "Find the spot where most people stop playing." },
+      { id: "funnel", label: "How far people get", what: `Last week ${last.started.text} people started the free level. ${last.finished.text} finished it. ${last.went.text} went on to a store, whether they finished or not.`, next: "Find out where people stop playing." },
       { id: "play", label: "How long people play", what: `Last week you reported ${last.sessions.text} sessions of about ${last.average.text} minutes each, for ${last.cost.text}. We counted ${last.started.text} new players.`, next: "Agree on what would make us want to run this for longer." },
     ],
   };
@@ -220,20 +219,20 @@ function make(results: Results, { from, to, only, by: cut }: Choice): DrillPage 
   const ledger = new Ledger(), c = counter(results, ledger), when = days({ start: from, end: to }), one = only === "All" ? undefined : only;
   const now = c.people("now", "Chosen dates", when, one), visits = c.visits("now", "Chosen dates", when), skyhoof = c.partner("now", "Chosen dates", when), spend = c.spend("now", "Chosen dates", when), emails = c.emails("now", "Chosen dates", when);
   const each = now.went.value >= SMALL_GROUP ? c.costPer("now.each", `Chosen dates: ${PARTNER}'s cost per person who went to a store`, skyhoof.cost, now.went) : null;
-  const split = "Can't be split by channel", paid = !one || one === "Social ads";
+  const split = "Can't be split by channel";
   const parts = (cut === "Day" ? when.map((d) => [d]) : weeks(WINDOW, from, to)).map((w, i) => {
     const label = span(w[0]!, w.at(-1)!), id = `part${i}`, p = c.people(id, label, w, one), s = one ? null : c.partner(id, label, w);
     return { ...p, entries: [one ? "" : c.visits(id, label, w).id, p.started.id, p.finished.id, p.went.id, p.rate?.id ?? "", s?.sessions.id ?? "", s?.cost.id ?? ""] };
   });
   const channels = c.channels.map((name) => {
     const id = `from.${slug(name)}`, p = c.people(id, name, when, name), tracked = name !== "No tracked link";
-    return { ...p, entries: [tracked ? c.clicks(id, name, when, name).id : "", p.started.id, p.went.id, p.rate?.id ?? "", name === "Social ads" ? spend.id : "", name === "Email" ? emails.id : ""] };
+    return { ...p, entries: [tracked ? c.clicks(id, name, when, name).id : "", p.started.id, p.went.id, p.rate?.id ?? "", name === "Email" ? emails.id : ""] };
   }).sort((a, b) => b.started.value - a.started.value);
   const faint = `Rows with fewer than ${SMALL_GROUP} people show no rate.`;
   return {
     ledger,
     headline: `${now.started.text} ${now.started.value === 1 ? "person" : "people"} started${one ? `, from ${one === "No tracked link" ? "no tracked link" : one}` : ""}. ${now.went.text} went on to a store.`,
-    might: `${span(from, to)}. The same counts as ${PARTNER}'s copy, for any dates you pick.`,
+    might: `${span(from, to)}. Counted the same way as ${PARTNER}'s copy.`,
     cards: [
       { label: "Visits to the page", kind: "As reported", entry: one ? undefined : visits.id, note: one ? split : "Analytics tool. Visits, not people" },
       { label: "Started the level", kind: "Counted", entry: now.started.id, note: "Each person once" },
@@ -242,11 +241,11 @@ function make(results: Results, { from, to, only, by: cut }: Choice): DrillPage 
       { label: `${PARTNER} sessions`, kind: "As reported", entry: one ? undefined : skyhoof.sessions.id, note: one ? split : "One person can play twice" },
       { label: "Minutes per session", kind: "As reported", entry: one ? undefined : skyhoof.average.id, note: one ? split : `${PARTNER}'s minutes and sessions` },
       { label: `${PARTNER} cost per store visitor`, kind: "A hint", entry: one ? undefined : each?.id, note: one ? split : each ? "The cost covers every session" : "Too few people to say" },
-      { label: "Ad spend", kind: "As reported", entry: paid ? spend.id : undefined, note: paid ? `Never in ${PARTNER}'s copy` : "Only social ads cost us money" },
+      { label: "Ad spend", kind: "As reported", entry: one ? undefined : spend.id, note: one ? split : `Never in ${PARTNER}'s copy` },
     ],
     grids: [
       { title: `${cut} by ${cut.toLowerCase()}`, columns: [cut, "Visits", "Start", "Finish", "Go to a store", "Per 100 who start", "Sessions", `${PARTNER} cost`], rows: parts.map((p) => ({ label: p.label, few: p.few, entries: p.entries })), note: `${parts.some((p) => p.few) ? `${faint} ` : ""}${one ? `Visits, sessions and cost ${split.toLowerCase()}, so they're blank.` : "People count on the day they first start."}` },
-      { title: "Every channel, same dates", columns: ["Came from", "Link clicks", "Start", "Go to a store", "Per 100 who start", "Ad spend", "Emails sent"], rows: channels.map((x) => ({ label: x.label, few: x.few, entries: x.entries })), note: `${channels.some((x) => x.few) ? `${faint} ` : ""}A blank means it doesn't apply or isn't tracked. It doesn't mean zero.` },
+      { title: "Every channel, same dates", columns: ["Came from", "Link clicks", "Start", "Go to a store", "Per 100 who start", "Emails sent"], rows: channels.map((x) => ({ label: x.label, few: x.few, entries: x.entries })), note: `${channels.some((x) => x.few) ? `${faint} ` : ""}A blank means it doesn't apply or isn't tracked. It doesn't mean zero.` },
     ],
   };
 }
@@ -265,6 +264,6 @@ export const pilot: Kit = {
   words: {
     name: "The partner pilot", question: "What can we send the partner?",
     problem: `${PARTNER} runs a free level of our game and wants a report. Which file would you send back?`,
-    connect: "Clicks, visits and sessions share a day, not a player.", emailSubject: "Free level update", emailUnknown: "what people did once they reached a store.",
+    connect: "Clicks, visits and sessions share a day, not a player.", emailSubject: "Free level update", emailUnknown: "if the level is what sent people to a store, or what they did there.",
   },
 };
