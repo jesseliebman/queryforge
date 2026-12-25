@@ -119,7 +119,7 @@ for (const width of [1280, 320]) test(`visitors can break it, and it notices, at
   await expect(h2(page)).toHaveText(/Cometcart/);
 });
 
-for (const width of [1280, 390, 320]) test(`the partner pilot takes a PDF, a CSV and a query result, and makes two versions, at ${width}px`, async ({ page }) => {
+for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong file, flip the page, and only the right copy can go, at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 800 });
   const outside: string[] = [], errors: string[] = [];
   page.on("request", (r) => { if (!/^(http:\/\/127\.0\.0\.1|blob:|data:)/.test(r.url())) outside.push(r.url()); });
@@ -127,77 +127,83 @@ for (const width of [1280, 390, 320]) test(`the partner pilot takes a PDF, a CSV
   const look = async () => { await audit(page); await fits(page); };
   await page.goto("/");
   await page.getByRole("link", { name: "The partner pilot" }).click();
-  await expect(h2(page)).toHaveText("Does a free first level get people to a store?");
+  await expect(h2(page)).toHaveText("Three files landed. One is wrong.");
+  await expect(page.getByRole("navigation", { name: "Steps" }).getByRole("listitem")).toHaveText(["Files", "Send"]);
   await look();
-  await press(page, "See what connects");
-  await expect(page.locator(".link.none")).toContainText("Do people buy because they played?");
+  // The wrong pick is told apart from the right one, and the file can be read in full.
+  await press(page, "Send this one back: Website visits");
+  await expect(page.locator(".tried")).toContainText("It passes every check.");
+  await press(page, "See all of it: Skyhoof's report");
+  await expect(page.getByRole("dialog").locator("tbody tr")).toHaveCount(20);
+  const d = page.waitForEvent("download");
+  await press(page, "Download it");
+  expect(readFileSync((await (await d).path())!).subarray(0, 5).toString()).toBe("%PDF-");
+  await press(page, "Close");
+  // The address can't be used to get past the wrong file.
+  await page.evaluate(() => { location.hash = "#launch=pilot&step=report"; });
+  await expect(h2(page)).toHaveText("Three files landed. One is wrong.");
+  await press(page, "Send this one back: Skyhoof's report");
+  await expect(page.locator(".check.fail")).toContainText("days are missing");
   await look();
-  await press(page, "Write the queries");
-  await expect(page.getByText("The rest arrives as 2 files.")).toBeVisible();
-  await unfold(page, "Try to break it");
-  await press(page, "Ask for players' names");
-  await expect(page.locator(".check.fail")).toContainText("level_events has no column");
-  await page.evaluate(() => { location.hash = "#launch=pilot&step=run"; });
-  await press(page, "Paste it for me");
-  await press(page, "Run");
-  await press(page, "Skip the download");
+  await press(page, "Get the right one from Skyhoof");
+  await expect(page.locator(".landed.ok")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "See what Skyhoof gets" })).toBeFocused();
+  // Two more mistakes, in a different file and in a different way.
+  await press(page, "Hide another mistake");
+  await press(page, "Send this one back: Our own numbers");
+  await expect(page.locator(".check.fail")).toContainText("This file is from a different run");
+  await press(page, "Run the queries again");
+  await press(page, "Hide another mistake");
+  await press(page, "I can't tell. Check them for me");
+  await expect(page.locator(".check.fail")).toContainText("the total doesn't match its own days");
+  await press(page, "Get the right one from Skyhoof");
+  await expect(page.getByRole("button", { name: "Hide another mistake" })).toHaveCount(0);
   await look();
-  // The files are real ones: saved, renamed, and handed back together in the wrong order.
-  const save = async (i: 0 | 1) => { const d = page.waitForEvent("download"); await press(page, ["Look inside: Skyhoof's report", "Look inside: Website visits"][i]!); await expect(page.getByRole("dialog").locator("tbody tr")).toHaveCount(6); await press(page, "Download it"); await press(page, "Close"); return readFileSync((await (await d).path())!); };
-  const pdf = await save(0), visits = await save(1);
-  expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
-  await page.locator("#file").setInputFiles([{ name: "a.csv", mimeType: "text/csv", buffer: visits }, { name: "scan0001.pdf", mimeType: "application/pdf", buffer: pdf }]);
-  await expect(page.locator(".need.ok")).toHaveCount(2);
-  await expect(page.locator(".stage").getByText("Still waiting for the query result.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "See the report" })).toHaveCount(0);
-  await press(page, "Use the file you just made");
-  await expect(page.getByRole("button", { name: "See the report" })).toBeVisible();
-  await unfold(page, "Try to break it");
-  for (const [name, says] of [["Skyhoof's report, a day behind", "days are missing"], ["Skyhoof's report, with a wrong total", "the total doesn't match its own days"], ["Skyhoof's report, with a new column name", "the layout changed"]] as const) {
-    await press(page, name);
-    await expect(page.locator(".check.fail")).toContainText(says);
-    await expect(page.getByRole("button", { name: "See the report" })).toHaveCount(0);
-  }
-  await look();
-  await press(page, "Use the right file");
-  await expect(page.locator(".check.fail")).toHaveCount(0);
-  await press(page, "See the report");
+  await press(page, "See what Skyhoof gets");
   // The partner's copy
   await expect(h2(page)).toHaveText(/^Out of 100 people who start the free level/);
-  await expect(page.locator(".guard .check.pass")).toContainText("Safe to send to Skyhoof");
+  await expect(page.locator(".sheet")).not.toContainText(/ad spend|on ads/i);
+  await expect(page.locator(".secret")).toHaveCount(0);
   await look();
-  await press(page, "Try adding our ad spend");
-  await expect(page.locator(".guard .check.fail")).toContainText("this can't go to Skyhoof");
-  await look();
-  await press(page, "Take it out again");
-  await expect(page.locator(".sheet")).not.toContainText("spend");
+  await press(page, "Send this to Skyhoof");
+  await expect(page.locator(".send .check.pass")).toContainText("Safe to send to Skyhoof");
   await page.getByRole("radio", { name: "How long people play" }).check();
   await expect(page.locator(".verdict")).toHaveText("Every number here is in the report.");
-  // The drilldown
-  await page.getByRole("link", { name: "Our own drilldown" }).click();
-  const spend = page.getByRole("button", { name: /^Chosen dates: ad spend/ }).first(), said = (await spend.textContent())!;
   await look();
+  // The same page, with what stays inside in yellow. It keeps its place, and it can't be sent.
+  await page.evaluate(() => scrollTo(0, 150));
+  await page.getByRole("link", { name: "What we see" }).click();
+  await expect(page.locator(".secret")).toHaveCount(8);
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(50);
+  await expect(page.getByRole("link", { name: "What we see" })).toBeFocused();
+  const spend = page.locator(".only-us .number").first(), said = (await spend.textContent())!;
   await spend.click();
   await expect(page.getByRole("dialog")).toContainText("Stays inside.");
   await page.keyboard.press("Escape");
+  await press(page, "Send this to Skyhoof");
+  await expect(page.locator(".send .check.fail")).toContainText("this can't go to Skyhoof");
+  await expect(page.locator("#email")).toHaveCount(0);
+  await look();
+  // The drilldown
+  await unfold(page, "Dig in by day and channel");
   await press(page, "All days");
   await expect(page.getByRole("button", { name: "All days" })).toBeFocused();
-  await expect(page.getByRole("button", { name: "All days" })).toHaveAttribute("aria-pressed", "true");
   await press(page, "Week");
   await expect(page.locator(".drill-grid").first().locator("tbody tr")).toHaveCount(3);
   await press(page, "Fan forum");
   await expect(page.locator(".card", { hasText: "Skyhoof sessions" })).toContainText("Can't be split by channel");
-  await expect(page.locator(".few").first()).toContainText("Too few to read");
   await page.getByLabel("To", { exact: true }).selectOption("2026-05-06");
-  await expect(page.locator(".voice")).toContainText("May 4 to 6");
+  await expect(page.locator(".drill-out")).toBeVisible();
   await look();
   // An inside number typed into the partner's email is caught.
-  await page.goBack();
+  await press(page, "Switch to what Skyhoof sees");
+  await press(page, "Send this to Skyhoof");
   await page.getByRole("radio", { name: "How long people play" }).check();
   await page.locator("#email").fill(`We spent ${said}.`);
   await expect(page.locator(".verdict")).toHaveText(`Not for Skyhoof: ${said} (ad spend)`);
   // Switching launches never carries a file or a report across.
   await press(page, "See the game launch");
+  await expect(h2(page)).toHaveText("Which stores are people heading to?");
   await page.goto("/#step=check");
   await expect(page.locator(".check")).toHaveCount(0);
   expect(outside).toEqual([]);
@@ -232,16 +238,18 @@ for (const width of [1280, 320]) test(`the social team and the ads team each get
 });
 
 test("the build brief downloads, and a printed report opens every table and leaves the controls out", async ({ page }) => {
-  await page.goto("/#launch=pilot&step=report");
+  await page.goto("/#step=report");
   const d = page.waitForEvent("download");
   await press(page, "Download the build brief");
-  expect((await d).suggestedFilename()).toBe("pilot-build-brief.md");
+  expect((await d).suggestedFilename()).toBe("game-build-brief.md");
   expect(readFileSync((await (await d).path())!, "utf8")).toContain("## Still done by hand");
+  await page.goto("/#launch=pilot&step=report");
+  await expect(page.locator(".copy")).toBeVisible();
   await page.emulateMedia({ media: "print" });
   await page.evaluate(() => { dispatchEvent(new Event("beforeprint")); });
   await expect(page.locator(".sheet table")).toHaveCount(2);
   for (const t of await page.locator(".sheet table").all()) await expect(t).toBeVisible();
-  await expect(page.locator(".guard")).toBeHidden();
+  await expect(page.locator(".send")).toBeHidden();
   await expect(page.locator("header.top")).toBeHidden();
   await page.evaluate(() => { dispatchEvent(new Event("afterprint")); });
   await expect(page.locator(".sheet details[open]")).toHaveCount(0);
@@ -270,6 +278,9 @@ test("a shared report link works and says how it got there; Back, reload and old
   await expect(h2(page)).toHaveText(/Cometcart/);
   await page.goto("/#launch=movie&step=report");
   await expect(h2(page)).toHaveText("Which stores are people heading to?");
+  // Steps the pilot no longer has open its first one.
+  await page.goto("/#launch=pilot&step=connect");
+  await expect(h2(page)).toHaveText("Three files landed. One is wrong.");
   await page.goto("/#q=which%20channels%20bring%20players&meaning=retention_d90");
   await expect(h2(page)).toHaveText("Which stores are people heading to?");
   await press(page, "See what connects");
@@ -328,37 +339,34 @@ for (const width of [1280, 390, 320]) test(`the same question counted three ways
 for (const width of [1280, 320]) test(`a file can be looked at, taken out and put back, and every step can be reached again, at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 800 });
   const step = (name: string) => page.getByRole("navigation", { name: "Steps" }).getByRole("link", { name });
-  await page.goto("/#launch=pilot&step=run");
-  await press(page, "Paste it for me");
-  await press(page, "Run");
+  await toRun(page);
   await press(page, "Skip the download");
-  for (const b of ["Use the file you just made", "Use skyhoof-daily-report.pdf", "Use website-visits.csv"]) await press(page, b);
+  await press(page, "Use the file you just made");
   // The keyboard lands on what comes next.
   await expect(page.getByRole("button", { name: "See the report" })).toBeFocused();
-  await expect(page.locator(".need.ok")).toHaveCount(3);
-  for (const label of ["The query result", "Skyhoof's report", "Website visits"]) {
-    await press(page, `Look inside: ${label}`);
-    await expect(page.getByRole("dialog")).toContainText("rows. Here are the first few.");
-    await audit(page); await fits(page);
-    await press(page, "Close");
-    await press(page, `Take it out: ${label}`);
-    await expect(page.locator(".need.ok")).toHaveCount(2);
-    await expect(page.getByRole("button", { name: "See the report" })).toHaveCount(0);
-    await page.locator(".need:not(.ok) .btn").first().click();
-    await expect(page.locator(".need.ok")).toHaveCount(3);
-  }
+  await press(page, "Look inside: The query result");
+  await expect(page.getByRole("dialog")).toContainText("rows. Here are the first few.");
+  await audit(page); await fits(page);
+  await press(page, "Close");
+  await press(page, "Take it out: The query result");
+  await expect(page.getByRole("button", { name: "See the report" })).toHaveCount(0);
+  await press(page, "Use the file you just made");
   await audit(page); await fits(page);
   await press(page, "See the report");
   // Back a step, further back, and forward again with nothing lost.
   await press(page, "← Back");
-  await expect(page.locator(".need.ok")).toHaveCount(3);
+  await expect(page.locator(".need.ok")).toHaveCount(1);
   await step("Connect").click();
   await step("Report").click();
-  await expect(h2(page)).toHaveText(/^Out of 100 people/);
-  // With a file out, the report can't be opened from the steps.
+  await expect(h2(page)).toHaveText(/Cometcart/);
+  // With the file out, the report can't be opened from the steps.
   await step("Check").click();
-  await press(page, "Take it out: Website visits");
+  await press(page, "Take it out: The query result");
   await expect(step("Report")).toHaveCount(0);
+  // The pilot has a way back too, and the files are still right.
+  await page.goto("/#launch=pilot&step=report");
+  await press(page, "← Back");
+  await expect(page.locator(".landed.ok")).toHaveCount(3);
 });
 
 test("the demo ends, and points somewhere else", async ({ page }) => {
@@ -366,7 +374,9 @@ test("the demo ends, and points somewhere else", async ({ page }) => {
   const end = page.locator(".end");
   await expect(end).toContainText("That's the whole run.");
   await press(page, "See the partner pilot");
-  await page.evaluate(() => { location.hash = "#launch=pilot&step=report"; });
+  await press(page, "I can't tell. Check them for me");
+  await press(page, "Get the right one from Skyhoof");
+  await press(page, "See what Skyhoof gets");
   await expect(end).toContainText("That's the whole demo.");
   await expect(end.getByRole("button")).toHaveCount(0);
   await expect(end.getByRole("link")).toHaveCount(3);

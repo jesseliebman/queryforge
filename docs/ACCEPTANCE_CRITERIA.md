@@ -20,12 +20,13 @@ U: unit test. E: real-browser test.
 | L1-14 | Reload, Back, a shared link, an old link and blocked copying all leave a way on | E |
 | L1-15 | Nothing is sent outside the site | E |
 | L1-16 | A visitor can try a missing column, last week's file, data that stops a day early and a half download. Each is a real bad input, stopped by the check meant for it, and the report stays closed | U, E |
-| L2-01 | The pilot runs through the same six steps with its own sources and queries, and shares no table or query with the game | U, E |
+| L2-01 | The pilot has two steps of its own, Files and Send, and shares no table or query with the game | U, E |
 | L2-02 | Its report and drilldown numbers match counts made straight from the made-up rows, without SQL, for any range of dates | U |
-| L2-03 | A PDF or CSV somebody sends is known by what's inside it, in any order and under any name | U, E |
-| L2-04 | A sent file with a day missing, a total that doesn't match, or a changed column is stopped, and the report stays closed | U, E |
-| L2-05 | The partner's copy and its email carry no number from a source kept inside. Adding one is caught | U, E |
-| L2-06 | The drilldown filters by date, channel and row. What can't be split by channel says so | U, E |
+| L2-03 | A PDF or CSV somebody sends is known by what's inside it, never its name | U |
+| L2-04 | Three files land and exactly one is wrong, in three ways: a day missing, last week's file, a wrong total. The ordinary checks catch each, and the report stays closed until it's put right | U, E |
+| L2-05 | The partner's copy and its email carry no number from a source kept inside. Trying to send our own copy is stopped | U, E |
+| L2-06 | Both copies are one page. Switching keeps your place, and every inside number on ours is yellow and matches a count made by hand | U, E |
+| L2-13 | The drilldown filters by date, channel and row. What can't be split by channel says so | U, E |
 | L2-07 | A group with fewer than 30 people shows no rate, and says why | U, E |
 | L2-08 | A follow-up that only needs a file keeps the run. One that needs queries makes a new run | U, E |
 | L2-09 | The ads team's version agrees with the main report, or the report stops | U |
@@ -37,7 +38,7 @@ U: unit test. E: real-browser test.
 | UN-03 | Every bar's length matches its printed number, and each shows how far luck could move it. The numbers match counts made without SQL | U, E |
 | UN-04 | The name to follow keeps its color however the order changes. The picture fits, passes axe and reads aloud at 1280, 390 and 320 pixels | E |
 | UN-05 | A rate's receipt gives its range in words | E |
-| EZ-01 | Any file can be looked at, taken out and put back. While one is out, the report can't be opened | E |
+| EZ-01 | The game's file can be looked at, taken out and put back. While it's out, the report can't be opened | E |
 | EZ-02 | Every step has a way back, and any step this run has reached can be opened again without losing anything | E |
 | EZ-03 | A follow-up is one press: it's run, checked and open in the report | E |
 | EZ-05 | Every version of a report has a tab from the start, and the build brief is in plain sight | E |

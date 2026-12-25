@@ -18,20 +18,17 @@ Demo: https://jesseliebman.github.io/queryforge/
 
 The game's report also asks which source you'd put more into, and counts it three ways. The one with the most clicks comes last per click. A lead that luck could explain is called too close.
 
-## Two launches, two kinds of report
-| | The game launch | The partner pilot |
-|---|---|---|
-| Question | Which stores are people heading to? | Does a free first level get people to a store? |
-| Where data comes from | One database | A database, a partner's PDF and a website CSV |
-| What people get | One report. Then other teams ask for more | Two versions of the same numbers |
-| What's new | The social team hands over a one-off export. The ads team gets its own version, by campaign and ad | The partner's copy, with ad spend kept out, and a drilldown that stays inside |
+## The partner pilot
+A second, shorter demo with its own question: **what can we send the partner?** It has two steps.
+1. **Files.** A partner's PDF, a website CSV and a query result land together, and one is wrong. You pick the one to send back. There are three mistakes to find: two you can see and one you can't.
+2. **Send.** One page, two readers. A switch shows what the partner sees and what we see, with everything that stays inside in yellow. Only the partner's copy can be sent.
 
 - **Files somebody sends** are known by the title inside them. Each has to have the known columns, cover every day and agree with its own total.
 - **The partner's copy** is checked before it can go: no number on it, or in its email, may come from a source marked as inside only.
 - **A drilldown** filters by date, channel and row. Every number still opens its formula and source.
 - **The build brief** is for when people keep asking: the sources, joins, rules, checks, definitions and SQL that a team would need to automate it.
 
-"Try to break it" sections on steps 3 and 5, and on the partner's copy, let a visitor hand over something wrong: a missing column, last week's file, a day missing, a half download, a wrong total, a renamed column, or ad spend in the partner's copy. The ordinary checks catch each one.
+"Try to break it" on steps 3 and 5 of the game lets a visitor hand over something wrong: a missing column, last week's file, data that stops a day early or a half download. The pilot hides a day missing, last week's file or a wrong total. The ordinary checks catch each one.
 
 ## What is real and what is simulated
 | Part | Status |
@@ -56,7 +53,7 @@ npm run build      # static site in dist/
 
 ## Project layout
 ```
-src/core/       no page code: connect, build (check and bundle SQL), desk (SQLite), csv, pdf, files, intake, ledger, share (inside-only check), brief, trials (bad inputs on purpose)
+src/core/       no page code: inbox (the files that land), connect, build (check and bundle SQL), desk (SQLite), csv, pdf, files, intake, ledger, share (inside-only check), brief, trials (bad inputs on purpose)
 src/launches/   one file per launch: its sources, queries, math and words, plus its made-up data
 src/ui/         the six steps, vanilla TypeScript
 tests/  e2e/    unit and real-browser tests

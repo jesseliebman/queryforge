@@ -66,7 +66,7 @@ export interface Way { id: string; label: string; bars: { label: string; entry: 
 export interface Compare { title: string; /** The name to follow from one way to the next. */ follow: string; ways: Way[]; note: string }
 /** One thing the email can lead with. The person picks; the tool doesn't. */
 export interface Lead { id: string; label: string; what: string; next: string }
-export interface Report { headline: string; might: string; panels: Bars[]; /** Each panel gets its own scale, because they cover different lengths of time. */ ownScale?: boolean; panelNote: string; trend?: Trend; compare?: Compare; grids: Grid[]; notCovered: string[]; leads: Lead[] }
+export interface Report { headline: string; might: string; panels: Bars[]; /** Each panel gets its own scale, because they cover different lengths of time. */ ownScale?: boolean; panelNote: string; trend?: Trend; /** The first table with the columns that stay inside. Only our own copy prints it. */ inside?: Grid; compare?: Compare; grids: Grid[]; notCovered: string[]; leads: Lead[] }
 
 /** Counted by our tracking, passed on by someone else, or a rate that hints without proving. */
 export type Kind = "Counted" | "As reported" | "A hint";

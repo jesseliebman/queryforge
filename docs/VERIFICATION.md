@@ -1,3 +1,11 @@
+# Verification: the pilot as its own demo (2026-12-25)
+
+- Type check: clean. Unit tests: 75 pass. Browser tests, Chrome: 22 pass, at 1280, 390 and 320 pixels with axe.
+- Every inside number on our own copy matches a count made by hand. Each of the three mistakes is stopped by one ordinary check, and the other files pass.
+- Looked at by eye: both steps, both copies, the stop and the catch, at desktop and phone width.
+
+**Not checked:** real phones, a screen reader, and whether a first-time visitor finds the two demos different.
+
 # Verification: less to read, a way back, and an end (2026-12-25)
 
 - Type check: clean. Unit tests: 72 pass. Browser tests, Chrome: 22 pass, at 1280, 390 and 320 pixels with axe.
