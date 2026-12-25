@@ -402,6 +402,9 @@ for (const width of [1280, 320]) test(`a file can be looked at, taken out and pu
 test("the demo ends, and points somewhere else", async ({ page }) => {
   await page.goto("/#step=report");
   const end = page.locator(".end");
+  // The same questions the homepage asks and those demos open with. They changed once and this screen was missed.
+  const others = [["What does our best ad say?", "productfoundry-ai"], ["What does your team do?", "capability-atlas"]] as const;
+  const asks = async () => { for (const [ask, app] of others) await expect(end.getByRole("link", { name: ask })).toHaveAttribute("href", `https://jesseliebman.github.io/${app}/`); };
   await expect(end).toContainText("That's the whole run.");
   await press(page, "See the partner pilot");
   await press(page, "I can't tell. Check them for me");
@@ -411,4 +414,5 @@ test("the demo ends, and points somewhere else", async ({ page }) => {
   await expect(end.getByRole("button")).toHaveCount(0);
   await expect(end.getByRole("link")).toHaveCount(3);
   await expect(page.getByRole("button", { name: /PDF/ })).toHaveCount(0);
+  await asks();
 });

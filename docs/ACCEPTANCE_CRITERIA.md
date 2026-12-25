@@ -47,7 +47,7 @@ U: unit test. E: real-browser test.
 | EZ-02 | Every step has a way back, and any step this run has reached can be opened again without losing anything | E |
 | EZ-03 | A follow-up is one press: it's run, checked and open in the report | E |
 | EZ-05 | Every version of a report has a tab from the start, and the build brief is in plain sight | E |
-| EZ-04 | The report ends. The other launch is offered until it's been seen, then only the other apps and the case study | E |
+| EZ-04 | The report ends. The other launch is offered until it's been seen, then only the other apps, each by the question it opens with, and the case study | E |
 | WH-01 | The first screen says what goes in, what comes out and why it's hard | E |
 | WH-02 | Each step says whether AI, a rule or a person acts. AI's part is always said to be done ahead of time | E |
 | WH-03 | Once the pilot's files pass, it shows what it shares with the game launch and what changed. It doesn't repeat the six steps | E |

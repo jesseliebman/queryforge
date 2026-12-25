@@ -39,8 +39,8 @@ const results = (): Results => ({ ...state.file?.results, ...Object.fromEntries(
 const handed = () => { const all: (Intake | FileIn | null | undefined)[] = [state.file, ...sent().map((t) => state.files[t.name])]; return { failed: all.some((x) => x?.ok === false), ready: all.every((x) => x?.ok) }; };
 
 const PORTFOLIO = "https://jesseliebman.github.io/jesse-liebman-portfolio/";
-/** The other two apps, by the question each one answers. */
-const APPS = [["Why do people quit early?", "ProductFoundry", "https://jesseliebman.github.io/productfoundry-ai/"], ["Who knows the answer?", "Capability Atlas", "https://jesseliebman.github.io/capability-atlas/"]] as const;
+/** The other two apps, by the question each one opens with, the same as on the homepage. */
+const APPS = [["What does our best ad say?", "ProductFoundry", "https://jesseliebman.github.io/productfoundry-ai/"], ["What does your team do?", "Capability Atlas", "https://jesseliebman.github.io/capability-atlas/"]] as const;
 const app = document.getElementById("app")!;
 const live = el("p", { role: "status", class: "sr", "aria-live": "polite" });
 const nav = el("ol", { class: "steps" });
