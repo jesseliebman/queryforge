@@ -172,6 +172,8 @@ textarea { font: inherit; width: 100%; padding: 12px; border: 1px solid #757f8f;
 .luck { position: absolute; top: 2px; bottom: 2px; border: solid var(--ink); border-width: 0 2px; }
 .luck::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 1px); height: 2px; background: var(--ink); }
 @media (max-width: 520px) { .way-btn { flex: 1 1 100%; text-align: left; } }
+/* The way to the earlier version, beside the picture and at the end. */
+.compare .earlier { margin: 16px 0 0; } .compare .earlier a { color: var(--accent); }
 .cannot { border-left: 6px solid var(--ink); background: var(--bg); border-radius: 8px; padding: 18px 20px; }
 .finding-row { border-top: 1px solid var(--line); }
 .finding-row:last-child { border-bottom: 1px solid var(--line); }

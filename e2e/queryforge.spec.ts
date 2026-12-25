@@ -434,7 +434,8 @@ test("the demo ends, and points somewhere else", async ({ page }) => {
   await expect(end).toContainText("That's the whole demo.");
   await apps();
   await expect(end.getByRole("button")).toHaveCount(0);
-  await expect(end.getByRole("link")).toHaveCount(3);
+  // The two apps, the earlier version and the case study.
+  await expect(end.getByRole("link")).toHaveCount(4);
   await expect(page.getByRole("button", { name: /PDF/ })).toHaveCount(0);
 });
 
@@ -469,4 +470,17 @@ for (const width of [345, 320]) test(`on a phone the weekly table shows every nu
     for (const h of await box.locator("th").all()) expect(await h.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), (await h.textContent())!).toBe(true);
     await audit(page); await fits(page);
   }
+});
+
+for (const [where, width] of [[".compare", 1280], [".compare", 320], [".end", 1280], [".end", 320]] as const) test(`the report leads to the earlier version, and Back returns, from ${where} at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 });
+  await page.goto("/#step=report");
+  const line = page.locator(`${where} .earlier`);
+  await expect(line).toHaveText("Same players, opposite winner. Ask your own question in the earlier version.");
+  await audit(page); await fits(page);
+  await line.getByRole("link").click();
+  await expect(page).toHaveURL(/\/second-version\/$/);
+  await expect(page.getByRole("heading", { name: "Which players stay?" })).toBeVisible();
+  await page.goBack();
+  await expect(line).toBeVisible();
 });

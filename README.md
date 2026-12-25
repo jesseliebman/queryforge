@@ -36,6 +36,9 @@ A second, shorter demo with its own question: **what can we send the partner?** 
 
 "Try to break it" on steps 3 and 5 of the game lets a visitor hand over something wrong: a missing column, last week's file, data that stops a day early, a half download or a day with two extra zeros. The pilot hides a day missing, last week's file or a wrong total. The ordinary checks catch each one. The extra zeros only warn, because a strange day can be true.
 
+## The earlier version
+https://jesseliebman.github.io/queryforge/second-version/ asks **which channel's players stay?** The winner changes when "stay" means still paying. It also takes a typed question, and says so when the data can't answer it. It's a separate app with its own code and tests.
+
 ## What is real and what is simulated
 | Part | Status |
 |---|---|
@@ -52,7 +55,8 @@ Node 22 or later:
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # unit tests
+npm run dev:second-version   # the earlier version
+npm test           # unit tests, both versions
 npm run e2e        # real-browser tests of the production build
 npm run build      # static site in dist/
 ```
@@ -63,11 +67,13 @@ src/core/       no page code: inbox (the files that land), connect, build (check
 src/launches/   one file per launch: its sources, queries, math and words, plus its made-up data
 src/ui/         the six steps, vanilla TypeScript
 tests/  e2e/    unit and real-browser tests
+second-version/ the earlier version: its own source, tests and browser tests
+scripts/        the build check and the share picture
 docs/           acceptance criteria, architecture, decisions, verification
 ```
 
 ## Known limits
-Two launches, each with one window of dates. A drilldown's filters aren't in the address, so a shared link opens it at its starting view. The queries are written for this data, so you can't ask anything you like.
+Two launches, each with one window of dates. A drilldown's filters aren't in the address, so a shared link opens it at its starting view. The queries are written for this data, so you can't ask anything you like. The earlier version takes typed questions, within a fixed set of words.
 
 ## Privacy
 No analytics, accounts or storage. Nothing you type or drop in leaves the page. The step you're on is in the address after "#", which browsers don't send.
