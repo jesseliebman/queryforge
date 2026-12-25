@@ -169,13 +169,14 @@ export function pilotReport(results: Results): { ledger: Ledger; checks: Check[]
   const ledger = new Ledger(), checks: Check[] = [], c = counter(results, ledger);
   const all = weeks(WINDOW, WINDOW.start, WINDOW.end).map((when, i) => {
     const id = `week${i + 1}`, label = span(when[0]!, when.at(-1)!);
-    return { id, when, ...c.people(id, label, when), visits: c.visits(id, label, when), ...c.partner(id, label, when) };
+    return { id, when, ...c.people(id, label, when), visits: c.visits(id, label, when), ...c.partner(id, label, when), spend: c.spend(id, label, when) };
+  }).map((w) => {
+    const total = ledger.add({ id: `${w.id}.total`, label: `${w.label}: our ad spend and ${PARTNER}'s cost`, value: w.spend.value + w.cost.value, text: `$${whole(w.spend.value + w.cost.value)}`, formula: `Our ad spend + ${PARTNER}'s cost`, working: `${w.spend.text} + ${w.cost.text}`, from: [...w.spend.from, ...w.cost.from] });
+    return { ...w, each: c.costPer(`${w.id}.each`, `${w.label}: all costs, per person who went to a store`, total, w.went) };
   });
   const last = all.at(-1)!, before = all.at(-2)!;
   const whole3 = c.people("all", "All three weeks", DAYS);
   c.spend("all", "All three weeks", DAYS);
-  c.spend("last", "Last seven days", last.when);
-  const newest = { ...c.people("newest", short(WINDOW.end), [WINDOW.end]), visits: c.visits("newest", short(WINDOW.end), [WINDOW.end]) };
   const daily = DAYS.map((d) => ({ day: d, entry: ledger.add({ id: `day.${d}`, label: `${short(d)}: people who start`, value: Number(results["starts_by_day"]!.find((r) => r.day === d)?.people ?? 0), text: whole(Number(results["starts_by_day"]!.find((r) => r.day === d)?.people ?? 0)), formula: "Different people, on the day they first started", from: ["starts_by_day"] }).id }));
 
   const total = sum(results["starts_by_day"]!, "people"), tied = total === whole3.started.value;
@@ -190,14 +191,17 @@ export function pilotReport(results: Results): { ledger: Ledger; checks: Check[]
 
   const change = last.started.value / before.started.value - 1, move = Math.abs(change) < LEVEL ? "level" : change > 0 ? "up" : "down";
   const weekTitle = move === "level" ? "Last week was about the same as the week before" : `${move === "up" ? "More" : "Fewer"} people started last week`;
-  const funnel = (w: typeof newest) => [{ label: "Visit the page", entry: w.visits.id }, ...STEPS.map(([k, label]) => ({ label, entry: w[k].id }))];
+  const funnel = (w: typeof last) => [{ label: "Visit the page", entry: w.visits.id }, ...STEPS.map(([k, label]) => ({ label, entry: w[k].id }))];
   const report: Report = {
     headline: `Out of 100 people who start the free level, ${last.rate!.text} go on to a store.`,
     might: "They may have been on their way there already. To know, we'd need a group who never saw the level.",
-    ownScale: true,
-    panels: [{ title: `Last seven days, ${last.label}`, bars: funnel(last) }, { title: `Newest day, ${newest.label}`, bars: funnel(newest) }],
+    panels: [{ title: `Last seven days, ${last.label}`, bars: funnel(last) }],
     panelNote: "Visits come from the analytics tool and people from our tracking, so the first step is a hint, not a rate.",
     trend: { title: "People who start the level, by day", points: daily },
+    inside: {
+      title: weekTitle, columns: ["Week", "People who start", "Go to a store", "Sessions", "Minutes per session", "Cost", "Our ad spend", "All costs, per store visitor"],
+      rows: all.map((w) => ({ label: w.label, entries: [w.started.id, w.went.id, w.sessions.id, w.average.id, w.cost.id, w.spend.id, w.each.id] })), note: "",
+    },
     grids: [
       { title: weekTitle, columns: ["Week", "People who start", "Go to a store", "Sessions", "Minutes per session", "Cost"], rows: all.map((w) => ({ label: w.label, entries: [w.started.id, w.went.id, w.sessions.id, w.average.id, w.cost.id] })), note: `Sessions, minutes and cost are ${PARTNER}'s own. One person can play more than once.` },
       { title: tie ? `Most come from ${most.label}. ${tops.map((x) => x.label).join(" and ").replace(/ and (?=.* and )/g, ", ")} are too close to call per person.` : most === best ? `Most people come from ${most.label}, and they go to a store most often` : `Most come from ${most.label}. ${best.label} does better per person.`, columns: ["Came from", "People who start", "Finish it", "Go to a store, per 100"], rows: channels.map((x) => ({ label: x.label, few: x.few, entries: [x.started.id, x.finished.id, x.rate?.id ?? ""] })), note: "A gap, not a cause. Different links reach different people." },
@@ -249,18 +253,18 @@ function make(results: Results, { from, to, only, by: cut }: Choice): DrillPage 
 const drill: Drill = {
   filter: "Channel", only: ["All", "Social ads", "Creator videos", "Email", "Fan forum", "No tracked link"], by: ["Day", "Week"],
   start: { from: shift(WINDOW.end, -6), to: WINDOW.end, only: "All", by: "Day" },
-  note: `This version has our ad spend in it, so it stays here. ${PARTNER} gets the other one.`, make,
+  note: "This part has our ad spend in it, so it stays here.", make,
 };
 
 export const pilot: Kit = {
   launch, data: pilotData, report: pilotReport,
   outputs: [
-    { id: "partner", label: `${PARTNER}'s copy`, who: `The one to send to ${PARTNER}. Our ad spend is left out.` },
-    { id: "inside", label: "Our own drilldown", who: "Stays inside. Every day and channel, with ad spend.", drill },
+    { id: "partner", label: `What ${PARTNER} sees`, who: "Our ad spend isn't on it." },
+    { id: "inside", label: "What we see", who: "Yellow stays inside.", drill },
   ],
   words: {
-    name: "The partner pilot", question: "Does a free first level get people to a store?",
-    problem: `${PARTNER}, a partner, runs the level and emails a PDF. The rest is a CSV and our own database.`,
+    name: "The partner pilot", question: "What can we send the partner?",
+    problem: `${PARTNER} runs a free level of our game and wants a report. Which file would you send back?`,
     connect: "Clicks, visits and sessions share a day, not a player.", emailSubject: "Free level update", emailUnknown: "what people did once they reached a store.",
   },
 };

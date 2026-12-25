@@ -6,6 +6,7 @@ import { linkOf, missing } from "../src/core/connect";
 import { openDesk } from "../src/core/desk";
 import { draftEmail } from "../src/core/email";
 import { type FileTable, filesFor, makeFile, recognize, takeFile } from "../src/core/files";
+import { land, MISTAKES, open, type Texts, verdict } from "../src/core/inbox";
 import { intake } from "../src/core/intake";
 import { strays } from "../src/core/ledger";
 import { readPdf, writePdf } from "../src/core/pdf";
@@ -86,7 +87,7 @@ describe("the pilot, through the same process", () => {
   });
   it("matches counts made straight from the made-up rows, without SQL", () => {
     const { ledger } = pilot.report(all);
-    for (const [id, from, to] of [["week3", DAYS[14]!, DAYS[20]!], ["newest", DAYS[20]!, DAYS[20]!], ["all", DAYS[0]!, DAYS[20]!]] as const) {
+    for (const [id, from, to] of [["week3", DAYS[14]!, DAYS[20]!], ["all", DAYS[0]!, DAYS[20]!]] as const) {
       const hand = byHand(from, to);
       expect([ledger.get(`${id}.started`).value, ledger.get(`${id}.finished`).value, ledger.get(`${id}.went`).value], id).toEqual([hand.started, hand.finished, hand.went]);
     }
@@ -109,7 +110,33 @@ describe("the pilot, through the same process", () => {
   });
 });
 
+describe("the files that land", () => {
+  it("lands three right files, or exactly one wrong one that an ordinary check stops", () => {
+    const good = land(launch, files, data, csv, old), ok = (texts: Texts) => Object.keys(texts).filter((k) => !verdict(launch, files, run, k, texts[k]!).ok);
+    expect(ok(good)).toEqual([]);
+    for (const m of MISTAKES) expect(ok(land(launch, files, data, csv, old, m)), m.kind).toEqual([m.file]);
+  });
+  it("shows the rows that are really in the file, so the first two mistakes can be seen", () => {
+    const last = (t: string) => open(t, "starts_by_day").rows.at(-1)![0];
+    const texts = land(launch, files, data, csv, old);
+    for (const t of Object.values(texts)) expect(last(t)).toBe(DAYS[20]);
+    expect(open(csv, "starts_by_day")).toMatchObject({ heads: ["Day", "People"], rows: expect.objectContaining({ length: 21 }) });
+    for (const m of MISTAKES.slice(0, 2)) expect(last(land(launch, files, data, csv, old, m)[m.file]!), m.kind).not.toBe(DAYS[20]);
+  });
+});
+
 describe("two versions of the same numbers", () => {
+  it("our own copy adds only columns that stay inside, worked out by hand, and can't be sent", () => {
+    const { report, ledger } = pilot.report(all), ours = report.inside!, theirs = report.grids[0]!;
+    ours.rows.forEach((r, i) => {
+      expect(r.entries.slice(0, 5)).toEqual(theirs.rows[i]!.entries);
+      expect(r.entries.map((e) => isPrivate(launch, ledger.get(e)))).toEqual([false, false, false, false, false, true, true]);
+      const week = DAYS.slice(i * 7, i * 7 + 7), spend = data.level_spend!.filter((x) => week.includes(String(x[0]))).reduce((s, x) => s + Number(x[2]), 0), cost = data.partner_report!.filter((x) => week.includes(String(x[0]))).reduce((s, x) => s + Number(x[3]), 0);
+      expect(ledger.get(r.entries[5]!).value).toBe(spend);
+      expect(ledger.get(r.entries[6]!).value).toBeCloseTo((spend + cost) / byHand(week[0]!, week[6]!).went, 10);
+    });
+    expect(leaks(launch, { ...report, grids: [ours] }, ledger)).toHaveLength(6);
+  });
   it("the partner's copy has no inside number, and adding one is caught", () => {
     const { report, ledger } = pilot.report(all);
     expect(leaks(launch, report, ledger)).toEqual([]);

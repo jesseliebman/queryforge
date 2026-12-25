@@ -256,3 +256,11 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 - The save button only opened the browser's print window, so it's gone. Printing from the browser still gives a clean page.
 - The report ends in a dark block. It offers the other launch once, then the other two apps, as the portfolio's rule says each app should.
 - The ads team's version is a tab on the report from the start, like the pilot's two versions, and the build brief has its own button. Both were closed lines at first, where people would have missed them.
+
+## ADR-053: The pilot is a different thing to do
+- Jesse said the game launch and the partner pilot felt like the same thing. They did: the same six steps, the same screens, and nearly the same question. This was the second time, after the movie (ADR-045). Both times the subject changed and what the visitor does didn't.
+- The game keeps the six steps. The pilot now asks what we can send the partner, in two steps. In the first you catch the wrong file. In the second you flip one page between two readers.
+- The files are real and the checks are the ordinary ones. The mistakes go from one you can see to one you can't, which is the reason to have checks.
+- Rejected: folding it into the game as a third version of the report. Simpler, but the files and the partner would have been one tab among three.
+- **Cost:** the pilot no longer shows its SQL steps, takes a visitor's own file, or offers the build brief. The game still does all three.
+- **Limit:** the preview shows the end of each file, so the first two mistakes are easier to spot than in real work.

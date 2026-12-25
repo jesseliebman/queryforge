@@ -2,26 +2,31 @@ import "./styles.css";
 import { build } from "../core/build";
 import { buildBrief } from "../core/brief";
 import { linkOf, table } from "../core/connect";
-import { short, span } from "../core/dates";
+import { span } from "../core/dates";
 import type { Sheet } from "../core/desk";
 import { type FileIn, type FileTable, filesFor, makeFile, recognize, takeFile } from "../core/files";
 import { type Intake, intake } from "../core/intake";
 import { type Ledger, strays, whole } from "../core/ledger";
-import { leaks, privateIn, printed, sourcesOf } from "../core/share";
-import { badColumn, badFile, halfFile, lastWeek, lateSource } from "../core/trials";
-import type { Check, Choice, Compare, Grid, Kit, Launch, Meaning, Report, Results } from "../core/types";
+import { land, MISTAKES } from "../core/inbox";
+import { privateIn, sourcesOf } from "../core/share";
+import { badColumn, halfFile, lastWeek, lateSource } from "../core/trials";
+import type { Choice, Compare, Kit, Launch, Meaning, Report, Results } from "../core/types";
 import { draftEmail } from "../core/email";
 import { KITS } from "../launches";
-import { type Child, el, scroller } from "./dom";
+import { type Child, el } from "./dom";
 import { drillView, gridTable, type Num } from "./drill";
-import { decodeRoute, encodeRoute, outputs, type Route, type Step, STEPS } from "./route";
+import { type Box, filesScreen, sendScreen } from "./partner";
+import { button, checkList, download, openBox, peek, row, sheetTable, title } from "./parts";
+import { decodeRoute, encodeRoute, outputs, type Route, type Step, STEPS, stepsOf } from "./route";
 import { loadDesk, sideDesk } from "./sql";
 
 const NAMES: Record<Step, string> = { ask: "Ask", connect: "Connect", copy: "Copy", run: "Run", check: "Check", report: "Report" };
+/** A partner's report has two steps of its own. */
+const nameOf = (s: Step) => (launch.partner ? (s === "check" ? "Files" : "Send") : NAMES[s]);
 const ON: Record<Meaning, string> = { visitor: "visitor id", click: "click id", subscriber: "subscriber id", day: "day", store: "store", campaign: "campaign", channel: "channel", country: "country", device: "device", page: "page", network: "network" };
 
 /** Everything after the copy step belongs to one run. A new run id clears it. Files somebody sent don't depend on the queries, so they last as long as the launch. */
-const state = { kitId: "", runId: "", typed: "", sheet: null as Sheet | null, file: null as Intake | null, files: {} as Record<string, FileIn>, choices: {} as Record<string, Choice>, shortcut: false, lead: "", /** The way of counting on show. */ way: "", /** The bad file a visitor chose, if any. */ tried: "", /** The furthest step this run has reached, so people can go back and forth. */ far: 0, /** The follow-up that was just added. */ added: "" };
+const state = { kitId: "", runId: "", typed: "", sheet: null as Sheet | null, file: null as Intake | null, files: {} as Record<string, FileIn>, choices: {} as Record<string, Choice>, shortcut: false, lead: "", /** The way of counting on show. */ way: "", /** The bad file a visitor chose, if any. */ tried: "", /** The furthest step this run has reached, so people can go back and forth. */ far: 0, /** The follow-up that was just added. */ added: "", /** The files that landed for a partner's report. */ box: null as Box | null };
 /** Reports a visitor has opened. Once it's all of them, the demo is over and says so. */
 const seen = new Set<string>();
 let route: Route = decodeRoute(location.hash, KITS);
@@ -41,32 +46,21 @@ const live = el("p", { role: "status", class: "sr", "aria-live": "polite" });
 const nav = el("ol", { class: "steps" });
 const stage = el("section", { class: "stage", tabindex: "-1", "aria-label": "Current step" });
 const say = (t: string) => { live.textContent = t; };
-/** A word with a hyphen stays on one line. */
-const title = (text: string) => el("h2", { class: "finding" }, ...text.split(/(\w+-\w+)/).map((t, i) => (i % 2 ? el("span", { class: "whole" }, t) : t)));
-const button = (text: string, onclick: () => void, cls = "btn") => el("button", { type: "button", class: cls, onclick }, text);
 const go = (step: Step, add = route.add, kit: Kit = route.kit, view = "") => {
   history.pushState(null, "", encodeRoute({ kit, step, add, view }, KITS) || location.pathname + location.search);
   void show();
 };
-const row = (...kids: Child[]) => el("div", { class: "actions" }, ...kids);
-
-function sheetTable(columns: string[], rows: Child[][], label: string): HTMLElement {
-  return el("div", scroller(label), el("table", {}, el("thead", {}, el("tr", {}, ...columns.map((c) => el("th", { scope: "col" }, c)))), el("tbody", {}, ...rows.map((r) => el("tr", {}, ...r.map((c) => el("td", {}, c)))))));
-}
-function checkList(checks: Check[]): HTMLElement {
-  const word = { pass: "Passed", warn: "Careful", fail: "Stopped" };
-  return el("ul", { class: "checks" }, ...checks.map((c) => el("li", { class: `check ${c.status}` }, el("span", { class: "icon", "aria-hidden": "true" }, { pass: "✓", warn: "!", fail: "×" }[c.status]), el("div", {}, el("strong", {}, el("span", { class: "sr" }, `${word[c.status]}: `), c.label), el("span", { class: "detail" }, c.detail)))));
-}
-
 /** A source a follow-up brings in stays out of sight until it's added. */
 const shown = () => launch.tables.filter((t) => !t.with || route.add.includes(t.with));
+
+const launches = () => el("nav", { "aria-label": "Launches" }, el("ul", { class: "launches" }, ...KITS.map((k) => el("li", {}, k === route.kit ? el("span", { "aria-current": "true" }, k.words.name) : el("a", { href: encodeRoute({ kit: k, step: stepsOf(k)[0]!, add: [] }, KITS) || "#", onclick: (e) => { e.preventDefault(); go(stepsOf(k)[0]!, [], k); } }, k.words.name)))));
 
 /* ---------- the six steps ---------- */
 function ask(): Child[] {
   const no = el("div", { "aria-live": "polite" });
   const refuse = launch.cannot[0]!;
   return [
-    el("nav", { "aria-label": "Launches" }, el("ul", { class: "launches" }, ...KITS.map((k) => el("li", {}, k === route.kit ? el("span", { "aria-current": "true" }, k.words.name) : el("a", { href: encodeRoute({ kit: k, step: "ask", add: [] }, KITS) || "#", onclick: (e) => { e.preventDefault(); go("ask", [], k); } }, k.words.name))))),
+    launches(),
     title(route.kit.words.question),
     el("p", { class: "lede" }, route.kit.words.problem),
     row(button("See what connects", () => go("connect")), button(refuse.ask, () => no.replaceChildren(el("div", { class: "refusal" }, el("strong", {}, "This data can't answer that."), el("p", {}, refuse.say))), "btn secondary")),
@@ -152,29 +146,6 @@ function runStep(): Child[] {
   ];
 }
 
-function download(name: string, text: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = el("a", { href: url, download: name });
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function openBox(box: HTMLDialogElement): void {
-  box.addEventListener("close", () => box.remove());
-  box.addEventListener("click", (ev) => { if (ev.target === box) box.close(); });
-  document.body.append(box);
-  box.showModal();
-}
-/** What's inside a file, before or after it's handed over. */
-function peek(label: string, columns: string[], rows: string[][], save: () => void): void {
-  const some = rows.slice(0, 6);
-  const box: HTMLDialogElement = el("dialog", { class: "receipt", "aria-labelledby": "peek-h" }, el("h2", { id: "peek-h" }, label),
-    el("p", { class: "hint" }, `${rows.length.toLocaleString("en-US")} rows. Here are the first few.`),
-    el("div", { class: "desk-out" }, sheetTable(columns, some, label)),
-    row(button("Close", () => box.close()), button("Download it", save, "btn secondary")));
-  openBox(box);
-}
-
 function check(): Child[] {
   const r = run(), files = sent();
   const out = el("div", {}), needs = el("ul", { class: "needs" });
@@ -228,13 +199,11 @@ function check(): Child[] {
   zone.addEventListener("dragleave", () => zone.classList.remove("over"));
   zone.addEventListener("drop", (e) => { e.preventDefault(); zone.classList.remove("over"); void open(e.dataTransfer?.files); });
   render();
-  const bad = launch.trials.file ? table(launch, launch.trials.file) : null;
   return [
     title(files.length ? "Bring everything back." : "Bring the file back."),
     el("p", { class: "lede" }, files.length ? "Each file is known by what's inside it, not its name." : "QueryForge knows its own file by the stamp inside."),
     needs, out, zone,
     el("details", { class: "trials", open: !!state.tried }, el("summary", {}, el("h3", {}, "Try to break it")), el("p", { class: "hint" }, "Hand it a bad file and see if it notices."), row(
-      ...(bad ? [trial(`${bad.label}, a day behind`, async () => badFile(launch, route.kit.data(), "late")), trial(`${bad.label}, with a wrong total`, async () => badFile(launch, route.kit.data(), "total")), trial(`${bad.label}, with a new column name`, async () => badFile(launch, route.kit.data(), "layout"))] : []),
       trial("Last week's file", async () => (await loadDesk(launch, route.kit.data))(lastWeek(launch, route.add).paste).csv),
       trial("Data that stops a day early", async () => (await sideDesk(launch, lateSource(launch, route.kit.data())))(r.paste).csv),
       trial("A download that stopped partway", async () => halfFile((await loadDesk(launch, route.kit.data))(r.paste).csv)))),
@@ -312,31 +281,6 @@ function email(report: Report, ledger: Ledger): HTMLElement {
 
 const num: Num = (ledger, id, when) => { const e = ledger.get(id); return el("button", { type: "button", class: "number", "aria-label": `${e.label}: ${e.text}. See where it comes from`, onclick: () => receipt(ledger, id, when) }, e.text); };
 
-/** Columns by day. Only the highest and the newest are labeled; the rest are in the drilldown. */
-function trend(t: NonNullable<Report["trend"]>, ledger: Ledger): HTMLElement {
-  const points = t.points.map((p) => ({ ...p, v: ledger.get(p.entry).value })), top = points.reduce((a, b) => (b.v > a.v ? b : a)), last = points.at(-1)!;
-  return el("section", { class: "trend" }, el("h3", {}, t.title),
-    el("div", { class: "days", "aria-hidden": "true" }, ...points.map((p) => { const b = el("span", { class: p === top || p === last ? "day marked" : "day" }); b.style.height = `${(p.v / top.v) * 100}%`; return b; })),
-    el("p", { class: "ends", "aria-hidden": "true" }, el("span", {}, short(points[0]!.day)), el("span", {}, short(last.day))),
-    el("p", { class: "marks" }, "Highest: ", num(ledger, top.entry), ` on ${short(top.day)}.`, ...(top === last ? [] : [" Newest: ", num(ledger, last.entry), ` on ${short(last.day)}.`])));
-}
-
-/** The partner's copy is checked for inside numbers before it can go anywhere. A visitor can add one on purpose. */
-function guard(report: Report, ledger: Ledger): HTMLElement {
-  const out = el("div", { "aria-live": "polite" });
-  const look = (r: Report) => {
-    const bad = leaks(launch, r, ledger), n = printed(r).length;
-    return checkList([bad.length
-      ? { id: "share", label: `Stopped: this can't go to ${launch.partner}`, status: "fail", detail: `${bad.map((e) => `${e.label}, ${e.text}`).join("; ")}. ${sourcesOf(launch, bad[0]!).find((t) => t.internal)!.internal}` }
-      : { id: "share", label: `Safe to send to ${launch.partner}`, status: "pass", detail: `None of the ${n} numbers on it come from a source we keep inside.` }]);
-  };
-  const inside = ledger.all().find((e) => sourcesOf(launch, e).some((t) => t.internal))!;
-  const extra: Grid = { title: "What we spent", columns: ["", "Dollars"], rows: [{ label: inside.label, entries: [inside.id] }], note: "" };
-  const flip = (add: boolean) => { out.replaceChildren(look(add ? { ...report, grids: [...report.grids, extra] } : report), row(add ? button("Take it out again", () => { flip(false); out.querySelector("button")?.focus(); }, "btn small secondary") : button("Try adding our ad spend", () => { flip(true); out.querySelector("button")?.focus(); }, "btn small secondary"))); };
-  flip(false);
-  return el("div", { class: "guard" }, out);
-}
-
 type FollowUp = Launch["followUps"][number];
 const withAdded = (f: FollowUp) => launch.followUps.map((x) => x.id).filter((x) => x === f.id || route.add.includes(x));
 /** Adding a follow-up runs it and lands on its answer. */
@@ -364,7 +308,7 @@ function more(ledger: Ledger): HTMLElement {
 function ending(): HTMLElement {
   const left = KITS.find((k) => !seen.has(k.launch.id));
   return el("section", { class: "end" }, el("h3", {}, left ? "That's the whole run." : "That's the whole demo."),
-    left ? row(button(`See ${left.words.name.toLowerCase()}`, () => go("ask", [], left))) : null,
+    left ? row(button(`See ${left.words.name.toLowerCase()}`, () => go(stepsOf(left)[0]!, [], left))) : null,
     el("p", {}, left ? "Or try another app:" : "Try another app:"),
     el("ul", {}, ...APPS.map(([ask, name, href]) => el("li", {}, el("a", { href }, ask), ` ${name}`))),
     el("p", {}, el("a", { href: `${PORTFOLIO}case-studies/queryforge/` }, "How I made QueryForge")));
@@ -372,6 +316,12 @@ function ending(): HTMLElement {
 
 function reportStep(): Child[] {
   const data = results(), { ledger, report, checks } = route.kit.report(data);
+  if (launch.partner) {
+    seen.add(launch.id);
+    const inside = route.kit.outputs.find((o) => o.drill)!;
+    return sendScreen({ launch, report, ledger, num, inside: route.view === inside.id, outputs: route.kit.outputs, href: (id) => encodeRoute({ ...route, view: id }, KITS), flip: (id) => go("report", [], route.kit, id),
+      email: () => email(report, ledger), drill: () => drillView(inside.drill!, launch.window, data, (state.choices[inside.id] ??= { ...inside.drill!.start }), num, (t) => el("h4", { class: "drill-title" }, t), say), ending, say });
+  }
   const versions = outputs(route.kit, route.add), here = versions.find((o) => o.id === route.view) ?? versions[0]!;
   const careful = [...state.file!.checks, ...checks].filter((c) => c.status === "warn");
   // Panels in the same unit share one scale, so their bars can be compared. Different units or lengths of time each get their own.
@@ -397,14 +347,12 @@ function reportStep(): Child[] {
   }
   return [
     ...top,
-    launch.partner ? guard(report, ledger) : null,
     el("div", { class: "sheet" }, stamp,
       title(report.headline),
       el("p", { class: "voice" }, report.might),
       careful.length ? checkList(careful) : null,
       el("div", { class: "panels" }, ...report.panels.map((p, i) => el("section", { class: "panel" }, el("h3", {}, p.title), el("ul", {}, ...p.bars.map((b) => el("li", {}, el("span", { class: "bar-name" }, b.label), el("span", { class: "track", "aria-hidden": "true" }, bar(ledger.get(b.entry).value, max[i]!)), num(ledger, b.entry))))))),
       el("p", { class: "hint" }, report.panelNote, el("span", { class: "no-print" }, " Press any number to see where it comes from.")),
-      report.trend ? trend(report.trend, ledger) : null,
       el("section", { class: "cannot" }, el("h3", {}, "What this report can't tell you"), el("ul", { class: "plain" }, ...report.notCovered.map((n) => el("li", {}, n)))),
       report.compare ? compareWays(report.compare, ledger, num) : null,
       // Each finding is a heading. Its table is one press away, except the one somebody just asked for.
@@ -415,21 +363,41 @@ function reportStep(): Child[] {
   ];
 }
 
+/* ---------- the partner's report ---------- */
+/** Lands the files, with one of the mistakes or none, and lets the ordinary checks see every one. */
+async function landFiles(n = -1): Promise<void> {
+  const r = run(), mine = turn, desk = await loadDesk(launch, route.kit.data), sheet = desk(r.paste);
+  const texts = land(launch, sent(), route.kit.data(), sheet.csv, desk(lastWeek(launch, []).paste).csv, MISTAKES[n]);
+  if (mine !== turn) return;
+  Object.assign(state, { sheet, box: { n, next: n < 0 ? state.box?.next ?? 0 : n + 1, texts, picked: "", caught: n < 0 } satisfies Box });
+  takeAll();
+}
+function takeAll(): void {
+  const { texts } = state.box!;
+  state.file = intake(texts.query!, run());
+  for (const t of sent()) state.files[t.name] = takeFile(t, texts[t.name]!, launch.window);
+}
+const partnerFiles = () => [launches(), ...filesScreen({ launch, files: sent(), run: run(), box: state.box!, problem: route.kit.words.problem, say,
+  land: async (n) => { const mine = turn; await landFiles(n); return mine === turn ? state.box : null; }, done: () => go("report", []), changed: paintNav })];
+
 /* ---------- moving between steps ---------- */
 let turn = 0;
 /** Every step this run has reached can be opened again, forward or back. The report waits until everything it needs is in. */
 function paintNav(): void {
-  const at = STEPS.indexOf(route.step), open = (i: number) => i !== at && i <= state.far && (STEPS[i] !== "report" || (handed().ready && !route.kit.report(results()).checks.some((c) => c.status === "fail")));
-  nav.replaceChildren(...STEPS.map((s, i) => el("li", { class: i === at ? "now" : "" }, open(i) ? el("a", { href: encodeRoute({ ...route, step: s }, KITS) || "#", onclick: (e) => { e.preventDefault(); go(s); } }, NAMES[s]) : el("span", i === at ? { "aria-current": "step" } : {}, NAMES[s]))));
+  const steps = stepsOf(route.kit), at = steps.indexOf(route.step), open = (i: number) => i !== at && i <= state.far && (steps[i] !== "report" || (handed().ready && !route.kit.report(results()).checks.some((c) => c.status === "fail")));
+  nav.replaceChildren(...steps.map((s, i) => el("li", { class: i === at ? "now" : "" }, open(i) ? el("a", { href: encodeRoute({ ...route, step: s }, KITS) || "#", onclick: (e) => { e.preventDefault(); go(s); } }, nameOf(s)) : el("span", i === at ? { "aria-current": "step" } : {}, nameOf(s)))));
 }
 async function show(first = false): Promise<void> {
   const mine = ++turn;
+  const last = route;
   route = decodeRoute(location.hash, KITS);
   launch = route.kit.launch;
   const r = run();
-  if (state.kitId !== launch.id) Object.assign(state, { kitId: launch.id, files: {}, choices: {} });
+  if (state.kitId !== launch.id) Object.assign(state, { kitId: launch.id, files: {}, choices: {}, box: null });
   if (state.runId !== r.id) Object.assign(state, { runId: r.id, typed: "", sheet: null, file: null, shortcut: false, lead: "", way: "", tried: "", far: 0 });
-  const at = STEPS.indexOf(route.step);
+  const steps = stepsOf(route.kit), at = steps.indexOf(route.step);
+  // The two copies are one page, so switching keeps your place on it.
+  const flipped = !!launch.partner && last.kit === route.kit && last.step === "report" && route.step === "report" && (last.view ?? "") !== route.view;
   state.far = Math.max(state.far, at);
   if (route.step !== "report") state.added = "";
   paintNav();
@@ -443,15 +411,24 @@ async function show(first = false): Promise<void> {
       if (mine !== turn) return;
       Object.assign(state, { sheet, file: intake(sheet.csv, r), files: Object.fromEntries(sent().map((t) => [t.name, takeFile(t, fileText(t), launch.window)])), shortcut: true, tried: "" });
     }
-    kids = { ask, connect, copy, run: runStep, check, report: reportStep }[route.step]();
+    if (launch.partner && route.step === "check" && !state.box) {
+      stage.replaceChildren(el("p", { class: "hint" }, "Getting the files…"));
+      // Somebody who came straight to the report has the right files already.
+      await landFiles(state.file ? -1 : 0);
+      if (mine !== turn) return;
+      paintNav();
+    }
+    kids = launch.partner && route.step === "check" ? partnerFiles() : { ask, connect, copy, run: runStep, check, report: reportStep }[route.step]();
   } catch (e) {
-    kids = [title("That didn't load."), el("p", { class: "problem", role: "alert" }, e instanceof Error ? e.message : String(e)), row(button("Try again", () => void show()), button("Start over", () => go("ask", []), "btn secondary"))];
+    kids = [title("That didn't load."), el("p", { class: "problem", role: "alert" }, e instanceof Error ? e.message : String(e)), row(button("Try again", () => void show()), button("Start over", () => go(steps[0]!, []), "btn secondary"))];
   }
-  document.body.classList.toggle("wide", route.step === "report" && !!outputs(route.kit, route.add).find((o) => o.id === route.view)?.drill);
-  if (at > 0) kids.unshift(el("button", { type: "button", class: "back", onclick: () => go(STEPS[STEPS.indexOf(route.step) - 1]!) }, "← Back"));
+  document.body.classList.toggle("partner", !!launch.partner);
+  document.body.classList.toggle("wide", route.step === "report" && !launch.partner && !!outputs(route.kit, route.add).find((o) => o.id === route.view)?.drill);
+  if (at > 0) kids.unshift(el("button", { type: "button", class: "back", onclick: () => go(steps[at - 1]!) }, "← Back"));
   stage.replaceChildren(...kids.filter((k): k is Node | string => !!k));
-  document.title = `QueryForge · ${route.step === "ask" ? "What connects, and what can't" : NAMES[route.step]}`;
-  if (!first) { stage.focus({ preventScroll: true }); window.scrollTo(0, 0); if (state.added) stage.querySelector(".finding-row[open]")?.scrollIntoView({ block: "center" }); say(`Step ${at + 1} of ${STEPS.length}: ${NAMES[route.step]}`); }
+  document.title = `QueryForge · ${route.step === "ask" ? "What connects, and what can't" : nameOf(route.step)}`;
+  if (flipped) { stage.querySelector<HTMLElement>(".versions [aria-current]")?.focus({ preventScroll: true }); say(`Now showing: ${route.kit.outputs.find((o) => o.id === route.view)?.label ?? route.kit.outputs[0]!.label}`); return; }
+  if (!first) { stage.focus({ preventScroll: true }); window.scrollTo(0, 0); if (state.added) stage.querySelector(".finding-row[open]")?.scrollIntoView({ block: "center" }); say(`Step ${at + 1} of ${steps.length}: ${nameOf(route.step)}`); }
 }
 
 app.replaceChildren(
