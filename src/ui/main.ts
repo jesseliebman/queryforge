@@ -21,6 +21,7 @@ let route: Route = decodeRoute(location.hash, KITS);
 let launch: Launch = route.kit.launch;
 const run = () => build(launch, route.add);
 
+const PORTFOLIO = "https://jesseliebman.github.io/jesse-liebman-portfolio/";
 const app = document.getElementById("app")!;
 const live = el("p", { role: "status", class: "sr", "aria-live": "polite" });
 const nav = el("ol", { class: "steps" });
@@ -52,7 +53,7 @@ function ask(): Child[] {
     el("p", { class: "eyebrow" }, route.kit.words.eyebrow),
     title(route.kit.words.question),
     el("p", { class: "lede" }, route.kit.words.problem),
-    el("p", { class: "lede" }, route.kit === KITS[0] ? "QueryForge works out what can be matched, writes the queries, checks what comes back and drafts the report." : "It's the same six steps and the same checks as the game. The sources, queries, metrics and report are new."),
+    el("p", { class: "body" }, route.kit === KITS[0] ? "QueryForge works out what can be matched, writes the queries, checks what comes back and drafts the report." : "It's the same six steps and the same checks as the game. The sources, queries, metrics and report are new."),
     row(button("See what connects", () => go("connect")), button(refuse.ask, () => no.replaceChildren(el("div", { class: "refusal" }, el("strong", {}, "This data can't answer that."), el("p", {}, `${refuse.say} QueryForge says so instead of guessing.`))), "btn secondary")),
     no,
     el("details", { class: "more" }, el("summary", {}, `The ${launch.tables.length} places the data comes from`),
@@ -65,7 +66,7 @@ function connect(): Child[] {
   const group = (kind: "joins" | "totals", heading: string, sub: string) =>
     el("section", { class: `link ${kind}` }, el("h3", {}, heading), el("p", { class: "hint" }, sub),
       el("ul", {}, ...pairs.filter((x) => x.l.kind === kind).map(({ p, l }) =>
-        el("li", {}, el("strong", {}, `${table(launch, p.a).label} + ${table(launch, p.b).label}`), el("span", { class: "on" }, `Shared: ${l.on.map((m) => ON[m]).join(", ")}`), el("span", {}, p.say)))));
+        el("li", {}, el("strong", {}, `${table(launch, p.a).label} + ${table(launch, p.b).label}`), el("span", { class: "on" }, `Shared: ${l.on.map((m) => ON[m]).join(", ")}`), el("span", { class: "why" }, p.say)))));
   return [
     title(route.kit.words.connect),
     el("p", { class: "lede" }, "QueryForge compares the columns in each source to see how closely they can be tied together."),
@@ -73,7 +74,7 @@ function connect(): Child[] {
       group("joins", "Joins exactly", "Both sides carry the same id."),
       group("totals", "Only lines up in total", "Same day or place, but not the same person."),
       el("section", { class: "link none" }, el("h3", {}, "Can't be connected"), el("p", { class: "hint" }, "The report will say so."),
-        el("ul", {}, ...launch.cannot.map((u) => el("li", {}, el("strong", {}, u.ask), el("span", {}, u.say)))))),
+        el("ul", {}, ...launch.cannot.map((u) => el("li", {}, el("strong", {}, u.ask), el("span", { class: "why" }, u.say)))))),
     row(button("Write the queries", () => go("copy"))),
   ];
 }
@@ -238,15 +239,16 @@ function reportStep(): Child[] {
   return [
     state.shortcut ? el("p", { class: "note" }, "You opened the report directly, so the queries were run and checked for you. ", button("Start from the question", () => go("ask", []), "link-btn")) : null,
     title(report.headline),
-    el("p", { class: "lede" }, report.might),
+    el("p", { class: "voice" }, report.might),
     careful.length ? checkList(careful) : null,
     el("div", { class: "panels" }, ...report.panels.map((p, i) => el("section", { class: "panel" }, el("h3", {}, p.title), el("ul", {}, ...p.bars.map((b) => el("li", {}, el("span", { class: "bar-name" }, b.label), el("span", { class: "track", "aria-hidden": "true" }, bar(ledger.get(b.entry).value, max[i]!)), num(b.entry))))))),
-    el("p", { class: "hint" }, `${report.panelNote} Press any number to see where it comes from.`),
-    ...report.grids.map((g) => el("section", { class: "grid" }, el("h3", {}, g.title), sheetTable(g.columns, g.rows.map((r) => [r.label, ...g.columns.slice(1).map((_, i) => (r.entries[i] ? num(r.entries[i]!) : ""))]), g.title), el("p", { class: "hint" }, g.note))),
-    el("section", { class: "grid" }, el("h3", {}, "What this report can't tell you"), el("ul", { class: "plain" }, ...report.notCovered.map((n) => el("li", {}, n)))),
+    el("p", { class: "hint" }, report.panelNote, " Press any number to see where it comes from."),
+    el("section", { class: "cannot" }, el("h3", {}, "What this report can't tell you"), el("ul", { class: "plain" }, ...report.notCovered.map((n) => el("li", {}, n)))),
+    // Each finding is a heading. Its table is one press away, except the one somebody just asked for.
+    el("section", { class: "findings" }, el("p", { class: "label" }, "Also in the report"), ...report.grids.map((g, i) => el("details", { class: "finding-row", open: i === 0 && route.add.length > 0 }, el("summary", {}, el("h3", {}, g.title)), sheetTable(g.columns, g.rows.map((r) => [r.label, ...g.columns.slice(1).map((_, i) => (r.entries[i] ? num(r.entries[i]!) : ""))]), g.title), el("p", { class: "hint" }, g.note)))),
     ...waiting.map((f) => el("section", { class: "follow" }, el("h3", {}, f.ask), el("p", {}, "It isn't in the report yet, so it needs a new metric. Does this say what you mean?"), el("p", { class: "definition" }, f.definition), row(button("Yes, add it", () => go("copy", [...route.add, f.id]))))),
     email(report, ledger),
-    ...others.map((k) => el("section", { class: "grid" }, el("h3", {}, `Now run it for ${k.words.name.toLowerCase()}`), el("p", { class: "hint" }, "Same process. Different sources, metrics and report."), row(button(k.words.question, () => go("ask", [], k), "btn secondary")))),
+    ...others.map((k) => el("section", { class: "again" }, el("h3", {}, `Now run it for ${k.words.name.toLowerCase()}`), el("p", { class: "hint" }, "Same process. Different sources, metrics and report."), row(button(k.words.question, () => go("ask", [], k), "btn secondary")))),
   ];
 }
 
@@ -280,7 +282,7 @@ async function show(first = false): Promise<void> {
 }
 
 app.replaceChildren(
-  el("header", { class: "top" }, el("div", { class: "top-inner" }, el("div", { class: "brand" }, el("h1", {}, "QueryForge")), el("a", { href: "https://jesseliebman.github.io/jesse-liebman-portfolio/" }, "← Jesse's site"))),
+  el("header", { class: "top" }, el("div", { class: "top-inner" }, el("div", { class: "brand" }, el("h1", {}, "QueryForge"), el("p", { class: "made-up" }, "Moosetail Media is made up.")), el("p", { class: "away" }, el("a", { href: `${PORTFOLIO}case-studies/queryforge/` }, "How I made it"), el("a", { href: PORTFOLIO }, "← Jesse's site")))),
   live,
   el("main", { id: "main", tabindex: "-1" }, el("nav", { "aria-label": "Steps" }, nav), stage),
   el("footer", {}, "Made-up company, made-up data, and the patterns in it were put there on purpose. The queries and the email are prepared ahead, with no live AI. The database is real and runs in your browser. Nothing you type or drop in leaves this page."),

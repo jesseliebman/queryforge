@@ -210,3 +210,8 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 
 ## ADR-043: "About the same" is an answer
 - Weeks within 10% of each other are called the same, and the draft says no change is needed. The 10% is a judgment, held in one constant.
+
+## ADR-044: Five levels of text, and one press for the rest
+- Nearly all the text was between 15 and 18 pixels in one typeface, so nothing said what to read first. Now there are five levels that look different: the finding, the one line to remember (blue serif italic), section headings, reading text, and quiet notes (gray serif italic). This is the portfolio's own type system, which the rebuild had skipped.
+- On the report, what it can't tell you comes straight after the main picture. The other findings are headings in a list, and each table opens under its own finding. A section somebody just asked for starts open.
+- **Cost:** the supporting numbers are one press further away.
