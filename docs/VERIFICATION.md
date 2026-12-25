@@ -1,7 +1,8 @@
 # Verification: how it checks and explains its numbers (2026-12-25)
 
-- Type check: clean. Unit tests: 105 pass. Browser tests, Chrome: 25 pass, at 1280, 390, 345 and 320 pixels with axe.
+- Type check: clean. Unit tests: 106 pass. Browser tests, Chrome: 25 pass, at 1280, 390, 345 and 320 pixels with axe.
 - The credit test failed on the old queries, in both of them, before the fix.
+- The pilot's planted fall was compared at seven sizes, for this pilot and 40 other made-up ones.
 - The odd-day check was run on 60 other made-up launches as well as this one.
 - Looked at by eye at 345x740 and 1440x900: the game's check and report, with and without an odd day, the pilot's files, a wrong pick, and both copies of its report. That caught two things the tests had missed: the file card still cut off its total, and the weekly table's labels were clipped. Both are fixed and tested.
 

@@ -198,8 +198,8 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   await look();
   await press(page, "See what Skyhoof gets");
   // The partner's copy
-  await expect(h2(page)).toHaveText("Over three weeks, people going on to a store fell from 16 to 13 to 12 per 100 who started.");
-  await expect(page.locator(".sheet")).not.toContainText("52.14");
+  await expect(h2(page)).toHaveText("Over three weeks, people going on to a store fell from 16 to 13 to 10 per 100 who started.");
+  await expect(page.locator(".sheet")).not.toContainText("65.51");
   await expect(page.locator(".sheet")).not.toContainText(/ad spend|on ads/i);
   await expect(page.locator(".secret")).toHaveCount(0);
   await expect(page.locator(".copy .panel")).toContainText("the newest players may still go");
@@ -221,7 +221,7 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   await expect(page.locator(".secret")).toHaveCount(9);
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(50);
   await expect(page.getByRole("link", { name: "What we see" })).toBeFocused();
-  await expect(page.locator(".only-us")).toContainText("rose from $42.92 to $52.14. Luck could explain a rise that size.");
+  await expect(page.locator(".only-us")).toContainText("rose from $42.92 to $65.51.");
   const spend = page.locator(".only-us .number").last(), said = (await spend.textContent())!;
   await spend.click();
   await expect(page.getByRole("dialog")).toContainText("Stays inside.");

@@ -297,11 +297,14 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 - Rejected: stopping the report, because a strange day can be true. Rejected: a tighter range based on spread, because opening day is meant to run high and tripped it in most made-up launches I tried. This one trips in fewer than 2 in 100 store runs.
 - **Cost:** a wide range catches extra zeros, not a day that merely doubles. Only pre-orders are checked, not clicks.
 
-## ADR-059: The pilot leads with three weeks, and says how thin the fall is
-- People going on to a store fell from 16 to 13 to 12 per 100. First week to last is bigger than luck by the rule in `chance.ts`. Neither step is. The words come from the data and change with it. The weekly table has the rate, so each number in the headline can be pressed.
-- Everyone who went did it the same day or the next, so only players from the newest day may still go: about 2 more at the usual pace. **One more is enough to put the fall back within luck.** So the page says "but only just" and gives both numbers. This needed one more query, for how long people take.
-- Our copy adds the cost per store visitor, $42.92 to $52.14. By the same rule luck could explain that rise, so it says so. Rejected: giving the rise with no caveat, which would break ADR-050.
-- **Limit:** the made-up data gives every week the same chance of going to a store. The fall is a lucky draw that passes a 1 in 20 rule. The rule can't know that, and a real team couldn't either.
+## ADR-059: The pilot leads with three weeks, and the fall is planted
+- People going on to a store fell from 16 to 13 to 10 per 100. First week to last is bigger than luck by the rule in `chance.ts`. Neither step is. The words come from the data and change with it. The weekly table has the rate, so each number in the headline can be pressed.
+- The fall was 16 to 13 to 12 at first, and nobody had planted it. Every week had the same chance, one more store visit would have put it back within luck, and the footer says the patterns are put in on purpose. Jesse chose to plant a real one. Of the people who would have gone in week one, 95 in 100 still go in week two and 80 in 100 in week three.
+- The fall has its own random draws, so only store visits moved. Starts, finishes, sessions, visits and spend are the same.
+- Rejected: a steeper fall. It hid the planted finding that people from email go to a store more often.
+- Everyone who went did it the same day or the next, so only players from the newest day may still go: about 2 more at the usual pace, which wouldn't change the finding. If it would, the page says "but only just". This needed one more query, for how long people take.
+- Our copy adds the cost per store visitor, $42.92 to $65.51, which is also bigger than luck. When it isn't, the line says so.
+- **Limit:** the fall is real but not large. In 40 other made-up pilots with the same fall, the rule caught it in 10. A pilot this size will often miss a change like this.
 
 ## ADR-060: Say what would change the decision
 - The game's report now says not to move money on this alone, and which answer from the leading store would change that. The store's name follows the data.

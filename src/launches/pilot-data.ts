@@ -3,8 +3,8 @@ import type { Rows } from "../core/types";
 
 /**
  * Made-up data for the partner pilot. Everything is invented, and the patterns are planted on purpose:
- * social ads bring the most people, people from email go to a store most often, and the last two weeks are level.
- * The chance of going to a store is the same every week, so the fall in the report is luck that happens to pass the 1 in 20 rule, not a planted pattern.
+ * social ads bring the most people, people from email go to a store most often, and about as many start in each of the last two weeks.
+ * Fewer of the people who start go on to a store each week. That fall is planted too: see STILL_GOES.
  * The mess: our own testers, crawlers, people who reach a store without playing, and people who come back on another link.
  * The partner's report and the website export are made from the same visits, but each counts in its own way.
  */
@@ -12,9 +12,12 @@ export const DAYS = Array.from({ length: 21 }, (_, i) => new Date(Date.UTC(2026,
 const CHANNELS = { "Social ads": 0.46, "Creator videos": 0.22, Email: 0.11, "Fan forum": 0.012, none: 0.198 };
 const FINISHES: Record<keyof typeof CHANNELS, number> = { "Social ads": 0.38, "Creator videos": 0.55, Email: 0.62, "Fan forum": 0.5, none: 0.47 };
 const GOES: Record<keyof typeof CHANNELS, number> = { "Social ads": 0.1, "Creator videos": 0.17, Email: 0.27, "Fan forum": 0.2, none: 0.14 };
+/** Of the people who would go to a store in week one, the share who still do in each week. */
+const STILL_GOES = [1, 0.95, 0.8];
 
 export function pilotData(seed = 20260511): Rows {
-  const rnd = mulberry32(seed);
+  // The weekly fall has its own draws, so changing it moves store visits and nothing else.
+  const rnd = mulberry32(seed), fall = mulberry32(seed + 1);
   const rows = { level_events: [], level_links: [], level_emails: [], level_spend: [], partner_report: [], page_visits: [] } as Rows;
   let person = 0, event = 0, click = 0;
   DAYS.forEach((day, d) => {
@@ -31,7 +34,7 @@ export function pilotData(seed = 20260511): Rows {
       log(who, d, "start"); play();
       if (rnd() < 0.18) { log(who, d + 1, "start"); play(); if (rnd() < 0.5 && d + 1 < DAYS.length) rows.level_links!.push([`j${++click}`, who, DAYS[d + 1]!, "Social ads", 0]); }
       if (rnd() < FINISHES[channel]) log(who, d, "finish");
-      if (rnd() < GOES[channel]) log(who, rnd() < 0.85 ? d : d + 1, "store_click");
+      if (rnd() < GOES[channel]) { const on = rnd() < 0.85 ? d : d + 1; if (fall() < STILL_GOES[Math.floor(d / 7)]!) log(who, on, "store_click"); }
     }
     for (let i = 0; i < 6; i++) { log(`staff${i}`, d, "start", 1); log(`staff${i}`, d, "finish", 1); log(`staff${i}`, d, "store_click", 1); play(); }
     for (let i = 0; i < 8; i++) log(`h${++person}`, d, "store_click");
