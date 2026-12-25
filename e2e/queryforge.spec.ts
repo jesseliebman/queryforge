@@ -403,11 +403,17 @@ test("the demo ends, and points somewhere else", async ({ page }) => {
   await page.goto("/#step=report");
   const end = page.locator(".end");
   await expect(end).toContainText("That's the whole run.");
+  const apps = async () => {
+    await expect(end.getByRole("link", { name: "What does our best ad say?" })).toHaveAttribute("href", "https://jesseliebman.github.io/productfoundry-ai/");
+    await expect(end.getByRole("link", { name: "What does your team do?" })).toHaveAttribute("href", "https://jesseliebman.github.io/capability-atlas/");
+  };
+  await apps();
   await press(page, "See the partner pilot");
   await press(page, "I can't tell. Check them for me");
   await press(page, "Get the right one from Skyhoof");
   await press(page, "See what Skyhoof gets");
   await expect(end).toContainText("That's the whole demo.");
+  await apps();
   await expect(end.getByRole("button")).toHaveCount(0);
   await expect(end.getByRole("link")).toHaveCount(3);
   await expect(page.getByRole("button", { name: /PDF/ })).toHaveCount(0);
