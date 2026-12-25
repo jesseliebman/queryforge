@@ -54,6 +54,9 @@ footer { max-width: 860px; margin: 0 auto; padding: 8px 20px 30px; color: var(--
 
 .stage { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--ink); border-radius: var(--radius); padding: 24px 28px; }
 @media (max-width: 520px) { main { padding: 12px; } .stage { padding: 18px 16px; } }
+.launches { list-style: none; display: flex; gap: 8px; margin: 0 0 18px; padding: 0; }
+.launches li > * { display: inline-block; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--accent); font-weight: 600; text-decoration: none; color: var(--accent); }
+.launches [aria-current] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .eyebrow { margin: 0 0 6px; color: var(--muted); }
 .finding { margin: 0 0 14px; font-size: clamp(1.6rem, 4.2vw, 2.25rem); line-height: 1.12; letter-spacing: -0.02em; font-weight: 600; text-wrap: balance; }
 .whole { white-space: nowrap; }

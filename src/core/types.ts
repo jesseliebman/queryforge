@@ -1,6 +1,8 @@
+import type { Ledger } from "./ledger";
+
 /** What a column identifies. Ids single out one thing; the rest only describe a group. */
 export type IdMeaning = "visitor" | "click" | "subscriber";
-export type GroupMeaning = "day" | "store" | "campaign" | "channel" | "country" | "device";
+export type GroupMeaning = "day" | "store" | "campaign" | "channel" | "country" | "device" | "trailer" | "seller" | "region";
 export type Meaning = IdMeaning | GroupMeaning;
 
 export interface Column { name: string; type: "TEXT" | "INTEGER"; means?: Meaning; about: string }
@@ -26,7 +28,7 @@ export interface Launch {
   queries: Query[];
   followUps: FollowUp[];
   /** What a visitor can break: the source that loads late, and a query for a column that isn't there. */
-  trials: { late: string; bad: { ask: string; query: Query } };
+  trials: { late: string; bad: { ask: string; hint: string; query: Query } };
 }
 
 export interface Run { id: string; queries: Query[]; paste: string; window: { start: string; end: string } }
@@ -39,3 +41,11 @@ export interface Grid { title: string; columns: string[]; rows: { label: string;
 /** One thing the email can lead with. The person picks; the tool doesn't. */
 export interface Lead { id: string; label: string; what: string; next: string }
 export interface Report { headline: string; might: string; panels: Bars[]; panelNote: string; grids: Grid[]; notCovered: string[]; leads: Lead[] }
+
+/** Everything that belongs to one launch: its sources and queries, its made-up rows, its math, and its words. */
+export interface Kit {
+  launch: Launch;
+  data: () => Rows;
+  report: (results: Results) => { ledger: Ledger; checks: Check[]; report: Report };
+  words: { name: string; eyebrow: string; question: string; problem: string; connect: string; emailSubject: string; emailUnknown: string };
+}

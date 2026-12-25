@@ -18,6 +18,17 @@ Demo: https://jesseliebman.github.io/queryforge/
 
 From the report, "Is something going on with device?" adds a metric, and the run starts again with one more query.
 
+## The same process, twice
+| | The game | The movie |
+|---|---|---|
+| Question | Which stores are people heading to? | Which trailer gets people looking for tickets? |
+| Sources | Website, click tracking, store pre-orders, email | Trailer views, ticket clicks, a video site, ticket sellers, a survey |
+| What needs cleaning | Old versions, assist rows, crawlers | Autoplay views, corrected sales |
+| Added question | Is something going on with device? | Do people watch to the end? |
+| Report shows | Clicks against pre-orders, by store | Trailers, week by week, and regions with too few answers left blank |
+
+The connecting, query checks, paste, file checks, ledger, receipts and email check are the same code for both.
+
 Steps 3 and 5 have a "Try to break it" section: a column that doesn't exist, last week's file, data that stops a day early, and a download that stopped partway. The bad files are made by the same database and queries, and caught by the ordinary checks.
 
 ## What is real and what is simulated
@@ -26,7 +37,7 @@ Steps 3 and 5 have a "Try to break it" section: a column that doesn't exist, las
 | Working out connections, checking queries, the paste, file recognition and checks, the ledger, receipts, the email's number check | Real, tested, runs in your browser |
 | The SQL tool | A real SQLite database in your browser. It stands in for a company's own tool |
 | Data | Made up from a fixed seed. The patterns are planted, not findings |
-| Queries and email drafts | Prepared ahead for this launch. In real use an agent writes them |
+| Queries and email drafts | Prepared ahead for each launch. In real use an agent writes them |
 | Watching the Downloads folder | Not in the demo. A web page can't, so you hand the file over |
 
 ## Run it
@@ -43,14 +54,14 @@ npm run build      # static site in dist/
 ## Project layout
 ```
 src/core/       no page code: connect, build (check and bundle SQL), desk (SQLite), csv, intake, ledger, trials (bad inputs on purpose)
-src/launches/   one launch: its sources, queries, made-up data, math and words
+src/launches/   one file per launch: its sources, queries, math and words, plus its made-up data
 src/ui/         the six steps, vanilla TypeScript
 tests/  e2e/    unit and real-browser tests
 docs/           acceptance criteria, architecture, decisions, verification
 ```
 
 ## Known limits
-One launch so far. One window of dates. The queries are written for this data, so you can't ask anything you like.
+Two launches, each with one window of dates. The queries are written for this data, so you can't ask anything you like.
 
 ## Privacy
 No analytics, accounts or storage. Nothing you type or drop in leaves the page. The step you're on is in the address after "#", which browsers don't send.

@@ -8,9 +8,11 @@ import { intake } from "../src/core/intake";
 import { Ledger, strays } from "../src/core/ledger";
 import { badColumn, halfFile, lastWeek, lateSource } from "../src/core/trials";
 import type { Launch } from "../src/core/types";
-import { game, gameEmail, gameReport } from "../src/launches/game";
+import { draftEmail } from "../src/core/email";
+import { game as kit, gameReport } from "../src/launches/game";
 import { gameData } from "../src/launches/game-data";
 
+const game = kit.launch;
 const data = gameData();
 const run = build(game), withDevice = build(game, ["device"]);
 let desk: (sql: string) => Sheet, csv: string, deviceCsv: string;
@@ -140,7 +142,7 @@ describe("the report", () => {
     const { report, ledger } = made(deviceCsv, withDevice);
     expect(report.leads).toHaveLength(3);
     for (const l of report.leads) {
-      const { body } = gameEmail(report, l.id);
+      const { body } = draftEmail(kit, report, l.id);
       expect(strays(body, ledger, ["100"]), l.id).toEqual([]);
       expect(body).toMatch(/What we can't tell/);
     }

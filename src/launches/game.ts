@@ -1,10 +1,11 @@
-import { type Entry, Ledger, percent, whole } from "../core/ledger";
 import { SMALL_GROUP } from "../core/intake";
-import type { Check, Launch, Report, Results } from "../core/types";
-import { DAYS } from "./game-data";
+import { Ledger, whole } from "../core/ledger";
+import { by, measures, type Rec, slug, sum } from "../core/measure";
+import type { Check, Kit, Launch, Report, Results } from "../core/types";
+import { DAYS, gameData } from "./game-data";
 
 const latest = "WHERE has to keep the latest version only, or corrected rows count twice.";
-export const game: Launch = {
+const launch: Launch = {
   id: "game",
   window: { start: DAYS[0]!, end: DAYS.at(-1)! },
   tables: [
@@ -131,30 +132,22 @@ GROUP BY e.device`,
   }],
   trials: {
     late: "store_preorders",
-    bad: { ask: "Ask who bought", query: { id: "buyers", purpose: "Pre-orders by buyer", columns: ["buyer", "units"], sql: `SELECT p.buyer_id AS buyer, SUM(p.units) AS units
+    bad: { ask: "Ask who bought", hint: "Add a query for something the stores never send.", query: { id: "buyers", purpose: "Pre-orders by buyer", columns: ["buyer", "units"], sql: `SELECT p.buyer_id AS buyer, SUM(p.units) AS units
 FROM store_preorders p
 WHERE p.sale_day BETWEEN '{{start}}' AND '{{end}}'
 GROUP BY p.buyer_id` } },
   },
 };
 
-const sum = (rows: Record<string, string>[], col: string) => rows.reduce((s, r) => s + Number(r[col]), 0);
-const slug = (s: string) => s.toLowerCase().replace(/\W+/g, "_");
-
 /** The math, and the words that depend on it. Sources only meet here, on the keys and windows the connection step allows. */
 export function gameReport(results: Results): { ledger: Ledger; checks: Check[]; report: Report } {
   const ledger = new Ledger(), checks: Check[] = [];
   const need = (id: string) => { const r = results[id]; if (!r?.length) throw new Error(`${id} came back empty`); return r; };
-  const count = (id: string, label: string, value: number, formula: string, from: string): Entry => ledger.add({ id, label, value, text: whole(value), formula, from: [from] });
-  const share = (id: string, label: string, part: Entry, all: Entry): Entry =>
-    ledger.add({ id, label, value: part.value / all.value, text: percent(part.value / all.value), formula: `${part.label} ÷ ${all.label.toLowerCase()}`, working: `${part.text} ÷ ${all.text}`, from: [...new Set([...part.from, ...all.from])] });
-  const per100 = (id: string, label: string, part: Entry, all: Entry): Entry =>
-    ledger.add({ id, label, value: (part.value / all.value) * 100, text: whole((part.value / all.value) * 100), formula: `${part.label} ÷ ${all.label.toLowerCase()} × 100`, working: `${part.text} ÷ ${all.text} × 100`, from: [...new Set([...part.from, ...all.from])] });
-  const by = (rows: Record<string, string>[], col: string) => [...new Set(rows.map((r) => r[col]!))];
+  const { count, share, per100 } = measures(ledger);
 
   const clicks = need("clicks_by_store"), orders = need("preorders_by_store"), sources = need("people_by_source"), links = need("link_clicks_by_channel"), email = need("email_by_campaign");
   const allClicks = count("clicks", "All store clicks", sum(clicks, "clicks"), "Every store click, added up", "clicks_by_store");
-  const net = (rows: Record<string, string>[]) => sum(rows, "units") + sum(rows, "cancelled");
+  const net = (rows: Rec[]) => sum(rows, "units") + sum(rows, "cancelled");
   const allOrders = count("orders", "All pre-orders", net(orders), "Pre-orders minus cancellations, added up", "preorders_by_store");
   const stores = by(clicks, "store").map((name) => {
     const c = count(`clicks.${slug(name)}`, `${name} clicks`, sum(clicks.filter((r) => r.store === name), "clicks"), "Store clicks, added up over the days", "clicks_by_store");
@@ -246,11 +239,11 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
   return { ledger, checks, report };
 }
 
-/** A draft in a plain, made-up house voice: what matters, what we can't tell, what's next. Its numbers come from the ledger. */
-export function gameEmail(report: Report, leadId: string): { subject: string; body: string } {
-  const lead = report.leads.find((l) => l.id === leadId) ?? report.leads[0]!;
-  return {
-    subject: `Pre-order update: ${lead.label}`,
-    body: `Hi all,\n\n${lead.what}\n\nWhat we can't tell: which of our clicks turned into pre-orders. The stores don't share that.\n\nNext: ${lead.next}\n\nHappy to go through the numbers.\n`,
-  };
-}
+export const game: Kit = {
+  launch, data: gameData, report: gameReport,
+  words: {
+    name: "The game", eyebrow: "Moosetail Media is about to release a game", question: "Which stores are people heading to?",
+    problem: "The website sees who clicks through to a store. The stores report what they sold. Nobody can match the two.",
+    connect: "Clicks and pre-orders never meet.", emailSubject: "Pre-order update", emailUnknown: "which of our clicks turned into pre-orders. The stores don't share that.",
+  },
+};

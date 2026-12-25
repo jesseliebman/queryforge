@@ -203,3 +203,10 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 
 ## ADR-041: The person picks what matters
 - No email is drafted until someone chooses what it should lead with, and nothing is sent. The drafts are prepared ahead in a plain, invented voice. They don't use a real person's voice profile.
+
+## ADR-042: The second launch is new content on the same engine
+- A launch is one object with its sources, queries, rows, math and words. The connecting, linting, bundling, intake, ledger and email check don't know which launch they're running. The movie was chosen because it looks nothing like the game: different sources, units, joins and report.
+- Adding it needed three small shared additions: new kinds of column (trailer, seller, region), a shared file for counts, shares and rates, and a separate scale for each chart when the units differ.
+
+## ADR-043: "About the same" is an answer
+- Weeks within 10% of each other are called the same, and the draft says no change is needed. The 10% is a judgment, held in one constant.
