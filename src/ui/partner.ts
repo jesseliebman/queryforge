@@ -6,7 +6,7 @@ import type { Ledger } from "../core/ledger";
 import { isPrivate, leaks, printed, sourcesOf } from "../core/share";
 import { type Child, el, scroller } from "./dom";
 import { gridTable, type Num } from "./drill";
-import { button, checkList, download, peek, row, sheetTable, title } from "./parts";
+import { button, checkList, download, peek, row, sheetTable, title, who } from "./parts";
 
 /** A partner's report in two screens: catch the wrong file, then see what they get. */
 export interface Box { /** Which mistake is hidden, or -1 for none. */ n: number; /** The one to hide next. */ next: number; texts: Texts; /** The file a visitor sent back last. */ picked: string; caught: boolean }
@@ -21,7 +21,7 @@ export function filesScreen(o: { launch: Launch; files: FileTable[]; run: Run; b
       const inside = open(state.texts[f.name]!, launch.queries[0]!.id), status = right || (state.picked === f.name && f.name !== wrong) ? "ok" : state.caught && f.name === wrong ? "bad" : "";
       const type = f.format === "PDF" ? "application/pdf" : "text/csv";
       return el("li", { class: `landed ${status}` },
-        el("div", {}, el("strong", {}, f.label), " ", el("span", { class: "chip" }, f.format), status ? el("span", { class: "in" }, status === "ok" ? "✓ Right" : "× Wrong") : null),
+        el("div", {}, el("strong", {}, f.label), " ", el("span", { class: "chip" }, f.format), status ? el("span", { class: "in" }, status === "ok" ? "✓ Passed" : "× Wrong") : null),
         el("div", { class: "page" }, el("p", { class: "end-of" }, "The end of the file"), sheetTable(inside.heads, [...inside.rows.slice(-3), ...(inside.total ? [inside.total] : [])].map((r) => r.map((c) => (/^\d{4}-\d\d-\d\d$/.test(c) ? short(c) : c))), `The end of ${f.file}`)),
         row(state.caught ? null : el("button", { type: "button", class: "btn small", "aria-label": `Send this one back: ${f.label}`, onclick: () => pick(f.name) }, "Send this one back"),
           el("button", { type: "button", class: "btn small secondary", "aria-label": `See all of it: ${f.label}`, onclick: () => peek(f.label, inside.heads, inside.rows, () => { const t = state.texts[f.name]!; download(f.file, t, type); }, Infinity) }, "See all of it")));
@@ -29,16 +29,28 @@ export function filesScreen(o: { launch: Launch; files: FileTable[]; run: Run; b
     const again = (n: number) => void o.land(n).then((next) => { if (next) draw(next, true); }, (e: unknown) => out.replaceChildren(el("p", { class: "problem", role: "alert" }, e instanceof Error ? e.message : String(e))));
     const why = (name: string): Check[] => { const c = see(name).checks; return c.some((x) => x.status === "fail") ? c.filter((x) => x.status === "fail") : c.slice(0, 1); };
     out.replaceChildren(
-      title(right ? "All three are right." : state.caught ? "Found it." : "Three files landed. One is wrong."),
+      title(right ? "All three pass." : state.caught ? "Found it." : "Three files landed. One is wrong."),
+      who(["person", "gets the files"], ["rule", "checks each one"]),
       right ? el("p", { class: "lede" }, "Now they can go in one report.") : state.caught ? checkList(why(wrong!)) : el("p", { class: "lede" }, o.problem),
       right ? row(button(`See what ${launch.partner} gets`, o.done), state.next < MISTAKES.length ? button("Hide another mistake", () => again(state.next), "btn secondary") : null) : state.caught ? row(button(wrong === QUERY ? "Run the queries again" : `Get the right one from ${launch.partner}`, () => again(-1)))
         : state.picked ? el("div", {}, el("p", { class: "tried" }, el("strong", {}, "Not that one. "), "It passes every check.")) : "",
+      right ? carries(launch) : "",
       el("ul", { class: "landing" }, ...landed.map(card)),
       right || state.caught ? "" : row(button("I can't tell. Check them for me", () => pick(wrong!), "btn secondary")));
-    if (focus) { o.changed(); o.say(right ? "All three files are right." : !state.picked ? "Three files landed. One is wrong." : state.caught ? `Wrong file found: ${why(wrong!)[0]!.label}` : "Not that one. It passes every check."); (state.caught || right ? out.querySelector<HTMLElement>(".actions .btn") : out.querySelector<HTMLElement>(".landed:not(.ok) .btn"))?.focus(); }
+    if (focus) { o.changed(); o.say(right ? "All three files pass." : !state.picked ? "Three files landed. One is wrong." : state.caught ? `Wrong file found: ${why(wrong!)[0]!.label}` : "Not that one. It passes every check."); (state.caught || right ? out.querySelector<HTMLElement>(".actions .btn") : out.querySelector<HTMLElement>(".landed:not(.ok) .btn"))?.focus(); }
   };
   draw(o.box);
   return [out];
+}
+
+/** What this launch shares with the first one, and what is different. The pilot skips the steps it shares, so this is where a visitor sees them. */
+export function carries(launch: Launch): HTMLElement {
+  const same = ["Work out what connects", "AI writes the queries", "A person runs them", "A bad file stops the report"];
+  const changed = [["Goes in", "Website clicks and store totals", "A PDF, a CSV and query results"], ["Reads it", "Our own teams", `${launch.partner}, and us`]];
+  return el("section", { class: "carries", "aria-labelledby": "carries-h" }, el("h3", { id: "carries-h" }, "Same process, different launch"),
+    el("ul", { class: "same" }, ...same.map((s) => el("li", {}, el("span", { class: "tick", "aria-hidden": "true" }, "="), s))),
+    el("p", { class: "hint" }, "The first three were done for you here."),
+    sheetTable(["What changed", "The game launch", "The partner pilot"], changed, "What changed"));
 }
 
 /** Columns by day. Only the highest, every day that ties for it, and the newest are labeled; the rest are in the drilldown. */
@@ -68,6 +80,7 @@ export function sendScreen(o: { launch: Launch; report: Report; ledger: Ledger; 
   };
   return [
     el("nav", { class: "versions flip", "aria-label": "Versions" }, el("ul", {}, ...o.outputs.map((v) => el("li", {}, el("a", { href: o.href(v.id), ...(v === here ? { "aria-current": "page" } : {}), onclick: (e) => { e.preventDefault(); if (v !== here) o.flip(v.id); } }, v.label)))), el("p", { class: "hint" }, here.who)),
+    who(["rule", "worked out every number"]),
     el("div", { class: `sheet copy ${o.inside ? "ours" : ""}` },
       title(report.headline),
       el("p", { class: "voice" }, report.might),
@@ -78,7 +91,7 @@ export function sendScreen(o: { launch: Launch; report: Report; ledger: Ledger; 
       el("section", { class: "findings" }, ...others.map((g) => el("details", { class: "finding-row" }, el("summary", {}, el("h3", {}, g.title)), gridTable(g, ledger, num), el("p", { class: "hint" }, g.note))),
         o.inside ? el("details", { class: "finding-row" }, el("summary", {}, el("h3", {}, "Dig in by day and channel")), ...o.drill()) : null),
     ),
-    el("section", { class: "send" }, row(button(`Send this to ${partner}`, send)), sent),
+    el("section", { class: "send" }, who(["person", "decides what to send"], ["rule", "stops anything that stays inside"]), row(button(`Send this to ${partner}`, send)), sent),
     o.ending(),
   ];
 }

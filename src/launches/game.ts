@@ -205,6 +205,8 @@ GROUP BY p.buyer_id` } },
 interface Source { name: string; people: Entry; links: Entry; rate: Entry }
 const part = (some: Entry, all: Entry): Part => ({ part: some.value, all: all.value });
 const names = (xs: { name: string }[]) => xs.map((x) => x.name).join(" and ").replace(/ and (?=.* and )/g, ", ");
+/** The rate by source always carries this. */
+const GAP = "Each source reaches different people, so this is a gap, not a cause.";
 /** Which source is best, counted three ways. Each verdict is worked out from the numbers and says so when luck could explain the lead. */
 function bySource(sources: Source[], untracked: { people: Entry }[]): { picture: Compare; lead: Lead } {
   const order = (key: "links" | "people" | "rate") => [...sources].sort((a, b) => b[key].value - a[key].value);
@@ -219,10 +221,10 @@ function bySource(sources: Source[], untracked: { people: Entry }[]): { picture:
       title: "Which source brings people to a store?", follow: busy.name,
       ways: [
         { id: "links", label: "Clicks on our links", bars: bars(links, "links"), verdict: verdict(topLinks, "got the most."), then: "But a click on a link isn't a visit to a store." },
-        { id: "people", label: "People who reached a store", bars: bars(people, "people"), verdict: verdict(topPeople, "brought the most."), then: topPeople.length > 1 ? "Luck could explain the gap, so this can't pick one." : "But it may only bring more because more people clicked." },
-        { id: "rate", label: "Out of 100 clicks", bars: bars(rate, "rate"), verdict: `${verdict(topRate, "did best.")}${last ? ` ${busy.name} came last.` : ""}`, then: `Look closer at ${last ? busy.name : names(topRate)} first. This leaves out cost, which we only have for the ads.` },
+        { id: "people", label: "People who went to a store", bars: bars(people, "people"), verdict: verdict(topPeople, "brought the most."), then: topPeople.length > 1 ? "Luck could explain the gap, so this can't pick one." : "But it may only bring more because more people clicked." },
+        { id: "rate", label: "Out of 100 clicks", bars: bars(rate, "rate"), verdict: `${verdict(topRate, "did best.")}${last ? ` ${busy.name} came last.` : ""}`, then: `Look closer at ${last ? busy.name : names(topRate)} first. This leaves out cost, which we only have for the ads. ${GAP}` },
       ],
-      note: `The thin line is how far luck alone could move a number, 19 times out of 20.${untracked.length ? ` Another ${untracked.map((u) => u.people.text).join(" and ")} people reached a store with no tracked source.` : ""}`,
+      note: `The thin line is how far luck alone could move a number, 19 times out of 20.${untracked.length ? ` Another ${untracked.map((u) => u.people.text).join(" and ")} people went to a store with no tracked source.` : ""}`,
     },
     lead: {
       id: "sources", label: last ? `${busy.name} brought the most clicks, but the fewest people per click` : topRate.length > 1 ? "No source clearly does best per click" : `${topRate[0]!.name} does best per click`,
@@ -358,7 +360,7 @@ export const game: Kit = {
   ],
   words: {
     name: "The game launch", question: "Which stores are people heading to?",
-    problem: "Our website sees who clicks through to a store to pre-order the game. The stores report what they sold. Nobody can match the two.",
+    problem: "Our website sees who clicks through to a store to pre-order the game. The stores report what they sold. Nobody can match the two. QueryForge works out what still lines up, then builds a checked report.",
     connect: "Clicks and pre-orders never meet.", emailSubject: "Pre-order update", emailUnknown: "which of our clicks turned into pre-orders. The stores don't share that.",
   },
 };

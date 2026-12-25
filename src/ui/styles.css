@@ -58,6 +58,11 @@ footer { max-width: 860px; margin: 0 auto; padding: 8px 20px 30px; color: var(--
 
 .stage { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--ink); border-radius: var(--radius); padding: 24px 28px; }
 @media (max-width: 520px) { main { padding: 12px; } .stage { padding: 18px 16px; } }
+/* Who does what on this step. */
+.doers { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 14px; font-size: 16px; }
+.doers b { display: inline-block; margin-right: 2px; padding: 0 7px; border-radius: 3px; background: var(--line); font-size: 15px; font-weight: 700; white-space: nowrap; }
+.doers .ai { background: var(--accent-soft); color: var(--accent); }
+.doers .rule { background: var(--pass-bg); color: #0b4a28; }
 .launches { list-style: none; display: flex; gap: 8px; margin: 0 0 18px; padding: 0; }
 .launches li > * { display: inline-block; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent); font-size: 16px; font-weight: 600; text-decoration: none; color: var(--accent); }
 .launches [aria-current] { background: var(--ink); border-color: var(--ink); color: #fff; }
@@ -211,6 +216,10 @@ dialog.receipt::backdrop { background: rgb(20 19 17 / 0.55); }
 .versions a:hover { text-decoration: underline; }
 .versions [aria-current] { color: var(--ink); border-color: var(--sun); }
 
+/* What the second launch shares with the first, and what it doesn't. */
+.carries { margin: 26px 0; }
+.same { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; }
+.same li { padding: 5px 12px; border-radius: 6px; background: var(--pass-bg); color: #0b4a28; font-weight: 600; font-size: 16px; }
 .trend { margin-top: 32px; }
 .trend h3 { font-size: 18px; font-weight: 600; color: var(--muted); }
 .days { display: flex; align-items: flex-end; gap: 3px; height: 96px; margin-top: 10px; border-bottom: 1px solid #757f8f; }

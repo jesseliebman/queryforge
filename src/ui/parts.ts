@@ -4,6 +4,10 @@ import { type Child, el, scroller } from "./dom";
 /** The small pieces every screen is made of. */
 /** A word with a hyphen stays on one line. */
 export const title = (text: string) => el("h2", { class: "finding" }, ...text.split(/(\w+-\w+)/).map((t, i) => (i % 2 ? el("span", { class: "whole" }, t) : t)));
+const DOERS = { ai: "AI", rule: "A rule", person: "A person" };
+export type Doer = [keyof typeof DOERS, string];
+/** Who does what on this step, in a few words. AI's part is always said to be done ahead, because nothing here is live. */
+export const who = (...parts: Doer[]) => el("p", { class: "doers" }, ...parts.map(([d, does]) => el("span", {}, el("b", { class: d }, DOERS[d]), ` ${does}`)));
 export const button = (text: string, onclick: () => void, cls = "btn") => el("button", { type: "button", class: cls, onclick }, text);
 export const row = (...kids: Child[]) => el("div", { class: "actions" }, ...kids);
 

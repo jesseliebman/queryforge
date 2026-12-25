@@ -275,6 +275,13 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 - **Limit:** giving every loose person to the rival is the worst case, so it will sometimes hold back a true winner.
 - **Cost:** finishing the level isn't in the channel table any more. It pushed the rate off a phone's screen. The drilldown still has it for each channel.
 
-## ADR-055: A question the data can answer, and a count that isn't final
+## ADR-055: Say who acts, and what carries over
+- The first screen gave the problem but not what the app does about it. One sentence now says what comes out.
+- Only the footer mentioned AI. Each step now has a few words on who acts: AI, a rule or a person. AI's part is in the past tense, because nothing here is live. They replace the lines they repeat where they can.
+- The pilot skips the steps it shares with the game, so a visitor couldn't see they were shared. A small picture shows what stayed the same and what changed, once the files pass. Rejected: putting it first, where it would push the files down, and going back to six steps (ADR-053).
+- Files are said to pass, not to be right. The checks can't know that a number is true.
+- Comparing sources per click now says it's a gap, not a cause, as the pilot and the ads team's version already did.
+
+## ADR-056: A question the data can answer, and a count that isn't final
 - "Which source would you put more into?" needs a cost for every source, and only the ads have one. It now asks which source brings people to a store. ADR-051's three ways of counting and its twist are the same.
 - Some of the pilot's players go to a store the day after they start, so the newest ones haven't had their chance. The page, the drilldown and the email now say so. Rejected: leaving the last day out, because the week would no longer match Skyhoof's.

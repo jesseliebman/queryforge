@@ -67,7 +67,7 @@ describe("which source is best, counted three ways", () => {
     expect(c.follow).toBe("Social ads");
     // Only the ads have a cost, so nothing here says where to put money.
     expect([c.title, ...c.ways.map((w) => w.then)].join(" ")).not.toMatch(/put more|put in more/i);
-    expect(c.ways[2]!.then).toBe("Look closer at Social ads first. This leaves out cost, which we only have for the ads.");
+    expect(c.ways[2]!.then).toBe("Look closer at Social ads first. This leaves out cost, which we only have for the ads. Each source reaches different people, so this is a gap, not a cause.");
     expect(c.ways.map((w) => w.verdict)).toEqual(["Social ads got the most.", "Creator videos and Social ads are too close to call.", "Email did best. Social ads came last."]);
     expect(c.ways.map((w) => w.bars.findIndex((b) => b.label === c.follow))).toEqual([0, 1, 4]);
   });
@@ -103,6 +103,11 @@ describe("no claim from a gap luck could make", () => {
     const starts = (n: number) => withRows((r) => { let left = n; for (const x of r.level_by_channel!) if (x.day! > "2026-05-17") { x.started = "0"; if (left) { x.started = String(left); left = 0; } } let day = n; for (const x of r.starts_by_day!) if (x.day! > "2026-05-17") { x.people = String(day); day = 0; } }, pilotResults, pilot).report.grids[0]!.title;
     // 767 the week before: luck reaches from 693 to 845.
     expect([starts(845), starts(846), starts(693), starts(692)]).toEqual(["About as many people started last week as the week before", "More people started last week", "About as many people started last week as the week before", "Fewer people started last week"]);
+  });
+  it("the biggest device isn't said to click through most when luck could explain it", () => {
+    const by = (r: Results, d: string) => r.people_by_device!.find((x) => x.device === d)!;
+    const { report } = withRows((r) => { Object.assign(by(r, "Phone"), { people: "1800" }); Object.assign(by(r, "Computer"), { people: "700" }); Object.assign(by(r, "Tablet"), { people: "100" }); });
+    expect(report.grids[0]!.title).toBe("Most people visit on a phone. No device clearly does better.");
   });
   it("the pilot's channels", () => {
     expect(pilot.report(pilotResults).report.grids[1]!.title).toBe("Over all three weeks, Social ads brought the most people. People from Email went to a store more often.");
@@ -140,4 +145,8 @@ describe("no claim from a gap luck could make", () => {
     // 30 people came on links with no campaign. Give them to Space fans and the gap is gone.
     expect(adsDrill.make(results, { ...adsDrill.start, only: "Social ads" }).headline).not.toMatch(/costs least/);
   });
+});
+
+it("the picture never calls a source's rate a cause, whoever leads", () => {
+  for (const change of [() => {}, (r: Results) => set(r, "Social ads", 1500), (r: Results) => set(r, "Email", 185)]) expect(withRows(change).report.compare!.ways[2]!.then).toMatch(/a gap, not a cause\.$/);
 });
