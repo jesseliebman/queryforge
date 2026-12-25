@@ -908,6 +908,77 @@ test.describe("who stays, and who pays? (AC-101)", () => {
   });
 });
 
+test.describe("what would a player have to cost? (AC-102)", () => {
+  const HASH = `/#q=${encodeURIComponent(HERO.question)}&meaning=retention_d90`;
+  const box = (page: Page, c: string) => page.getByRole("textbox", { name: `Your cost per player for ${c}, in dollars` });
+  for (const width of [320, 345, 390, 1280])
+    test(`the visitor's own costs, by keyboard, at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(HASH);
+      const cost = page.locator("#cost");
+      const verdict = page.locator("#cost-verdict");
+      await expect(cost.getByRole("textbox")).toHaveCount(5); // none for the channel with 18 players
+      for (const b of await cost.getByRole("textbox").all()) { await expect(b).toHaveValue(""); expect(await b.getAttribute("placeholder")).toBeNull(); }
+      await expect(cost).not.toContainText(/\$\d/);
+      await expect(cost).toContainText("This data has no costs.");
+      await expect(cost).toContainText("Type yours, per player.");
+      await expect(cost.locator("li").last()).toHaveText("Podcast 18 playersToo few players to work it out.");
+      await audit(page);
+
+      await box(page, "TV Show").focus();
+      await page.keyboard.type("6");
+      await expect(verdict).toHaveText("Type one more to compare.");
+      for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+      await expect(box(page, "Social Ads")).toBeFocused();
+      await page.keyboard.type("4");
+      await expect(verdict).toHaveText("Your numbers: TV Show wins.");
+      await expect(cost.locator("li").first()).toContainText("$9.95 per player kept");
+      // The flip is where the page says it is.
+      const ads = cost.locator("li").nth(4);
+      const limit = Number((await ads.locator(".cost-wins").innerText()).match(/^Wins under \$([\d.]+) a player\.$/)![1]);
+      await box(page, "Social Ads").fill((limit - 0.01).toFixed(2));
+      await expect(verdict).toHaveText("Your numbers: Social Ads wins.");
+      await box(page, "Social Ads").fill((limit + 0.01).toFixed(2));
+      await expect(verdict).toHaveText("Your numbers: too close to call.");
+      await box(page, "Social Ads").press("Tab");
+      await expect(status(page)).toHaveText("Your numbers: too close to call.");
+
+      await box(page, "Friend Invite").fill("4,50");
+      await expect(box(page, "Friend Invite")).toHaveAttribute("aria-invalid", "true");
+      await expect(cost).toContainText("Type a number, like 4.50.");
+      for (const c of ["TV Show", "App Store Search", "Friend Invite", "Movie Trailer", "Social Ads"]) await box(page, c).fill("1,000,000");
+      await page.locator("#cost-table > summary").press("Enter");
+      await expect(page.locator("#cost-table tbody tr")).toHaveCount(6);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await audit(page);
+    });
+
+  test("costs stay out of the address, the record and storage, and a reload starts empty", async ({ page }) => {
+    await page.goto(HASH);
+    const url = page.url();
+    await box(page, "TV Show").fill("7.77");
+    await box(page, "Social Ads").fill("0");
+    await expect(page.locator("#cost-verdict")).toHaveText("Your numbers: Social Ads wins.");
+    await expect(page.locator("#cost li").first()).toContainText("Can't win at these costs.");
+    expect(page.url()).toBe(url);
+    expect(await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length)).toBe(0);
+    await openEvidence(page);
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.locator("#dl-json").click()]);
+    expect(readFileSync(await dl.path(), "utf8")).not.toContain("7.77");
+    await page.reload();
+    await expect(box(page, "TV Show")).toHaveValue("");
+  });
+
+  test("it's there for who stays and who pays by channel, and nowhere else", async ({ page }) => {
+    for (const [hash, n] of [[`q=${encodeURIComponent(HERO.question)}&meaning=paid_retention_d90`, 1], [`q=${encodeURIComponent(HERO.question)}&meaning=retention_d30`, 1], ["q=" + encodeURIComponent(STILL_PAYING), 0], ["q=" + encodeURIComponent(PAYING_WITHOUT_PASSES), 0], ["q=" + encodeURIComponent(EXAMPLES[1]!.question), 0], ["q=" + encodeURIComponent(EXAMPLES[2]!.question), 0]] as const) {
+      await page.goto("about:blank");
+      await page.goto("/#" + hash);
+      await expect(page.locator("#answer")).toBeVisible();
+      await expect(page.locator("#cost"), hash).toHaveCount(n);
+    }
+  });
+});
+
 test.describe("the first screen says whose demo it is (AC-95)", () => {
   for (const [width, height] of [[345, 740], [390, 844]] as const)
     test(`the line, the case study and the first button all show at ${width}px, and on a shared link`, async ({ page }) => {

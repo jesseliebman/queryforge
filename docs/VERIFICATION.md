@@ -52,6 +52,7 @@ A second test completes the same journey with the keyboard alone (Tab and Enter;
 | AC-99 | Met | unit test recounts both clues for every channel and month from the raw rows and meets every wording; E2E: TV Show in February |
 | AC-100 | Met | unit tests: every month for everyone and for each channel against the written answer and the raw rows, and the edge of the bar against the rule; E2E at 320, 345, 390 and 1280px: labels, drawn position, shape, table and axe |
 | AC-101 | Met | unit tests against raw rows, the reversal (AC-85) and the result without passes (AC-94); E2E at 320, 345, 390 and 1280px: counts, the small channel, the switch by keyboard, reload, a shared link, Back and axe |
+| AC-102 | Met | unit tests: reading costs, the arithmetic against raw rows, the flip one cent either side of the limit, zero, blank, ties and the largest cost; E2E at 320, 345, 390 and 1280px by keyboard with axe, and nothing kept after a reload |
 | AC-51 | Met | typecheck, unit, build and E2E pass locally; CI runs them on every pull request |
 | AC-52 | Met | README, ARCHITECTURE, DECISIONS (ADR-012..018) and this log updated |
 

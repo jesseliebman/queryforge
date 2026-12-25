@@ -17,7 +17,8 @@ import { MIN_SAMPLE } from "../core/validate";
 import type { Check, ExecutionOutcome, QueryResult, QuerySpec } from "../core/types";
 import { EXAMPLES, PAYING_WITHOUT_PASSES, STILL_PAYING, STILL_PLAYING } from "./examples";
 import { el, scroller, type Child } from "./dom";
-import { monthsPicture, playPayPicture } from "./pictures";
+import { costPerKept } from "../core/cost";
+import { costPicture, monthsPicture, playPayPicture } from "./pictures";
 import { decodeRoute, encodeRoute, MAX_QUESTION, type Route } from "./route";
 
 const rows = generatePlayers();
@@ -494,6 +495,15 @@ function everyChannel(): HTMLElement {
   return playPayPicture((freeOnly) => bothMeasures(rows, registry, freeOnly), route.kind === "question" && !!route.freeOnly, flip);
 }
 
+/** Who stays or who pays, for every channel and every player: the answers that end with "find the cost". */
+const asksForCost = (spec: QuerySpec) => spec.metrics.length === 1 && [PLAYING, PAYING, "retention_d30"].includes(spec.metrics[0]!) && spec.dimensions.join() === "channel" && !spec.filters.length;
+
+/** Uses the rates in the result on screen, so the evidence below covers them. */
+function whatItCosts(spec: QuerySpec, r: QueryResult): HTMLElement {
+  const metric = spec.metrics[0]!;
+  return costPicture(plainName(registry.byId.get(metric)!).toLowerCase(), (costs) => costPerKept(r.rows, metric, costs), (summary) => { statusEl.textContent = summary; });
+}
+
 const DIG_LABEL = "See the evidence";
 
 function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: QuerySpec, outcome: ExecutionOutcome, brief: DecisionBrief): HTMLElement[] {
@@ -514,7 +524,8 @@ function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: Quer
     ),
   );
   const answer = state.passFree ? renderPassFree(x, state.passFree) : state.comparison ? renderComparison(x, state.comparison) : renderAnswer(x, spec);
-  return state.comparison ? [answer, everyChannel(), dig] : [answer, dig];
+  if (state.comparison) return [answer, everyChannel(), dig];
+  return asksForCost(spec) ? [answer, whatItCosts(spec, r), dig] : [answer, dig];
 }
 
 /** The three limits in the record (`dontKnow`), said short. */

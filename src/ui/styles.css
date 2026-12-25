@@ -428,3 +428,8 @@ pre.sql { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; pad
 .choose { margin: 6px 0 0; padding-left: 20px; } .every-channel h3 { margin-top: 12px; }
 @media (max-width: 720px) { .every-channel { padding: 16px; } .mo { padding-inline: 10px; } .both { padding: 12px; } .mo-row, .both-line { gap: 8px; } }
 @media (forced-colors: active) { .mo-range, .mo-dot, .both-bar, .both-range { forced-color-adjust: none; } }
+
+/* The visitor's own costs. */
+.picture > p { margin: 0; } .cost-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .cost-box { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.cost-box input { width: 7.5em; min-height: 44px; padding: 8px 10px; border: 1.5px solid var(--ink); border-radius: 8px; background: #fff; text-align: right; font-variant-numeric: tabular-nums; } .cost-box input[aria-invalid] { border-color: var(--fail); border-width: 2.5px; }
+.cost-out { font-size: 0.95rem; } .cost-out .both-track { display: block; margin: 8px 0 4px; } .cost-out .both-bar { background: var(--accent); } .cost-out small { display: inline-block; font-size: 0.95rem; color: var(--muted); } .cost-problem { color: var(--fail); font-weight: 500; } #cost .verdict { font-weight: 500; margin-top: 10px; }

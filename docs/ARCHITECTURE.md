@@ -32,7 +32,8 @@ manual builder ──────────────────► QuerySp
 | `compare.ts` | The leader under each meaning of "stick around", measured both ways, then paying among free players only. Returns nothing if the leader does not change |
 | `nearest.ts` | Questions close to a refused one. They are offered as buttons, never run in its place |
 | `frame.ts` | The And / But / So frame, and the plain reason a blocked query was not run |
-| `src/ui/pictures.ts` | The 12-month picture and the every-channel picture. Draws what `causal.ts` and `compare.ts` return, and decides nothing |
+| `src/core/cost.ts` | Reads a typed cost and divides it by the share kept. Holds no cost of its own |
+| `src/ui/pictures.ts` | The 12-month, every-channel and cost pictures. Draws what `causal.ts`, `compare.ts` and `cost.ts` return, and decides nothing |
 | `src/ui/dom.ts` | The small element helper. Text only, never HTML |
 | `src/ui/route.ts` | Reads and writes the address. Anything it can't read becomes the start screen |
 | `audit.ts` | Audit record, Markdown rendering, replay against regenerated data, tamper detection |

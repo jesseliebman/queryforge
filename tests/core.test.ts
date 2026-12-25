@@ -4,6 +4,7 @@ import { buildBrief } from "../src/core/brief";
 import { buildExecutive, cohortComposition } from "../src/core/executive";
 import { blockedReason } from "../src/core/frame";
 import { bothMeasures, compareMeanings, withoutPasses } from "../src/core/compare";
+import { costPerKept, MOST, readCost } from "../src/core/cost";
 import { nearestCauseQuestions } from "../src/core/nearest";
 import { analyzeCausal, chanceRange, monthlyPicture, monthVerdict } from "../src/core/causal";
 import { AS_OF, DEFAULT_SEED, daysUntilAsOf, generatePlayers } from "../src/core/data";
@@ -1049,6 +1050,64 @@ describe("AC-101 playing against paying, every channel", () => {
     expect(free.mostPlaying).toBe("TV Show");
     expect(free.mostPaying).toBeUndefined(); // TV Show 16 to 21 overlaps App Store Search 14 to 17
     expect(bothMeasures([], registry, false)).toEqual({ rows: [] });
+  });
+});
+
+describe("AC-102 what a player would have to cost", () => {
+  const M = "retention_d90";
+  const rates = runQuery(spec({ metrics: [M], dimensions: ["channel"] }), rows, registry).result!.rows;
+  const row = (a: ReturnType<typeof costPerKept>, label: string) => a.rows.find((r) => r.label === label)!;
+  it("reads costs, and never guesses at one it isn't sure of", () => {
+    for (const [t, v] of [["4", 4], ["$4.50", 4.5], [" 1,250.5 ", 1250.5], ["0", 0], ["0.00", 0], [".75", 0.75], ["1,000,000", MOST]] as const) expect(readCost(t), t).toEqual({ kind: "cost", value: v });
+    for (const t of ["", "   "]) expect(readCost(t)).toEqual({ kind: "blank" });
+    for (const t of ["4,50", "-3", "abc", "1e3", "4.555", "$", ".", "1.2.3", "Infinity", "NaN", "12,34,567", "5 6"]) expect(readCost(t), t).toMatchObject({ kind: "problem", message: "Type a number, like 4.50." });
+    for (const t of ["1000000.01", "99999999999999"]) expect(readCost(t), t).toMatchObject({ kind: "problem", message: "Use $1,000,000 or less." });
+  });
+  it("divides the typed cost by the share kept, counted from the raw rows", () => {
+    const a = costPerKept(rates, M, { "TV Show": 6, "Social Ads": 2 });
+    for (const [label, cost] of [["TV Show", 6], ["Social Ads", 2]] as const) {
+      const old = rows.filter((x) => x.channel === label && x.mature_d90 === 1);
+      const kept = old.filter((x) => x.active_d90 === 1).length;
+      expect(row(a, label).perKept).toBeCloseTo((cost * old.length) / kept, 3);
+      const [lo, hi] = wilson(kept, old.length);
+      expect(row(a, label).range![0]).toBeCloseTo(cost / hi, 3);
+      expect(row(a, label).range![1]).toBeCloseTo(cost / lo, 3);
+    }
+    expect(a).toMatchObject({ typed: 2, winner: "Social Ads" });
+    expect(row(a, "Movie Trailer").perKept).toBeUndefined();
+  });
+  it("assumes no cost: nothing typed gives no numbers, and one cost names no winner", () => {
+    const none = costPerKept(rates, M, {});
+    expect(none.typed).toBe(0);
+    for (const r of none.rows) expect([r.cost, r.perKept, r.range, r.winsUnder]).toEqual([undefined, undefined, undefined, undefined]);
+    const one = costPerKept(rates, M, { "TV Show": 5 });
+    expect(one.winner).toBeUndefined();
+    expect(row(one, "TV Show").winsUnder).toBeUndefined();
+    expect(row(one, "Social Ads").winsUnder).toBeGreaterThan(0); // what ads would have to cost to beat it
+  });
+  it("flips the winner exactly where it says it does, for every channel and size of cost", () => {
+    const labels = rates.filter((r) => r.n >= 30).map((r) => r.dims.channel!);
+    for (const base of [0.5, 5, 80, 1000, MOST]) for (const label of labels) {
+      const costs = Object.fromEntries(labels.map((l, i) => [l, base * (1 - i * 0.07)]));
+      const limit = row(costPerKept(rates, M, costs), label).winsUnder!;
+      expect(costPerKept(rates, M, { ...costs, [label]: limit - 0.01 }).winner, `${label} under ${limit}`).toBe(label);
+      expect(costPerKept(rates, M, { ...costs, [label]: limit + 0.01 }).winner, `${label} over ${limit}`).not.toBe(label);
+    }
+  });
+  it("handles zero, ties and the largest cost", () => {
+    const free = costPerKept(rates, M, { "TV Show": 0, "Social Ads": 3 });
+    expect(free.winner).toBe("TV Show");
+    expect(row(free, "TV Show").perKept).toBe(0);
+    expect(row(free, "Social Ads").winsUnder).toBe(0); // nothing beats free
+    expect(costPerKept(rates, M, { "TV Show": 0, "Social Ads": 0 }).winner).toBeUndefined();
+    const big = costPerKept(rates, M, Object.fromEntries(rates.map((r) => [r.dims.channel!, MOST])));
+    expect(big.winner).toBe("TV Show");
+    for (const r of big.rows.filter((x) => !x.few)) expect(Number.isFinite(r.perKept) && Number.isFinite(r.range![1])).toBe(true);
+  });
+  it("gives no number for the channel with 18 players, even when a cost is passed in", () => {
+    const a = costPerKept(rates, M, { Podcast: 1, "TV Show": 5 });
+    expect(a.rows.at(-1)).toEqual({ label: "Podcast", n: 18, few: true });
+    expect(a.typed).toBe(1);
   });
 });
 

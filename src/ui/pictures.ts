@@ -1,9 +1,10 @@
 import type { BothMeasures, MeaningCell } from "../core/compare";
 import { monthVerdict, type MonthPoint } from "../core/causal";
+import { readCost, type CostAnswer, type CostRow } from "../core/cost";
 import { el, scroller } from "./dom";
 
 /*
- * Two pictures, drawn with plain elements. Every value is also written as text in the row, so neither needs a legend,
+ * Three pictures, drawn with plain elements. Every value is also written as text in the row, so neither needs a legend,
  * colour or hovering. The drawn part of each row is hidden from screen readers, which read the words.
  */
 const whole = (v: number) => v.toLocaleString("en-US");
@@ -86,4 +87,73 @@ export function playPayPicture(measure: (freeOnly: boolean) => BothMeasures, sta
     el("h2", { id: "both-h" }, "Who stays, and who pays?"),
     el("label", { class: "switch" }, box, "Leave out prepaid passes"),
     body);
+}
+
+const money = (v: number) => v.toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+/**
+ * What would a player have to cost? The boxes start empty and the numbers are the visitor's. They live in the boxes
+ * and nowhere else: not in the address, the record or storage.
+ */
+export function costPicture(kept: string, work: (costs: Record<string, number | undefined>) => CostAnswer, say: (summary: string) => void): HTMLElement {
+  const costs: Record<string, number | undefined> = {};
+  const verdict = el("p", { class: "verdict", id: "cost-verdict" });
+  const tableHost = el("div", {});
+  const wins = (r: CostRow) => (r.winsUnder === undefined ? "" : r.winsUnder > 0 ? `Wins under ${money(r.winsUnder)} a player.` : "Can't win at these costs.");
+  const rows = work(costs).rows.map((r, i) => {
+    const id = `cost-${i}`;
+    const out = el("div", { class: "cost-out", id: `${id}-out` });
+    const who = [el("strong", {}, r.label), ` ${whole(r.n)} players`];
+    if (r.few) return { label: r.label, out, item: el("li", {}, el("div", { class: "both-who" }, ...who), el("div", { class: "both-few" }, "Too few players to work it out.")) };
+    const box = el("input", { type: "text", inputmode: "decimal", autocomplete: "off", id, maxlength: "14", "aria-label": `Your cost per player for ${r.label}, in dollars`, "aria-describedby": `${id}-out`,
+      oninput: () => {
+        const t = readCost(box.value);
+        costs[r.label] = t.kind === "cost" ? t.value : undefined;
+        problems[r.label] = t.kind === "problem" ? t.message : undefined;
+        if (t.kind === "problem") box.setAttribute("aria-invalid", "true"); else box.removeAttribute("aria-invalid");
+        draw();
+      },
+      onchange: () => say(problems[r.label] ?? verdict.textContent!) });
+    return { label: r.label, out, item: el("li", {}, el("div", { class: "cost-top" }, el("div", { class: "both-who" }, ...who), el("span", { class: "cost-box" }, el("span", { "aria-hidden": "true" }, "$"), box)), out) };
+  });
+  const problems: Record<string, string | undefined> = {};
+  function draw() {
+    const a = work(costs);
+    const max = Math.max(...a.rows.map((r) => r.range?.[1] ?? 0)) || 1;
+    const pct = (v: number) => `${((v / max) * 100).toFixed(2)}%`;
+    verdict.textContent =
+      a.typed === 0 ? "Type a cost for two or more."
+        : a.typed === 1 ? "Type one more to compare."
+          : `Your numbers: ${a.winner ? `${a.winner} wins.` : "too close to call."}`;
+    for (const { label, out } of rows) {
+      const r = a.rows.find((x) => x.label === label)!;
+      const problem = problems[label];
+      out.replaceChildren(...[
+        problem && el("div", { class: "cost-problem" }, problem),
+        r.perKept !== undefined && r.range && el("div", {}, el("span", { class: "both-track", "aria-hidden": "true" }, el("span", { class: "both-bar", style: `width:${pct(r.perKept)}` }), el("span", { class: "both-range", style: `left:${pct(r.range[0])};width:${pct(r.range[1] - r.range[0])}` })),
+          el("span", { class: "both-value" }, `${money(r.perKept)} per player kept`), " ", el("small", {}, `${money(r.range[0])} to ${money(r.range[1])}`)),
+        wins(r) && el("div", { class: "cost-wins" }, wins(r)),
+      ].filter((x): x is HTMLDivElement => !!x));
+    }
+    const open = tableHost.querySelector("details")?.open ?? false;
+    tableHost.replaceChildren();
+    if (!a.typed) return;
+    const table = asTable("cost-table", "Your costs, and what each player kept costs", ["Channel", "Your cost", "Per player kept", "Likely range", "Wins under"],
+      a.rows.map((r) => (r.few ? [r.label, "Too few", "Too few", "Too few", "Too few"]
+        : [r.label, r.cost === undefined ? "Not typed" : money(r.cost), r.perKept === undefined ? "n/a" : money(r.perKept), r.range ? `${money(r.range[0])} to ${money(r.range[1])}` : "n/a", r.winsUnder === undefined ? "n/a" : r.winsUnder > 0 ? money(r.winsUnder) : "Can't win"])));
+    table.open = open;
+    tableHost.append(table);
+  }
+  draw();
+  return el("section", { class: "picture every-channel", id: "cost", "aria-labelledby": "cost-h" },
+    el("h2", { id: "cost-h" }, "What would a player have to cost?"),
+    el("p", {}, "This data has no costs."),
+    el("p", {}, "Type yours, per player."),
+    el("p", { class: "pic-note" }, `Kept means ${kept}.`),
+    verdict,
+    el("ul", { class: "both" }, ...rows.map((r) => r.item)),
+    el("p", { class: "pic-note" }, "Lines and small numbers: likely ranges."),
+    el("p", { class: "pic-note" }, "To win, a channel must be clearly cheapest."),
+    el("p", { class: "pic-note" }, "Your numbers aren't saved or shared."),
+    tableHost);
 }

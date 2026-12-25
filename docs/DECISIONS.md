@@ -162,6 +162,12 @@
 - The switch replaces the address instead of adding to history, so Back still leaves the screen in one press.
 - **Cost:** the picture uses four queries, and the evidence and the record still cover one result, as ADR-028 says.
 
+## ADR-037: The visitor brings the cost
+- Answers ended with "find the cost" and stopped. The data still has none, so the visitor types it, and the app only divides by the share kept that is already on screen. The boxes start empty, because an example would be read as a fact.
+- "Wins under" uses the ends of the likely ranges, the rule every other lead uses. So a channel can look cheaper and still be too close to call, and typing one cent under the limit always makes it win.
+- Typed costs may be somebody's real ones. They are an exception to ADR-029: not in the address, so a reload or a shared link starts empty.
+- **Cost:** cheapest per player kept isn't the same as worth it. What a player brings in is still unknown.
+
 ## Later list
 LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; user-defined metrics.
 
