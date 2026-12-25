@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Locator, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 /** Real-browser tests of the production build: the whole launch, the refusals, keyboard use, axe with contrast, reflow and privacy. */
@@ -10,6 +10,8 @@ async function audit(page: Page) {
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
   expect(r.violations.map((x) => `${x.id}: ${x.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }
+/** Inside the screen from left to right, without scrolling a table sideways. */
+const seen = async (cell: Locator) => { const box = (await cell.boundingBox())!, edge = await cell.evaluate((e) => e.closest('[role="region"]')!.getBoundingClientRect().right); expect(box.x + box.width).toBeLessThanOrEqual(edge + 1); };
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 async function toRun(page: Page) { await page.goto("/#step=run"); await press(page, "Paste it for me"); await press(page, "Run"); await expect(page.getByText(/rows. Here are/)).toBeVisible(); }
 
@@ -86,7 +88,7 @@ test("a hunch about device becomes a new metric, a new run and a new section, an
   await press(page, "Add device");
   // One press: it's run, checked, and open in the report.
   await expect(page.locator(".note")).toContainText("Added.");
-  await expect(page.getByRole("heading", { name: "Most people visit on a phone. People on a computer click through more often." })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Most people visit on a phone. A bigger share click through on a computer." })).toBeInViewport();
   await page.goto("/#step=check&add=device");
   await page.locator("#file").setInputFiles({ name: "results.csv", mimeType: "text/csv", buffer: old });
   await expect(page.locator(".check.fail")).toContainText("This file is from a different run");
@@ -99,7 +101,7 @@ test("a hunch about device becomes a new metric, a new run and a new section, an
   await press(page, "Skip the download");
   await press(page, "Use the file you just made");
   await press(page, "See the report");
-  await expect(page.getByRole("heading", { name: "Most people visit on a phone. People on a computer click through more often." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Most people visit on a phone. A bigger share click through on a computer." })).toBeVisible();
   await expect(page.getByLabel("The phone gap")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add device" })).toHaveCount(0);
 });
@@ -182,7 +184,12 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   await expect(h2(page)).toHaveText(/^Last week, \d+ out of 100 people who started the free level/);
   await expect(page.locator(".sheet")).not.toContainText(/ad spend|on ads/i);
   await expect(page.locator(".secret")).toHaveCount(0);
-  await expect(page.locator(".send .doers b")).toHaveText(["A person", "A rule"]);
+  // Two days tie for the highest, and both are named.
+  await expect(page.locator(".marks")).toHaveText("Highest: 123 on May 18 and May 21. Newest: 120 on May 24.");
+  await expect(page.locator(".day.marked")).toHaveCount(3);
+  // The number a finding rests on is on the screen, not off to the side.
+  await unfold(page, "People from Email went to a store more often.");
+  await seen(page.locator(".finding-row[open] tbody tr").first().locator("td").last());
   await look();
   await press(page, "Send this to Skyhoof");
   await expect(page.locator(".send .check.pass")).toContainText("Safe to send to Skyhoof");
@@ -192,7 +199,7 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   // The same page, with what stays inside in yellow. It keeps its place, and it can't be sent.
   await page.evaluate(() => scrollTo(0, 150));
   await page.getByRole("link", { name: "What we see" }).click();
-  await expect(page.locator(".secret")).toHaveCount(8);
+  await expect(page.locator(".secret")).toHaveCount(9);
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(50);
   await expect(page.getByRole("link", { name: "What we see" })).toBeFocused();
   const spend = page.locator(".only-us .number").first(), said = (await spend.textContent())!;
@@ -209,7 +216,9 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   await expect(page.getByRole("button", { name: "All days" })).toBeFocused();
   await press(page, "Week");
   await expect(page.locator(".drill-grid").first().locator("tbody tr")).toHaveCount(3);
+  await expect(page.locator(".card.secret")).toContainText("Ad spend");
   await press(page, "Fan forum");
+  await expect(page.locator(".card", { hasText: "Ad spend" })).toContainText("Can't be split by channel");
   await expect(page.locator(".card", { hasText: "Skyhoof sessions" })).toContainText("Can't be split by channel");
   await page.getByLabel("To", { exact: true }).selectOption("2026-05-06");
   await expect(page.locator(".drill-out")).toBeVisible();
@@ -229,7 +238,7 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   expect(errors).toEqual([]);
 });
 
-for (const width of [1280, 320]) test(`the social team and the ads team each get what they asked for, at ${width}px`, async ({ page }) => {
+for (const width of [1280, 390, 320]) test(`the social team and the ads team each get what they asked for, at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 800 });
   const look = async () => { await audit(page); await fits(page); };
   await page.goto("/#step=report");
@@ -246,6 +255,7 @@ for (const width of [1280, 320]) test(`the social team and the ads team each get
   await expect(h2(page)).toHaveText(/Cometcart/);
   await page.goto("/#step=report&add=social,ads&view=ads");
   await expect(h2(page)).toHaveText("Search by name costs least per person who goes to a store.");
+  await seen(page.locator(".drill-grid tbody tr").first().locator("td").first());
   await press(page, "Ad");
   await expect(page.locator(".few")).toContainText("Too few to read");
   await look();

@@ -16,9 +16,13 @@ Demo: https://jesseliebman.github.io/queryforge/
 5. **Check.** The file is recognized by the stamp inside it, then checked. A failed check stops the report.
 6. **Report.** Press any number to see its formula, source and SQL. Pick what matters, and the email follows.
 
-The game's report also asks which source you'd put more into, and counts it three ways. The one with the most clicks comes last per click. A lead that luck could explain is called too close. When people keep asking, **the build brief** has the sources, joins, rules, checks, definitions and SQL a team would need to automate it.
+The game's report also asks which source you'd put more into, and counts it three ways. The one with the most clicks comes last per click. A lead that luck could explain is called too close.
 
 Each step says who acts: AI, a rule or a person. AI's part was done ahead of time.
+
+The ads team has its own version, with spend. An ad is called cheapest only if it beats every other ad, counting the people whose link had no campaign against it.
+
+**The build brief** is for when people keep asking: the sources, joins, rules, checks, definitions and SQL that a team would need to automate it.
 
 ## The partner pilot
 A second, shorter demo with its own question: **what can we send the partner?** It has two steps.

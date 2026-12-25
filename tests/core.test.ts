@@ -142,8 +142,11 @@ describe("the report", () => {
     expect(gameReport(r).report.headline).toBe("Cometcart gets the most clicks and the most pre-orders.");
   });
   it("adds the device section only when it was asked for", () => {
-    expect(made().report.grids.map((g) => g.title)).toEqual(["The email system counts more clicks than our link tracking does"]);
-    expect(made(deviceCsv, withDevice).report.grids[0]!.title).toBe("Most people visit on a phone. People on a computer click through more often.");
+    expect(made().report.grids.map((g) => g.title)).toEqual(["The email system counts more clicks than link tracking does"]);
+    expect(made(deviceCsv, withDevice).report.grids[0]!.title).toBe("Most people visit on a phone. A bigger share click through on a computer.");
+    // A share, not a count: more of the people who clicked through were on a phone.
+    const went = (d: string) => made(deviceCsv, withDevice).ledger.get(`device.${d}`).value;
+    expect(went("phone")).toBeGreaterThan(went("computer"));
   });
   it("every email draft uses only numbers from the report, and says what we can't tell", () => {
     const { report, ledger } = made(deviceCsv, withDevice);
@@ -183,13 +186,13 @@ describe("other teams ask for more", () => {
     expect(all.get("all.spend").value).toBe(data.ad_spend!.reduce((s, x) => s + Number(x[3]), 0));
     for (const by of adsDrill.by) {
       const page = adsDrill.make(r, { ...everything, by });
-      expect(page.grids[0]!.rows.reduce((s, x) => s + page.ledger.get(x.entries[2]!).value, 0), by).toBe(all.get("all.people").value);
+      expect(page.grids[0]!.rows.reduce((s, x) => s + page.ledger.get(x.entries[1]!).value, 0), by).toBe(all.get("all.people").value);
     }
   });
   it("shows no rate for an ad with too few people, and says who may have come anyway", () => {
     const page = adsDrill.make(r, { ...everything, by: "Ad" }), few = page.grids[0]!.rows.filter((x) => x.few);
     expect(few.length).toBeGreaterThan(0);
-    for (const x of few) expect(x.entries.slice(3)).toEqual(["", ""]);
+    for (const x of few) expect([x.entries[0], x.entries[4]]).toEqual(["", ""]);
     expect(page.headline).toBe("The game's name costs least per person who goes to a store.");
     expect(page.might).toMatch(/without the ad/);
   });

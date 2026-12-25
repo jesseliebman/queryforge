@@ -265,16 +265,19 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 - **Cost:** the pilot no longer shows its SQL steps, takes a visitor's own file, or offers the build brief. The game still does all three.
 - **Limit:** the preview shows the end of each file, so the first two mistakes are easier to spot than in real work.
 
-## ADR-054: Say who acts, what carries over, and only what was counted
+## ADR-054: A finding says exactly what was counted
+- Both demos were read start to finish and every finding was checked against the rows. Some were true of a different number than the one a reader would take from them.
+- "More click through on a computer" was a share. By count, more were on a phone (762 against 689). "Most come from Social ads" was 48%. The pilot's headline was one week and its channel table was three, with nothing to say so.
+- The pilot's ad spend was shown as Social ads' spend. Its source has no channel, so now it can't be split, like Skyhoof's cost. The game's ad spend can be, because its campaigns carry the channel.
+- "Costs least" left out ads with fewer than 30 people and the links with no campaign. Either could hide a cheaper ad. A winner now has to hold against both. Dog lovers no longer beats Space fans, because 30 people with no campaign could close the gap. Search by name still wins.
+- The pilot's weeks now use the chance rule. This replaces the 10% judgment in ADR-043.
+- Next steps no longer assume the cause. "See what gets in the way" is now "see if anything gets in the way".
+- **Limit:** giving every loose person to the rival is the worst case, so it will sometimes hold back a true winner.
+- **Cost:** finishing the level isn't in the channel table any more. It pushed the rate off a phone's screen. The drilldown still has it for each channel.
+
+## ADR-055: Say who acts, and what carries over
 - The first screen gave the problem but not what the app does about it. One sentence now says what comes out.
 - Only the footer mentioned AI. Each step now has a few words on who acts: AI, a rule or a person. AI's part is in the past tense, because nothing here is live. They replace the lines they repeat where they can.
 - The pilot skips the steps it shares with the game, so a visitor couldn't see they were shared. A small picture shows what stayed the same and what changed, once the files pass. Rejected: putting it first, where it would push the files down, and going back to six steps (ADR-053).
-- Some sentences said more than the data does:
-  - "More click through on a computer" was false. More people do on a phone. Computers lead on how often, so it says that.
-  - "Most come from Social ads" was 48%. It's the biggest group.
-  - The pilot's headline read as the whole pilot but was one week. It names the week.
-  - "All costs" was ad spend and the partner's cost, with nothing for the emails or videos. It names the two.
-  - The email about sources told people to look at the best one while the picture said to look hard at the worst. Now they agree, and both say the gap isn't a cause.
-  - "Some of the email system's clicks are scanners" can't be counted here. They can include them.
-- A device is named only if it beats every other one, not just the biggest.
-- **Limit:** a person still has to read new wording against the data. The tests hold the sentences that were wrong.
+- Files are said to pass, not to be right. The checks can't know that a number is true.
+- Comparing sources per click now says it's a gap, not a cause, as the pilot and the ads team's version already did.

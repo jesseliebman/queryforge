@@ -1,10 +1,18 @@
-# Verification: who acts, what carries over, and what the words claim (2026-12-25)
+# Verification: who acts, and what carries over (2026-12-25)
 
-- Type check: clean. Unit tests: 83 pass. Browser tests, Chrome: 22 pass, at 1280, 390 and 320 pixels with axe.
-- Every sentence that names a winner, a cause or a next step was read against the data. The ones that were wrong are listed in ADR-054, and each has a test.
+- Type check: clean. Unit tests: 82 pass. Browser tests, Chrome: 23 pass, at 1280, 390 and 320 pixels with axe.
 - Looked at by eye: the changed screens of both launches, at desktop and phone width.
 
 **Not checked:** real phones, a screen reader, and whether a first-time visitor can say what it does after a minute.
+
+# Verification: what each finding claims (2026-12-25)
+
+- Type check: clean. Unit tests: 80 pass. Browser tests, Chrome: 23 pass, at 1280, 390 and 320 pixels with axe.
+- Both demos were walked start to finish at 1280 and 390 pixels, on the live site before and on this build after. Every sentence naming a winner, a cause or a next step was checked against the rows.
+- "Costs least" was checked for every range of dates, channel and cut by campaign or ad.
+- Looked at by eye: both copies of the pilot, its drilldown, the game report with its follow-ups, and the ads team's version, at desktop and phone width.
+
+**Not checked:** Firefox and WebKit, real phones, a screen reader, and whether a first-time visitor understands it.
 
 # Verification: the pilot as its own demo (2026-12-25)
 
