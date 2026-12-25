@@ -11,9 +11,12 @@ import { button, checkList, download, peek, row, sheetTable, title, who } from "
 /** A partner's report in two screens: catch the wrong file, then see what they get. */
 export interface Box { /** Which mistake is hidden, or -1 for none. */ n: number; /** The one to hide next. */ next: number; texts: Texts; /** The file a visitor sent back last. */ picked: string; caught: boolean }
 
-export function filesScreen(o: { launch: Launch; files: FileTable[]; run: Run; box: Box; problem: string; say: (t: string) => void; /** Lands the files again, right or with a mistake. Nothing comes back if the visitor has moved on. */ land: (n: number) => Promise<Box | null>; done: () => void; changed: () => void }): Child[] {
+export const TASK = "Three files landed. One is wrong.";
+/** The files that land, by name. The first screen lists them too. */
+export const landedFiles = (files: FileTable[]) => [{ name: QUERY, label: "Our own numbers", file: "results.csv", format: "CSV" }, ...files.map((t) => ({ name: t.name, label: t.label, file: t.file.name, format: t.file.format.toUpperCase() }))];
+export function filesScreen(o: { launch: Launch; files: FileTable[]; run: Run; box: Box; problem: string; say: (t: string) => void; /** Lands the files again, right or with a mistake. Nothing comes back if the visitor has moved on. */ land: (n: number) => Promise<Box | null>; changed: () => void }): Child[] {
   const { launch } = o, out = el("div", {});
-  const landed = [{ name: QUERY, label: "Our own numbers", file: "results.csv", format: "CSV" }, ...o.files.map((t) => ({ name: t.name, label: t.label, file: t.file.name, format: t.file.format.toUpperCase() }))];
+  const landed = landedFiles(o.files);
   const draw = (state: Box, focus = false) => {
     const right = state.n < 0, wrong = MISTAKES[state.n]?.file, see = (name: string) => verdict(launch, o.files, o.run, name, state.texts[name]!);
     const pick = (name: string) => draw(Object.assign(state, { picked: name, caught: state.caught || name === wrong }), true);
@@ -31,14 +34,14 @@ export function filesScreen(o: { launch: Launch; files: FileTable[]; run: Run; b
     const again = (n: number) => void o.land(n).then((next) => { if (next) draw(next, true); }, (e: unknown) => out.replaceChildren(el("p", { class: "problem", role: "alert" }, e instanceof Error ? e.message : String(e))));
     const why = (name: string): Check[] => { const c = see(name).checks; return c.some((x) => x.status === "fail") ? c.filter((x) => x.status === "fail") : c.slice(0, 1); };
     out.replaceChildren(
-      title(right ? "All three pass." : state.caught ? "Found it." : "Three files landed. One is wrong."),
+      title(right ? "All three pass." : state.caught ? "Found it." : TASK),
       who(["person", "gets the files"], ["rule", "checks each one"]),
       right ? el("p", { class: "lede" }, "Now they can go in one report.") : state.caught ? checkList(why(wrong!)) : el("p", { class: "lede" }, o.problem),
-      right ? row(button(`See what ${launch.partner} gets`, o.done), state.next < MISTAKES.length ? button("Hide another mistake", () => again(state.next), "btn secondary") : null) : state.caught ? row(button(wrong === QUERY ? "Run the queries again" : `Get the right one from ${launch.partner}`, () => again(-1))) : "",
+      right ? (state.next < MISTAKES.length ? row(button("Hide another mistake", () => again(state.next), "btn secondary")) : "") : state.caught ? row(button(wrong === QUERY ? "Run the queries again" : `Get the right one from ${launch.partner}`, () => again(-1))) : "",
       right ? carries(launch) : "",
       el("ul", { class: "landing" }, ...landed.map(card)),
       right || state.caught ? "" : row(button("I can't tell. Check them for me", () => pick(wrong!), "btn secondary")));
-    if (focus) { o.changed(); o.say(right ? "All three files pass." : !state.picked ? "Three files landed. One is wrong." : state.caught ? `Wrong file found: ${why(wrong!)[0]!.label}` : "Not that one. It passes every check."); (state.caught || right ? out.querySelector<HTMLElement>(".actions .btn") : out.querySelector<HTMLElement>(".landed.ok .btn") ?? out.querySelector<HTMLElement>(".landed .btn"))?.focus(); out.querySelector(".landed .tried")?.scrollIntoView({ block: "nearest" }); }
+    if (focus) { o.changed(); o.say(right ? "All three files pass." : !state.picked ? TASK : state.caught ? `Wrong file found: ${why(wrong!)[0]!.label}` : "Not that one. It passes every check."); (right ? document.getElementById("next") : state.caught ? out.querySelector<HTMLElement>(".actions .btn") : out.querySelector<HTMLElement>(".landed.ok .btn") ?? out.querySelector<HTMLElement>(".landed .btn"))?.focus({ preventScroll: right }); if (right) window.scrollTo(0, 0); out.querySelector(".landed .tried")?.scrollIntoView({ block: "nearest" }); }
   };
   draw(o.box);
   return [out];

@@ -5,15 +5,21 @@ import { readFileSync } from "node:fs";
 /** Real-browser tests of the production build: the whole launch, the refusals, keyboard use, axe with contrast, reflow and privacy. */
 const press = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true }).click();
 const unfold = (page: Page, name: string) => page.locator("summary", { hasText: name }).click();
-const h2 = (page: Page) => page.locator(".stage h2");
+const h2 = (page: Page) => page.locator(".stage h2").first();
+/** What to do with the report next is behind one line. */
+const more = (page: Page) => unfold(page, "More from this run");
 async function audit(page: Page) {
+  // The bars stay on top of whatever is under them, and a button half behind one reads as too small. A window as tall as the page shows everything at once.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: Math.max(size.height, await page.evaluate(() => document.documentElement.scrollHeight)) });
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
   expect(r.violations.map((x) => `${x.id}: ${x.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
+  await page.setViewportSize(size);
 }
 /** Inside the screen from left to right, without scrolling a table sideways. */
 const seen = async (cell: Locator) => { const box = (await cell.boundingBox())!, edge = await cell.evaluate((e) => e.closest('[role="region"]')!.getBoundingClientRect().right); expect(box.x + box.width).toBeLessThanOrEqual(edge + 1); };
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-async function toRun(page: Page) { await page.goto("/#step=run"); await press(page, "Paste it for me"); await press(page, "Run"); await expect(page.getByText(/rows. Here are/)).toBeVisible(); }
+async function toRun(page: Page) { await page.goto("/#step=run"); await press(page, "Copy, paste and run"); await expect(page.locator(".chores .done")).toHaveCount(4); await expect(page.getByText(/rows. Here are/)).toBeVisible(); }
 
 for (const width of [1280, 390, 320]) test(`the whole launch at ${width}px, with every step accessible`, async ({ page }) => {
   await page.setViewportSize({ width, height: 800 });
@@ -23,10 +29,15 @@ for (const width of [1280, 390, 320]) test(`the whole launch at ${width}px, with
   const look = async () => { await audit(page); await fits(page); };
   // Each step says who acts, and AI's part is always said to be done ahead.
   const doers = (...who: string[]) => expect(page.locator(".doers b")).toHaveText(who);
+  // The answer, with no presses.
   await page.goto("/");
+  await expect(h2(page)).toHaveText("Cometcart gets the most clicks. Lanternshop gets the most pre-orders.");
+  await doers("AI", "A rule");
+  await expect(page.locator(".doers")).toContainText("AI wrote the queries ahead of time");
+  await look();
+  await press(page, "See how it was built");
   await expect(page.locator(".lede")).toContainText("builds a checked report");
   await doers("AI", "A rule", "A person");
-  await expect(page.locator(".doers")).toContainText("AI wrote the queries ahead of time");
   await press(page, "Which ad sold the most pre-orders?");
   await expect(page.getByText("This data can't answer that.")).toBeVisible();
   await look();
@@ -39,16 +50,21 @@ for (const width of [1280, 390, 320]) test(`the whole launch at ${width}px, with
   await doers("AI", "A rule");
   await expect(page.locator(".doers")).toContainText("AI wrote these ahead of time");
   await look();
-  await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t: string) => { (window as unknown as { copied: string }).copied = t; } } }); });
-  await press(page, "Copy the queries");
-  await page.getByLabel("SQL tool").fill(await page.evaluate(() => (window as unknown as { copied: string }).copied));
-  await press(page, "Run");
+  // One press copies, pastes, runs and downloads. Each is shown, with who does it.
+  await press(page, "Copy, paste and run");
+  await expect(page.locator(".chores .done")).toHaveCount(4);
+  await expect(page.locator(".chores li")).toHaveText([/A person copies the queries.*stamped run-/, /A person pastes them/, /A person presses Run.*\d+ rows came back/, /A person downloads the result.*results\.csv/]);
   await expect(page.getByText(/^\d+ rows\. Here are/)).toBeVisible();
-  await doers("A person");
+  await expect(page.getByRole("button", { name: "Hand the file back" })).toBeFocused();
+  await doers("A person", "A person", "A person", "A person");
   await look();
   const saved = page.waitForEvent("download");
-  await press(page, "Download the CSV");
+  await press(page, "Save a copy of the file");
   const csv = readFileSync((await (await saved).path())!);
+  await press(page, "Hand the file back");
+  // Nothing is in until it's handed over.
+  await expect(page.locator(".need.ok")).toHaveCount(0);
+  await expect(page.locator(".foot")).toContainText("Hand the file over first.");
   // The file goes back under another name. It is known by its stamp.
   await page.locator("#file").setInputFiles({ name: "untitled (7).csv", mimeType: "text/csv", buffer: csv });
   await expect(page.locator(".check.pass")).toHaveCount(7);
@@ -57,6 +73,7 @@ for (const width of [1280, 390, 320]) test(`the whole launch at ${width}px, with
   await look();
   await press(page, "See the report");
   await expect(h2(page)).toHaveText("Cometcart gets the most clicks. Lanternshop gets the most pre-orders.");
+  await more(page);
   await doers("A rule", "A person", "AI");
   await expect(page.locator(".email .doers")).toContainText("AI wrote the wording ahead of time");
   await look();
@@ -83,10 +100,12 @@ for (const width of [1280, 390, 320]) test(`the whole launch at ${width}px, with
 test("a hunch about device becomes a new metric, a new run and a new section, and the old file no longer counts", async ({ page }) => {
   await toRun(page);
   const saved = page.waitForEvent("download");
-  await press(page, "Download the CSV");
+  await press(page, "Save a copy of the file");
   const old = readFileSync((await (await saved).path())!);
+  await press(page, "Hand the file back");
   await press(page, "Use the file you just made");
   await press(page, "See the report");
+  await more(page);
   await unfold(page, "Is something going on with device?");
   await press(page, "Add device");
   // One press: it's run, checked, and open in the report.
@@ -98,13 +117,11 @@ test("a hunch about device becomes a new metric, a new run and a new section, an
   await expect(page.getByRole("button", { name: "See the report" })).toHaveCount(0);
   await press(page, "Take it out: The query result");
   await page.getByRole("link", { name: "Run" }).click();
-  await press(page, "Paste it for me");
-  await press(page, "Run");
-  await expect(page.getByText(/rows. Here are/)).toBeVisible();
-  await press(page, "Skip the download");
+  await press(page, "Hand the file back");
   await press(page, "Use the file you just made");
   await press(page, "See the report");
   await expect(page.getByRole("heading", { name: "Most people visit on a phone. A bigger share click through on a computer." })).toBeVisible();
+  await more(page);
   await expect(page.getByLabel("The phone gap")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add device" })).toHaveCount(0);
 });
@@ -117,7 +134,7 @@ for (const width of [1280, 320]) test(`visitors can break it, and it notices, at
   await expect(page.locator(".check.fail")).toContainText('store_preorders has no column called "buyer_id".');
   await audit(page); await fits(page);
   await toRun(page);
-  await press(page, "Skip the download");
+  await press(page, "Hand the file back");
   await unfold(page, "Try to break it");
   for (const [name, says] of [["Last week's file", "This file is from a different run"], ["Data that stops a day early", "preorders_by_store stops at 2026-03-28"], ["A download that stopped partway", "Part of the file is missing"]] as const) {
     await press(page, name);
@@ -142,7 +159,7 @@ for (const width of [1280, 320]) test(`visitors can break it, and it notices, at
   await expect(h2(page)).toHaveText("Cometcart gets the most clicks. Burrowbuy gets the most pre-orders.");
   await expect(page.locator(".sheet > .checks .warn")).toContainText("Without that day, Lanternshop gets the most pre-orders, not Burrowbuy.");
   await audit(page); await fits(page);
-  await press(page, "← Back");
+  await press(page, "Back");
   await press(page, "Use the right file");
   await expect(warned).toHaveCount(0);
   await press(page, "See the report");
@@ -157,9 +174,11 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   page.on("pageerror", (e) => errors.push(e.message));
   const look = async () => { await audit(page); await fits(page); };
   await page.goto("/");
-  await page.getByRole("link", { name: "The partner pilot" }).click();
+  // It has an equal place on the first screen, as a task.
+  await expect(page.locator(".task h2")).toHaveText("Three files landed. One is wrong.");
+  await page.getByRole("link", { name: "Find the wrong file" }).click();
   await expect(h2(page)).toHaveText("Three files landed. One is wrong.");
-  await expect(page.getByRole("navigation", { name: "Steps" }).getByRole("listitem")).toHaveText(["Files", "Send"]);
+  await expect(page.getByRole("navigation", { name: "Steps" }).getByRole("listitem")).toHaveText([/Step 1: Files$/, /Step 2: Send$/]);
   await expect(page.locator(".doers b")).toHaveText(["A person", "A rule"]);
   await expect(page.locator(".carries")).toHaveCount(0);
   await look();
@@ -203,6 +222,7 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   await expect(page.locator(".sheet")).not.toContainText(/ad spend|on ads/i);
   await expect(page.locator(".secret")).toHaveCount(0);
   await expect(page.locator(".copy .panel")).toContainText("the newest players may still go");
+  for (const n of await page.locator(".week-table .number").all()) await expect(n).toBeVisible();
   // Two days tie for the highest, and both are named.
   await expect(page.locator(".marks")).toHaveText("Highest: 123 on May 18 and May 21. Newest: 120 on May 24.");
   await expect(page.locator(".day.marked")).toHaveCount(3);
@@ -216,7 +236,7 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   await expect(page.locator(".verdict")).toHaveText("Every number here is in the report.");
   await look();
   // The same page, with what stays inside in yellow. It keeps its place, and it can't be sent.
-  await page.evaluate(() => scrollTo(0, 150));
+  await page.evaluate(() => scrollTo(0, 80));
   await page.getByRole("link", { name: "What we see" }).click();
   await expect(page.locator(".secret")).toHaveCount(9);
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(50);
@@ -262,6 +282,7 @@ for (const width of [1280, 390, 320]) test(`the social team and the ads team eac
   await page.setViewportSize({ width, height: 800 });
   const look = async () => { await audit(page); await fits(page); };
   await page.goto("/#step=report");
+  await more(page);
   await unfold(page, "How did our own posts do?");
   await look();
   await press(page, "Add their export");
@@ -288,6 +309,7 @@ for (const width of [1280, 390, 320]) test(`the social team and the ads team eac
 
 test("the build brief downloads, and a printed report opens every table and leaves the controls out", async ({ page }) => {
   await page.goto("/#step=report");
+  await more(page);
   const d = page.waitForEvent("download");
   await press(page, "Download the build brief");
   expect((await d).suggestedFilename()).toBe("game-build-brief.md");
@@ -306,6 +328,7 @@ test("the build brief downloads, and a printed report opens every table and leav
 
 test("the SQL tool runs what is typed, and shows the database's own error", async ({ page }) => {
   await page.goto("/#step=run");
+  await unfold(page, "Use the SQL tool yourself");
   await press(page, "Run");
   await expect(page.getByRole("alert")).toHaveText("Paste the queries first.");
   await page.getByLabel("SQL tool").fill("SELECT buyer FROM store_preorders");
@@ -314,7 +337,7 @@ test("the SQL tool runs what is typed, and shows the database's own error", asyn
   await page.getByLabel("SQL tool").fill("SELECT COUNT(*) AS n FROM email_sends");
   await press(page, "Run");
   await expect(page.locator(".desk-out td")).toHaveText("5750");
-  await press(page, "Skip the download");
+  await press(page, "Hand the file back");
   await press(page, "Use the file you just made");
   await expect(page.locator(".check.fail")).toContainText("This isn't one of ours");
 });
@@ -326,35 +349,75 @@ test("a shared report link works and says how it got there; Back, reload and old
   await page.reload();
   await expect(h2(page)).toHaveText(/Cometcart/);
   await page.goto("/#launch=movie&step=report");
-  await expect(h2(page)).toHaveText("Which stores are people heading to?");
+  await expect(h2(page)).toHaveText(/Cometcart/);
+  await expect(page.locator(".task")).toBeVisible();
   // Steps the pilot no longer has open its first one.
   await page.goto("/#launch=pilot&step=connect");
   await expect(h2(page)).toHaveText("Three files landed. One is wrong.");
   await page.goto("/#q=which%20channels%20bring%20players&meaning=retention_d90");
-  await expect(h2(page)).toHaveText("Which stores are people heading to?");
+  await expect(page.locator(".task")).toBeVisible();
+  await press(page, "See how it was built");
   await press(page, "See what connects");
   await page.goBack();
   await expect(h2(page)).toHaveText("Which stores are people heading to?");
+  await page.goBack();
+  await expect(page.locator(".task")).toBeVisible();
+});
+
+test("Back and reload work at every step, and so does a link to each one", async ({ page }) => {
+  const stops: [string, RegExp][] = [["", /^Cometcart gets/], ["#step=sources", /^Social ads brought the most clicks/], ["#step=ask", /^Which stores/], ["#step=connect", /never meet/], ["#step=copy", /one paste/], ["#step=run", /^Copy, paste, run/], ["#step=check", /^Bring the file back/], ["#step=report", /^Cometcart gets/], ["#launch=pilot", /^Three files landed/]];
+  for (const [hash, says] of stops) {
+    await page.goto(`/${hash}`);
+    await expect(h2(page)).toHaveText(says);
+    await page.reload();
+    await expect(h2(page)).toHaveText(says);
+    expect(new URL(page.url()).hash).toBe(hash);
+  }
+  for (const [, says] of stops.slice(0, -1).reverse()) { await page.goBack(); await expect(h2(page)).toHaveText(says); }
+  // A link to what the partner gets opens it, but not once a wrong file has landed in this visit.
+  await page.goto("about:blank");
+  await page.goto("/#launch=pilot&step=report");
+  await expect(h2(page)).toHaveText(/^Over three weeks/);
+  await page.reload();
+  await expect(h2(page)).toHaveText(/^Over three weeks/);
+  // The bar's own Back goes up to the answer from both launches.
+  for (const [hash, presses] of [["#step=connect", 2], ["#launch=pilot", 1], ["#step=sources", 1]] as const) {
+    await page.goto(`/${hash}`);
+    for (let i = 0; i < presses; i++) await press(page, "Back");
+    await expect(page.locator(".task")).toBeVisible();
+    await expect(page.locator("#back")).toBeHidden();
+  }
 });
 
 test("if copying is blocked, there is still a way on", async ({ page }) => {
   await page.goto("/#step=copy");
+  await unfold(page, "See the SQL");
   await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { throw new Error("no"); } } }); });
   await press(page, "Copy the queries");
-  await press(page, "Go on");
-  await expect(h2(page)).toHaveText("Paste, run, download.");
+  await expect(page.locator(".hint", { hasText: "didn't allow copying" })).toBeVisible();
+  await press(page, "Copy, paste and run");
+  await expect(page.locator(".chores .done")).toHaveCount(4);
 });
 
 test("works from the keyboard", async ({ page, browserName }) => {
   test.skip(browserName === "webkit", "Safari's Tab key skips links by default");
   await page.goto("/");
+  await expect(page.locator(".task")).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.getByText("Skip to content")).toBeFocused();
   await page.keyboard.press("Enter");
+  // Four numbers, the refusal, the source question, the full report, the pilot, then the one button that moves on.
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+  await expect(page.locator(".answer .number").last()).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "The partner pilot" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Which ad sold the most pre-orders?" })).toBeFocused();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Find the wrong file" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "See what connects" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "See how it was built" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status").first()).toHaveText("Step 1 of 6: Ask");
+  await page.locator("#next").focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".stage")).toBeFocused();
   await expect(page.getByRole("status").first()).toHaveText("Step 2 of 6: Connect");
@@ -363,6 +426,7 @@ test("works from the keyboard", async ({ page, browserName }) => {
 for (const width of [1280, 390, 320]) test(`the same question counted three ways moves the winner, and the bars match the numbers, at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 800 });
   await page.goto("/#step=report");
+  await unfold(page, "Social ads brought the most clicks, but the fewest people per click.");
   const box = page.locator(".compare"), names = box.locator("li .bar-name");
   await expect(box.locator(".way-says")).toHaveText("Social ads got the most.");
   await expect(names).toHaveText(["Social ads", "Search ads", "Creator videos", "Our own posts", "Email"]);
@@ -389,7 +453,7 @@ for (const width of [1280, 320]) test(`a file can be looked at, taken out and pu
   await page.setViewportSize({ width, height: 800 });
   const step = (name: string) => page.getByRole("navigation", { name: "Steps" }).getByRole("link", { name });
   await toRun(page);
-  await press(page, "Skip the download");
+  await press(page, "Hand the file back");
   await press(page, "Use the file you just made");
   // The keyboard lands on what comes next.
   await expect(page.getByRole("button", { name: "See the report" })).toBeFocused();
@@ -403,7 +467,7 @@ for (const width of [1280, 320]) test(`a file can be looked at, taken out and pu
   await audit(page); await fits(page);
   await press(page, "See the report");
   // Back a step, further back, and forward again with nothing lost.
-  await press(page, "← Back");
+  await press(page, "Back");
   await expect(page.locator(".need.ok")).toHaveCount(1);
   await step("Connect").click();
   await step("Report").click();
@@ -414,7 +478,7 @@ for (const width of [1280, 320]) test(`a file can be looked at, taken out and pu
   await expect(step("Report")).toHaveCount(0);
   // The pilot has a way back too, and the files are still right.
   await page.goto("/#launch=pilot&step=report");
-  await press(page, "← Back");
+  await press(page, "Back");
   await expect(page.locator(".landed.ok")).toHaveCount(3);
 });
 
@@ -434,8 +498,9 @@ test("the demo ends, and points somewhere else", async ({ page }) => {
   await expect(end).toContainText("That's the whole demo.");
   await apps();
   await expect(end.getByRole("button")).toHaveCount(0);
-  // The two apps, the earlier version and the case study.
-  await expect(end.getByRole("link")).toHaveCount(4);
+  // The two apps and the earlier version. The case study is in the bottom bar.
+  await expect(end.getByRole("link")).toHaveCount(3);
+  await expect(page.locator("#built")).toHaveAttribute("href", "https://jesseliebman.github.io/jesse-liebman-portfolio/case-studies/queryforge/");
   await expect(page.getByRole("button", { name: /PDF/ })).toHaveCount(0);
 });
 
@@ -472,9 +537,98 @@ for (const width of [345, 320]) test(`on a phone the weekly table shows every nu
   }
 });
 
+for (const [width, height] of [[1440, 900], [390, 800], [345, 740], [320, 740]] as const) test(`the first screen: the answer with no presses, the refusal and the reversal with one, at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await page.goto("/");
+  await expect(h2(page)).toBeInViewport({ ratio: 1 });
+  // Both stores are in both pictures, in the opposite order, and each keeps its color.
+  const pictures = page.locator(".answer .panel");
+  await expect(pictures).toHaveCount(2);
+  await expect(pictures.nth(0).locator("li")).toHaveText([/Cometcart.*52%/, /Lanternshop.*30%/]);
+  await expect(pictures.nth(1).locator("li")).toHaveText([/Lanternshop.*49%/, /Cometcart.*34%/]);
+  for (const n of await page.locator(".answer .number").all()) await expect(n).toBeInViewport({ ratio: 1 });
+  const color = (i: number, name: string) => pictures.nth(i).locator("li", { hasText: name }).locator(".bar").evaluate((b) => getComputedStyle(b).backgroundColor);
+  expect(await color(0, "Cometcart")).toBe(await color(1, "Cometcart"));
+  expect(await color(0, "Lanternshop")).toBe(await color(1, "Lanternshop"));
+  expect(await color(0, "Cometcart")).not.toBe(await color(0, "Lanternshop"));
+  await press(page, /Lanternshop's share of pre-orders/);
+  await expect(page.getByRole("dialog")).toContainText("= 49%");
+  await press(page, "Close");
+  await press(page, "Which ad sold the most pre-orders?");
+  await expect(page.locator(".refusal")).toContainText("This data can't answer that.");
+  await expect(page.locator(".refusal")).toContainText("No ad, link or campaign comes with it.");
+  await audit(page); await fits(page);
+  // One press, and the source with the most clicks is last, in view.
+  await page.getByRole("link", { name: "Which source brings people to a store?" }).click();
+  await expect(h2(page)).toHaveText("Social ads brought the most clicks, but the fewest people per click.");
+  await expect(page.locator(".way-says")).toHaveText("Email did best. Social ads came last.");
+  await expect(page.locator(".way li").last()).toContainText("Social ads");
+  await expect(page.locator(".way li").last()).toBeInViewport({ ratio: 1 });
+  await audit(page); await fits(page);
+  await press(page, "Clicks on our links");
+  await expect(page.locator(".way li").first()).toContainText("Social ads");
+});
+
+test("the frame stays put: Back and Next keep their place, and the steps stay in view on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 345, height: 740 });
+  await page.goto("/#step=ask");
+  const place = async (id: string) => { const b = (await page.locator(id).boundingBox())!; return [b.x, b.y, b.width, b.height].map(Math.round); };
+  // A page whose height isn't a whole number can round the bar by one pixel.
+  const same = (a: number[], b: number[]) => a.forEach((n, i) => expect(Math.abs(n - b[i]!)).toBeLessThanOrEqual(1));
+  await expect(page.locator("#next")).toBeVisible();
+  const back = await place("#back"), next = await place("#next");
+  for (const name of ["See what connects", "Write the queries"]) {
+    await press(page, name);
+    await expect(page.getByRole("button", { name })).toHaveCount(0);
+    same(await place("#back"), back);
+    same(await place("#next"), next);
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight / 2));
+    await expect(page.locator(".path [aria-current]")).toBeInViewport();
+    same(await place("#next"), next);
+  }
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(255, 255, 255)");
+});
+
+test("the report is under 2,200px on a phone until something is opened, and the rest is behind one line", async ({ page }) => {
+  await page.setViewportSize({ width: 345, height: 740 });
+  await page.goto("/#step=report");
+  await expect(page.locator(".cannot")).toContainText("What this report can't tell you");
+  // Opened from a link, it also carries the note on how it got here, so this is the tallest it gets.
+  await expect(page.locator(".note")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(2200);
+  for (const s of [".email", ".asks"]) await expect(page.locator(s).first()).toBeHidden();
+  await more(page);
+  await expect(page.locator(".email")).toBeVisible();
+  await expect(page.getByText("If people ask for more")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download the build brief" })).toBeVisible();
+  await audit(page); await fits(page);
+});
+
+test("the answer on the first screen is never a visitor's broken file, and starting over clears it", async ({ page }) => {
+  await toRun(page);
+  await press(page, "Hand the file back");
+  await unfold(page, "Try to break it");
+  await press(page, "A day with two extra zeros");
+  await expect(page.locator(".check.warn")).toContainText("900 pre-orders");
+  await page.evaluate(() => { location.hash = ""; });
+  await expect(h2(page)).toHaveText("Cometcart gets the most clicks. Lanternshop gets the most pre-orders.");
+  // Their run is still there until they start again.
+  await page.goBack();
+  await expect(page.locator(".check.warn")).toContainText("900 pre-orders");
+  await page.goForward();
+  await press(page, "See how it was built");
+  await page.evaluate(() => { location.hash = "#step=check"; });
+  await expect(page.locator(".check")).toHaveCount(0);
+  await expect(page.locator(".need.ok")).toHaveCount(0);
+});
+
 for (const [where, width] of [[".compare", 1280], [".compare", 320], [".end", 1280], [".end", 320]] as const) test(`the report leads to the earlier version, and Back returns, from ${where} at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 800 });
   await page.goto("/#step=report");
+  // In the report the source picture is a finding you open.
+  const open = async () => { if (where === ".compare") await unfold(page, "Social ads brought the most clicks, but the fewest people per click."); };
+  await open();
   const line = page.locator(`${where} .earlier`);
   await expect(line).toHaveText("Same players, opposite winner. Ask your own question in the earlier version.");
   await audit(page); await fits(page);
@@ -482,5 +636,7 @@ for (const [where, width] of [[".compare", 1280], [".compare", 320], [".end", 12
   await expect(page).toHaveURL(/\/second-version\/$/);
   await expect(page.getByRole("heading", { name: "Which players stay?" })).toBeVisible();
   await page.goBack();
+  await expect(page.locator(".cannot")).toBeVisible();
+  if (!(await line.isVisible())) await open();
   await expect(line).toBeVisible();
 });
