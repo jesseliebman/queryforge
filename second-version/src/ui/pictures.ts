@@ -1,6 +1,6 @@
-import type { BothMeasures, MeaningCell } from "../core/compare";
-import { monthVerdict, type MonthPoint } from "../core/causal";
-import { readCost, type CostAnswer, type CostRow } from "../core/cost";
+import type { BothMeasures, MeaningCell } from "../../../src/players/compare";
+import { monthVerdict, type MonthPoint } from "../../../src/players/causal";
+import { readCost, type CostAnswer, type CostRow } from "../../../src/players/cost";
 import { el, scroller } from "./dom";
 
 /*

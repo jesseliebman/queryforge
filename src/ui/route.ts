@@ -3,27 +3,37 @@ import type { Kit, Output } from "../core/types";
 /** Which launch, step and version are on screen, as the part of the address after "#". Anything that doesn't read cleanly is the first screen. */
 export const STEPS = ["ask", "connect", "copy", "run", "check", "report"] as const;
 export type Step = (typeof STEPS)[number];
-/** The first screen holds the answer and the partner pilot's task. The source question is one press from it. Neither is one of the six steps. */
-export const FRONT = ["answer", "sources"] as const;
+/** The first screen holds the answer, the partner pilot's task and a way to "Which players stay?". That and the source question are one press from it. None of them is one of the six steps. */
+export const FRONT = ["answer", "sources", "stay"] as const;
 export type Place = Step | (typeof FRONT)[number];
 export const isFront = (p: Place): p is (typeof FRONT)[number] => FRONT.some((f) => f === p);
 /** A partner's report starts with the files that landed and ends with what to send. */
 export const stepsOf = (kit: Kit): readonly Step[] => (kit.launch.partner ? ["check", "report"] : STEPS);
 /** `view` is the version of the report, and only means something on the report step. Empty is the first one. */
-export interface Route { kit: Kit; step: Place; add: string[]; view?: string }
+export interface Route { kit: Kit; step: Place; add: string[]; view?: string; /** What somebody typed on "Which players stay?". */ asked?: Asked }
+/** A typed question, and the meaning picked for a word that has more than one. */
+export interface Asked { q: string; meaning?: string }
+export const MAX_QUESTION = 200;
+function readAsked(p: URLSearchParams): Asked | undefined {
+  const q = p.get("q")?.trim(), meaning = p.get("meaning");
+  return q && q.length <= MAX_QUESTION && !q.includes("\uFFFD") ? { q, ...(meaning && { meaning }) } : undefined;
+}
 
 /** The versions this run can make, with the follow-ups that were added. */
 export const outputs = (kit: Kit, add: string[]): Output[] => kit.outputs.filter((o) => !o.with || add.includes(o.with));
 
-export function encodeRoute({ kit, step, add, view }: Route, kits: Kit[]): string {
-  const p = [...(kit === kits[0] ? [] : [`launch=${kit.launch.id}`]), ...(step === "answer" || (kit !== kits[0] && step === stepsOf(kit)[0]) ? [] : [`step=${step}`]), ...(add.length ? [`add=${add.join(",")}`] : []), ...(step === "report" && view && view !== kit.outputs[0]!.id ? [`view=${view}`] : [])];
+export function encodeRoute({ kit, step, add, view, asked }: Route, kits: Kit[]): string {
+  const p = [...(kit === kits[0] ? [] : [`launch=${kit.launch.id}`]), ...(step === "answer" || (kit !== kits[0] && step === stepsOf(kit)[0]) ? [] : [`step=${step}`]), ...(add.length ? [`add=${add.join(",")}`] : []), ...(step === "report" && view && view !== kit.outputs[0]!.id ? [`view=${view}`] : []), ...(step === "stay" && asked ? [`q=${encodeURIComponent(asked.q)}`, ...(asked.meaning ? [`meaning=${encodeURIComponent(asked.meaning)}`] : [])] : [])];
   return p.length ? `#${p.join("&")}` : "";
 }
 export function decodeRoute(hash: string, kits: Kit[]): Route {
   const p = new URLSearchParams(hash.replace(/^#/, ""));
   const kit = p.has("launch") ? kits.find((k) => k.launch.id === p.get("launch")) : kits[0]!;
   const front = FRONT.find((f) => f === (p.get("step") ?? "answer"));
-  if (!kit || (p.has("step") && !front && !STEPS.some((s) => s === p.get("step"))) || (front && kit === kits[0])) return { kit: kits[0]!, step: (kit && front) || "answer", add: [], view: "" };
+  if (!kit || (p.has("step") && !front && !STEPS.some((s) => s === p.get("step"))) || (front && kit === kits[0])) {
+    const step = (kit && front) || "answer", asked = step === "stay" ? readAsked(p) : undefined;
+    return { kit: kits[0]!, step, add: [], view: "", ...(asked && { asked }) };
+  }
   // A step this launch doesn't have opens its first one.
   const step = stepsOf(kit).find((s) => s === p.get("step")) ?? stepsOf(kit)[0]!;
   const asked = (p.get("add") ?? "").split(",");

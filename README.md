@@ -11,6 +11,8 @@ Demo: https://jesseliebman.github.io/queryforge/
 ## The first screen
 It opens on the answer: one store gets the most clicks, another gets the most pre-orders. Ask which ad sold the most pre-orders and it says this data can't answer that. Ask which source brings people to a store and the one with the most clicks comes last per click. Beside it is the partner pilot's task: three files landed, and one is wrong.
 
+Below that is a third question, "Which players stay?"
+
 "See how it was built" opens the six steps.
 
 ## The six steps
@@ -41,8 +43,12 @@ A second, shorter demo with its own question: **what can we send the partner?** 
 
 "Try to break it" on steps 3 and 5 of the game lets a visitor hand over something wrong: a missing column, last week's file, data that stops a day early, a half download or a day with two extra zeros. The pilot hides a day missing, last week's file or a wrong total. The ordinary checks catch each one. The extra zeros only warn, because a strange day can be true.
 
-## The earlier version
-https://jesseliebman.github.io/queryforge/second-version/ asks **which channel's players stay?** The winner changes when "stay" means still paying. It also takes a typed question, and says so when the data can't answer it. It's a separate app with its own code and tests.
+## Which players stay?
+A third question, on its own screen, about another of Moosetail's made-up games. Players who came from the TV show keep playing. Players who came from social ads keep paying. Take out the passes that were paid up front and the TV show leads on both.
+
+You can also type your own question. If a word like "stay" has more than one meaning, it asks which you mean. If the data can't answer, it says why and offers questions that work. Rules read the question, not AI.
+
+An earlier version of QueryForge was built around this question. It isn't linked from the demo any more, but its address still works, so old links do too: https://jesseliebman.github.io/queryforge/second-version/
 
 ## What is real and what is simulated
 | Part | Status |
@@ -72,16 +78,17 @@ src/core/       no page code: inbox (the files that land), connect, build (check
 src/launches/   one file per launch: its sources, queries, math and words, plus its made-up data
 src/ui/         the six steps, vanilla TypeScript
 tests/  e2e/    unit and real-browser tests
-second-version/ the earlier version: its own source, tests and browser tests
+src/players/    "Which players stay?": the made-up players, reading a typed question, and the rules
+second-version/ the earlier version: its own screens, tests and browser tests, on the rules in src/players/
 scripts/        the build check and the share picture
 docs/           acceptance criteria, architecture, decisions, verification
 ```
 
 ## Known limits
-Two launches, each with one window of dates. A drilldown's filters aren't in the address, so a shared link opens it at its starting view. The queries are written for this data, so you can't ask anything you like. The earlier version takes typed questions, within a fixed set of words.
+Two launches, each with one window of dates. A drilldown's filters aren't in the address, so a shared link opens it at its starting view. The queries are written for this data, so you can't ask them anything you like. "Which players stay?" takes typed questions, within a fixed set of words.
 
 ## Privacy
-No analytics, accounts or storage. Nothing you type or drop in leaves the page. The step you're on is in the address after "#", which browsers don't send.
+No analytics, accounts or storage. Nothing you type or drop in leaves the page. The step you're on, and a question you type, are in the address after "#", which browsers don't send. A link you share shows that question.
 
 ## Copyright
 © 2026 Jesse Liebman. All rights reserved. You're welcome to try the demo and read the code, but not to reuse it. See [LICENSE](LICENSE).

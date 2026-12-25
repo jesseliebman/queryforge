@@ -188,8 +188,6 @@ textarea { font: inherit; width: 100%; padding: 12px; border: 1px solid #757f8f;
 .luck { position: absolute; top: 2px; bottom: 2px; border: solid var(--ink); border-width: 0 2px; }
 .luck::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 1px); height: 2px; background: var(--ink); }
 @media (max-width: 520px) { .way-btn { flex: 1 1 100%; text-align: left; } }
-/* The way to the earlier version, beside the picture and at the end. */
-.compare .earlier { margin: 16px 0 0; } .compare .earlier a { color: var(--accent); }
 .cannot { border-left: 6px solid var(--ink); background: var(--bone); border-radius: 8px; padding: 18px 20px; }
 .finding-row { border-top: 1px solid var(--line); }
 .finding-row:last-child { border-bottom: 1px solid var(--line); }
@@ -260,16 +258,23 @@ dialog.receipt::backdrop { background: rgb(20 19 17 / 0.55); }
 
 /* The first screen: the answer, and a task the same size beside it. */
 .two { align-items: start; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-.two > section { border: 1px solid var(--line); border-radius: 8px; padding: clamp(18px, 2.4vw, 28px); } .two > .task { background: var(--accent-soft); border-color: var(--accent-soft); }
+.beside { display: grid; gap: 24px; } .two > .answer, .two :is(.task, .third) { border: 1px solid var(--line); border-radius: 8px; padding: clamp(18px, 2.4vw, 28px); } .two :is(.task, .third) { background: var(--accent-soft); border-color: var(--accent-soft); }
 .two .label { margin-bottom: 4px; } .two .finding { margin-bottom: 8px; font-size: clamp(26px, 2.7vw, 34px); } .what { margin: 0 0 14px; line-height: 1.4; }
 .two .panel + .panel { margin-top: 12px; } .two .panel h3 { margin: 0; color: var(--ink); font-size: 17px; } .two .panel ul { margin-top: 2px; gap: 0; }
 .two .panel li .bar-name { font-weight: 400; } .two .panel li .number { font-size: 19px; color: var(--ink); } .two .panel li:first-child .number { font-size: 23px; } .two .panel li:first-child .bar-name { font-weight: 650; }
-.two .panel .store-0 .bar { background: var(--accent); } .two .panel .store-1 .bar { background: #8a939d; }
+:is(.two, .stay) .panel .store-0 .bar { background: var(--accent); } :is(.two, .stay) .panel .store-1 .bar { background: #8a939d; }
 .two .voice { margin: 14px 0; font-size: 20px; }
 .asking { display: grid; gap: 10px; margin-bottom: 16px; justify-items: start; } .asking > div:empty { display: none; } .asking .refusal { margin: 0; }
 .two .doers { margin-bottom: 4px; }
 .pages { list-style: none; display: grid; gap: 8px; margin: 0 0 18px; padding: 0; } .pages li { padding: 12px 14px; background: #fff; border: 1px solid var(--line); border-radius: 6px; } .pages .chip { min-width: 46px; margin-right: 6px; text-align: center; }
-@media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); gap: 20px; } .first main { padding-top: 14px; } .two > section { padding: 16px; } .two > .answer { border: 0; padding: 0; } .asking .btn, .task .btn { width: 100%; } .asking { justify-items: stretch; } }
+@media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); gap: 20px; } .first main { padding-top: 14px; } .beside { gap: 20px; } .two :is(.task, .third) { padding: 16px; } .two > .answer { border: 0; padding: 0; } .asking .btn, .task .btn, .third .btn { width: 100%; } .asking { justify-items: stretch; } }
+
+/* Which players stay? */
+.stay .voice { margin-top: 22px; } .stay .panel h3 { color: var(--ink); } .stay .panel li .number { color: var(--ink); } .stay .asking { margin-top: 12px; } .stay :is(.asked, .lede) { overflow-wrap: anywhere; }
+.why-flip p { margin: 0 0 12px; max-width: 62ch; } .why-flip .panel { max-width: 420px; margin: 18px 0 10px; }
+.stay .cannot { margin-top: 28px; } .stay .way h3 { font-size: 18px; } .too-few { color: var(--muted); font-size: 15px; }
+.instead { margin-top: 24px; } .own { margin-top: 32px; padding-top: 22px; border-top: 1px solid var(--line); } .own label { display: block; margin-bottom: 6px; }
+.own-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; } .own input { flex: 1 1 260px; min-width: 0; min-height: 48px; padding: 8px 14px; border: 1.5px solid #757f8f; border-radius: 6px; background: #fff; }
 
 /* One press, four things done by hand, each shown as it happens. */
 .chores { list-style: none; margin: 0 0 18px; padding: 0; }

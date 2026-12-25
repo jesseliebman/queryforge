@@ -1,3 +1,12 @@
+# Verification: "Which players stay?" in the app (2026-12-25)
+
+- Type check: clean. Unit tests: 268 pass. Browser tests, Chrome: 127 pass, 88 of them the earlier version's.
+- The new screen was tested at 1440, 390, 345 and 320 pixels with axe: the opening picture, a number's working, the passes taken out, a question that needs a meaning, an answer, three refusals, "too early to tell", and a 200-letter word.
+- Looked at by eye at 345x740 and 1440x900: the first screen, the new screen, nine typed questions and the end of the report.
+- Tests that changed: the first screen has one more Tab stop, the earlier version's label leads to the new screen, and the test of the links to the earlier version is replaced by one for the new screen's links.
+
+**Not checked:** Firefox and WebKit, real phones, a screen reader, and whether a first-time visitor understands that this is a different game.
+
 # Verification: the answer first, and the family frame (2026-12-25)
 
 - Type check: clean. Unit tests: 261 pass. Browser tests, Chrome: 125 pass, both versions included, at 1440, 1280, 390, 345 and 320 pixels with axe.
