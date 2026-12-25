@@ -285,3 +285,33 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 ## ADR-056: A question the data can answer, and a count that isn't final
 - "Which source would you put more into?" needs a cost for every source, and only the ads have one. It now asks which source brings people to a store. ADR-051's three ways of counting and its twist are the same.
 - Some of the pilot's players go to a store the day after they start, so the newest ones haven't had their chance. The page, the drilldown and the email now say so. Rejected: leaving the last day out, because the week would no longer match Skyhoof's.
+
+## ADR-057: The newest version decides, then the credit
+- Both credit queries dropped uncredited rows before looking for the newest version, so an old credited row outlived a correction that took the credit away. Now the newest version is picked first and credit is filtered second.
+- An assist can share a version with the credited row. The credited row goes first on purpose. If the newest version has no credited row at all, nobody gets the credit.
+- The cleanup rules now stop the old form of the query, and any filter on the table before the newest version is picked.
+- **Limit:** the made-up rows hold no such correction, so no number on the page moved. The tests add one.
+
+## ADR-058: A strange day warns, and doesn't stop
+- One store's day going from 9 to 900 passed every check and changed the winner. Each day is now compared with that store's own usual range: a third of its middle day to three times it. The warning names the store, the day, the number and the range, and says who would lead without that day. It shows in the check and under the headline, and the email asks the store first.
+- Rejected: stopping the report, because a strange day can be true. Rejected: a tighter range based on spread, because opening day is meant to run high and tripped it in most made-up launches I tried. This one trips in fewer than 2 in 100 store runs.
+- **Cost:** a wide range catches extra zeros, not a day that merely doubles. Only pre-orders are checked, not clicks.
+
+## ADR-059: The pilot leads with three weeks, and says how thin the fall is
+- People going on to a store fell from 16 to 13 to 12 per 100. First week to last is bigger than luck by the rule in `chance.ts`. Neither step is. The words come from the data and change with it. The weekly table has the rate, so each number in the headline can be pressed.
+- Everyone who went did it the same day or the next, so only players from the newest day may still go: about 2 more at the usual pace. **One more is enough to put the fall back within luck.** So the page says "but only just" and gives both numbers. This needed one more query, for how long people take.
+- Our copy adds the cost per store visitor, $42.92 to $52.14. By the same rule luck could explain that rise, so it says so. Rejected: giving the rise with no caveat, which would break ADR-050.
+- **Limit:** the made-up data gives every week the same chance of going to a store. The fall is a lucky draw that passes a 1 in 20 rule. The rule can't know that, and a real team couldn't either.
+
+## ADR-060: Say what would change the decision
+- The game's report now says not to move money on this alone, and which answer from the leading store would change that. The store's name follows the data.
+
+## ADR-061: The build brief says what nobody has decided
+- It had sources and SQL but not who it's for or what it decides. Those are now first. How often it refreshes, who owns it, what it costs and how we'd know it worked are "To be decided", each with who should decide. Rejected: filling them in, because nobody has made those choices.
+
+## ADR-062: The email check reads words, and says what it misses
+- It now reads amounts spelled out and flags plain cause words, such as "caused" and "because". Beside the box it says what it can't catch: vague amounts, a right number used for the wrong thing, and a cause put another way.
+- Rejected: working out whether a sentence denies a cause. "It didn't cause" is flagged too, which is a safer mistake than missing a claim. It's a warning, so the email can still be copied.
+
+## ADR-063: A phone turns the weekly table on its side
+- Up to nine columns can't fit a phone. Below 900 pixels the weeks go across the top and the measures down the side, so nothing is cut off on either copy. The file cards are tightened so a total shows its last digit. A wrong pick now answers inside the card that was pressed.

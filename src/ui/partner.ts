@@ -23,6 +23,8 @@ export function filesScreen(o: { launch: Launch; files: FileTable[]; run: Run; b
       return el("li", { class: `landed ${status}` },
         el("div", {}, el("strong", {}, f.label), " ", el("span", { class: "chip" }, f.format), status ? el("span", { class: "in" }, status === "ok" ? "✓ Passed" : "× Wrong") : null),
         el("div", { class: "page" }, el("p", { class: "end-of" }, "The end of the file"), sheetTable(inside.heads, [...inside.rows.slice(-3), ...(inside.total ? [inside.total] : [])].map((r) => r.map((c) => (/^\d{4}-\d\d-\d\d$/.test(c) ? short(c) : c))), `The end of ${f.file}`)),
+        // Beside the card that was pressed, because on a phone the top of the page is out of sight.
+        !state.caught && state.picked === f.name ? el("p", { class: "tried" }, el("strong", {}, "Not that one. "), "It passes every check.") : null,
         row(state.caught ? null : el("button", { type: "button", class: "btn small", "aria-label": `Send this one back: ${f.label}`, onclick: () => pick(f.name) }, "Send this one back"),
           el("button", { type: "button", class: "btn small secondary", "aria-label": `See all of it: ${f.label}`, onclick: () => peek(f.label, inside.heads, inside.rows, () => { const t = state.texts[f.name]!; download(f.file, t, type); }, Infinity) }, "See all of it")));
     };
@@ -32,12 +34,11 @@ export function filesScreen(o: { launch: Launch; files: FileTable[]; run: Run; b
       title(right ? "All three pass." : state.caught ? "Found it." : "Three files landed. One is wrong."),
       who(["person", "gets the files"], ["rule", "checks each one"]),
       right ? el("p", { class: "lede" }, "Now they can go in one report.") : state.caught ? checkList(why(wrong!)) : el("p", { class: "lede" }, o.problem),
-      right ? row(button(`See what ${launch.partner} gets`, o.done), state.next < MISTAKES.length ? button("Hide another mistake", () => again(state.next), "btn secondary") : null) : state.caught ? row(button(wrong === QUERY ? "Run the queries again" : `Get the right one from ${launch.partner}`, () => again(-1)))
-        : state.picked ? el("div", {}, el("p", { class: "tried" }, el("strong", {}, "Not that one. "), "It passes every check.")) : "",
+      right ? row(button(`See what ${launch.partner} gets`, o.done), state.next < MISTAKES.length ? button("Hide another mistake", () => again(state.next), "btn secondary") : null) : state.caught ? row(button(wrong === QUERY ? "Run the queries again" : `Get the right one from ${launch.partner}`, () => again(-1))) : "",
       right ? carries(launch) : "",
       el("ul", { class: "landing" }, ...landed.map(card)),
       right || state.caught ? "" : row(button("I can't tell. Check them for me", () => pick(wrong!), "btn secondary")));
-    if (focus) { o.changed(); o.say(right ? "All three files pass." : !state.picked ? "Three files landed. One is wrong." : state.caught ? `Wrong file found: ${why(wrong!)[0]!.label}` : "Not that one. It passes every check."); (state.caught || right ? out.querySelector<HTMLElement>(".actions .btn") : out.querySelector<HTMLElement>(".landed:not(.ok) .btn"))?.focus(); }
+    if (focus) { o.changed(); o.say(right ? "All three files pass." : !state.picked ? "Three files landed. One is wrong." : state.caught ? `Wrong file found: ${why(wrong!)[0]!.label}` : "Not that one. It passes every check."); (state.caught || right ? out.querySelector<HTMLElement>(".actions .btn") : out.querySelector<HTMLElement>(".landed.ok .btn") ?? out.querySelector<HTMLElement>(".landed .btn"))?.focus(); out.querySelector(".landed .tried")?.scrollIntoView({ block: "nearest" }); }
   };
   draw(o.box);
   return [out];
@@ -68,7 +69,6 @@ export function sendScreen(o: { launch: Launch; report: Report; ledger: Ledger; 
   const report: Report = o.inside ? { ...o.report, grids: [o.report.inside!, ...o.report.grids.slice(1)] } : o.report;
   const here = o.outputs[o.inside ? 1 : 0]!, [weeks, ...others] = report.grids, funnel = report.panels[0]!, top = ledger.get(funnel.bars[0]!.entry).value;
   const bar = (v: number) => { const b = el("span", { class: "bar" }); b.style.width = `${(v / top) * 100}%`; return b; };
-  const newest = report.inside!.rows.at(-1)!.entries.filter((e) => isPrivate(launch, ledger.get(e)));
   const sent = el("div", { "aria-live": "polite" });
   const send = () => {
     const bad = leaks(launch, report, ledger);
@@ -84,7 +84,7 @@ export function sendScreen(o: { launch: Launch; report: Report; ledger: Ledger; 
     el("div", { class: `sheet copy ${o.inside ? "ours" : ""}` },
       title(report.headline),
       el("p", { class: "voice" }, report.might),
-      o.inside ? el("p", { class: "only-us" }, "We spent ", num(ledger, newest[0]!), ` on ads last week. With ${partner}'s cost, that's `, num(ledger, newest[1]!), " for each player who went to a store.") : null,
+      o.inside ? el("p", { class: "only-us" }, ...report.ours!.map((x) => (typeof x === "string" ? x : num(ledger, x.entry)))) : null,
       el("section", { class: "panel" }, el("h3", {}, funnel.title), el("ul", {}, ...funnel.bars.map((b) => el("li", {}, el("span", { class: "bar-name" }, b.label), el("span", { class: "track", "aria-hidden": "true" }, bar(ledger.get(b.entry).value)), num(ledger, b.entry)))), el("p", { class: "hint" }, report.panelNote)),
       weekTable(weeks!, launch, ledger, num),
       report.trend ? trend(report.trend, ledger, num) : null,
@@ -99,7 +99,10 @@ export function sendScreen(o: { launch: Launch; report: Report; ledger: Ledger; 
 /** Columns that hold inside numbers are yellow, so what's extra on our copy shows at a glance. */
 function weekTable(g: Grid, launch: Launch, ledger: Ledger, num: Num): HTMLElement {
   const ours = g.columns.map((_, i) => i > 0 && g.rows.some((r) => r.entries[i - 1] && isPrivate(launch, ledger.get(r.entries[i - 1]!))));
-  return el("section", { class: "week-table" }, el("h3", {}, g.title), el("div", scroller(g.title), el("table", { class: "grid" },
-    el("thead", {}, el("tr", {}, ...g.columns.map((c, i) => el("th", { scope: "col", class: `${i ? "n" : ""} ${ours[i] ? "secret" : ""}` }, c)))),
-    el("tbody", {}, ...g.rows.map((r) => el("tr", {}, el("th", { scope: "row" }, r.label), ...r.entries.map((e, i) => el("td", { class: `n ${ours[i + 1] ? "secret" : ""}` }, e ? num(ledger, e) : ""))))))), el("p", { class: "hint" }, g.note));
+  // A phone turns the table on its side, weeks across the top, so no column is cut off. The roles are spelled out because changing how a table is laid out can drop them.
+  const table = el("table", { class: "grid", role: "table" },
+    el("thead", { role: "rowgroup" }, el("tr", { role: "row" }, ...g.columns.map((c, i) => el("th", { scope: "col", role: "columnheader", class: `${i ? "n" : ""} ${ours[i] ? "secret" : ""}` }, c)))),
+    el("tbody", { role: "rowgroup" }, ...g.rows.map((r) => el("tr", { role: "row" }, el("th", { scope: "row", role: "rowheader" }, r.label), ...r.entries.map((e, i) => el("td", { role: "cell", class: `n ${ours[i + 1] ? "secret" : ""}` }, e ? num(ledger, e) : ""))))));
+  table.style.setProperty("--measures", String(g.columns.length)); table.style.setProperty("--weeks", String(g.rows.length));
+  return el("section", { class: "week-table" }, el("h3", {}, g.title), el("div", scroller(g.title), table),  el("p", { class: "hint" }, g.note));
 }

@@ -2,11 +2,14 @@ import { countAhead, leaders, type Part, shareAhead } from "../core/chance";
 import { SMALL_GROUP } from "../core/intake";
 import { type Entry, Ledger, whole } from "../core/ledger";
 import { by, measures, type Rec, slug, sum } from "../core/measure";
+import { short } from "../core/dates";
 import type { Check, Compare, Kit, Launch, Lead, Report, Results } from "../core/types";
+import { TIMES, usualRange } from "../core/usual";
 import { adsDrill } from "./game-ads";
 import { DAYS, gameData } from "./game-data";
 
 const latest = "WHERE has to keep the latest version only, or corrected rows count twice.";
+const creditLast = "pick the newest version first and filter on credit second, or a correction that takes the credit away is ignored.";
 const launch: Launch = {
   id: "game",
   window: { start: DAYS[0]!, end: DAYS.at(-1)! },
@@ -25,9 +28,15 @@ const launch: Launch = {
       columns: [
         { name: "conversion_id", type: "TEXT", about: "One action" }, { name: "version", type: "INTEGER", about: "Goes up when the action is corrected" },
         { name: "visitor_id", type: "TEXT", means: "visitor", about: "The same visitor id as the website" }, { name: "click_id", type: "TEXT", means: "click", about: "The link that gets the credit" },
-        { name: "credit", type: "TEXT", about: "credited or assist" }, { name: "recorded_day", type: "TEXT", means: "day", about: "Day, UTC" },
+        { name: "credit", type: "TEXT", about: "credited or assist. A newer version with no credited row takes the credit away" }, { name: "recorded_day", type: "TEXT", means: "day", about: "Day, UTC" },
       ],
-      rules: [{ pattern: /credit\s*=\s*'credited'/i, why: "keep credited rows only, or one action counts once per link." }, { pattern: /PARTITION BY c\.conversion_id ORDER BY c\.version DESC/i, why: latest }],
+      rules: [
+        { pattern: /credit\s*=\s*'credited'/i, why: "keep credited rows only, or one action counts once per link." },
+        { pattern: /PARTITION BY c\.conversion_id\s+ORDER BY c\.version DESC/i, why: latest },
+        // Nothing may be filtered out before the newest version is picked.
+        { pattern: /^(?![\s\S]*FROM\s+conversions\s+c\s+WHERE)[\s\S]*newest\s*=\s*1\s+AND\s+\w+\.credit\s*=\s*'credited'/i, why: creditLast },
+        { pattern: /c\.version DESC,\s*CASE WHEN c\.credit = 'credited' THEN 0 ELSE 1 END/i, why: "put the credited row first when an assist shares its version, or the credit can go missing." },
+      ],
     },
     {
       name: "link_clicks", label: "Ad and link clicks", grain: "One row per click on a tracked link", from: "The click tracking tool",
@@ -96,14 +105,14 @@ GROUP BY e.event_day, e.store`,
     {
       id: "people_by_source", purpose: "People who clicked to a store, by where they came from", columns: ["source", "people", "clicks"],
       sql: `WITH ranked AS (
-  SELECT c.visitor_id, c.click_id,
-    ROW_NUMBER() OVER (PARTITION BY c.conversion_id ORDER BY c.version DESC) AS newest
+  SELECT c.visitor_id, c.click_id, c.credit,
+    ROW_NUMBER() OVER (PARTITION BY c.conversion_id
+      ORDER BY c.version DESC, CASE WHEN c.credit = 'credited' THEN 0 ELSE 1 END) AS newest
   FROM conversions c
-  WHERE c.credit = 'credited'
 ), credited AS (
   SELECT r.visitor_id, MIN(r.click_id) AS click_id
   FROM ranked r
-  WHERE r.newest = 1
+  WHERE r.newest = 1 AND r.credit = 'credited'
   GROUP BY r.visitor_id
 )
 SELECT COALESCE(l.channel, 'No tracked source') AS source,
@@ -160,14 +169,14 @@ GROUP BY e.device`,
     queries: [{
       id: "people_by_ad", purpose: "Clicks and store visitors, by campaign and ad", columns: ["day", "channel", "campaign", "ad", "clicks", "people"], daily: "day",
       sql: `WITH ranked AS (
-  SELECT c.visitor_id, c.click_id,
-    ROW_NUMBER() OVER (PARTITION BY c.conversion_id ORDER BY c.version DESC) AS newest
+  SELECT c.visitor_id, c.click_id, c.credit,
+    ROW_NUMBER() OVER (PARTITION BY c.conversion_id
+      ORDER BY c.version DESC, CASE WHEN c.credit = 'credited' THEN 0 ELSE 1 END) AS newest
   FROM conversions c
-  WHERE c.credit = 'credited'
 ), credited AS (
   SELECT r.visitor_id, MIN(r.click_id) AS click_id
   FROM ranked r
-  WHERE r.newest = 1
+  WHERE r.newest = 1 AND r.credit = 'credited'
   GROUP BY r.visitor_id
 ), went AS (
   SELECT DISTINCT e.visitor_id
@@ -195,6 +204,7 @@ GROUP BY a.spend_day, a.campaign, a.ad`,
   }],
   trials: {
     late: "store_preorders",
+    odd: { table: "store_preorders", store: "Burrowbuy", day: DAYS.at(-1)!, column: "units", total: 900 },
     bad: { ask: "Ask who bought", hint: "Add a query for something the stores never send.", query: { id: "buyers", purpose: "Pre-orders by buyer", columns: ["buyer", "units"], sql: `SELECT p.buyer_id AS buyer, SUM(p.units) AS units
 FROM store_preorders p
 WHERE p.sale_day BETWEEN '{{start}}' AND '{{end}}'
@@ -257,6 +267,18 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
   const tied = sum(sources, "clicks") === allClicks.value;
   checks.push({ id: "tie", label: tied ? "Two ways of counting agree" : "Two ways of counting disagree", status: tied ? "pass" : "fail", detail: `Store clicks added up by day: ${allClicks.text}. By source: ${whole(sum(sources, "clicks"))}.` });
 
+  // A strange day can be true, so it warns and never stops. It also says whether the headline rests on it.
+  const daily = stores.map(({ name }) => {
+    const days = by(orders.filter((r) => r.store === name), "day").map((day) => ({ day, n: net(orders.filter((r) => r.store === name && r.day === day)) })), usual = usualRange(days.map((d) => d.n));
+    return { name, usual, odd: days.filter((d) => d.n < usual.low || d.n > usual.high) };
+  });
+  const odd = daily.flatMap((s) => s.odd.map((d) => ({ ...d, store: s.name, usual: s.usual, entry: count(`odd.${slug(s.name)}.${d.day}`, `${s.name} pre-orders on ${short(d.day)}`, d.n, "Pre-orders minus cancellations, on that day", "preorders_by_store") })));
+  const without = stores.map(({ name }) => ({ name, n: ledger.get(`orders.${slug(name)}`).value - sum(odd.filter((o) => o.store === name).map((o) => ({ n: String(o.n) })), "n") })).sort((a, b) => b.n - a.n)[0]!.name;
+  checks.push(odd.length ? {
+    id: "odd", label: odd.length === 1 ? `${odd[0]!.store} has an odd day` : `${odd.length} days look odd`, status: "warn",
+    detail: `${odd.map((o) => `${o.store} had ${o.entry.text} ${o.n === 1 ? "pre-order" : "pre-orders"} on ${short(o.day)}. Its usual range is ${whole(o.usual.low)} to ${whole(o.usual.high)} a day.`).join(" ")} It could be true, so ask the store. ${without === mostOrders.name ? `${without} gets the most pre-orders with or without ${odd.length === 1 ? "that day" : "those days"}.` : `Without ${odd.length === 1 ? "that day" : "those days"}, ${without} gets the most pre-orders, not ${mostOrders.name}.`}`,
+  } : { id: "odd", label: "No store has an odd day", status: "pass", detail: `Pre-orders stay in each store's usual range, from a third of its middle day to ${TIMES} times it: ${daily.map((s) => `${s.name} ${whole(s.usual.low)} to ${whole(s.usual.high)}`).join(", ")}.` });
+
   const people = sources.map((r) => {
     const name = r.source!, p = count(`people.${slug(name)}`, `People from ${name}`, Number(r.people), "Different people who clicked to a store", "people_by_source", true);
     const l = links.find((x) => x.channel === name);
@@ -275,6 +297,7 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
   const report: Report = {
     headline: split ? `${mostClicks.name} gets the most clicks. ${mostOrders.name} gets the most pre-orders.` : `${mostClicks.name} gets the most clicks and the most pre-orders.`,
     might: split ? `People may already know ${mostOrders.name} and go straight there. This data can't show that.` : `Our site and the stores point the same way. That doesn't show our clicks caused the sales.`,
+    decide: `Don't move money on this alone. If ${mostOrders.name} said many of its pre-orders came through our links, that would be a reason to send more people there.`,
     panels: [
       { title: "Share of store clicks", bars: top("clicks").map((s) => ({ label: s.name, entry: s.clicks.id })) },
       { title: "Share of pre-orders", bars: top("orders").map((s) => ({ label: s.name, entry: s.orders.id })) },
@@ -296,7 +319,7 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
         what: split
           ? `${mostClicks.name} gets ${mostClicks.clicks.text} of the clicks from our site but ${mostClicks.orders.text} of the pre-orders. ${mostOrders.name} gets ${mostOrders.clicks.text} of the clicks and ${mostOrders.orders.text} of the pre-orders.`
           : `${mostClicks.name} gets ${mostClicks.clicks.text} of the clicks from our site and ${mostClicks.orders.text} of the pre-orders.`,
-        next: `Ask ${mostOrders.name} if they can share where their pre-order visitors come from.`,
+        next: odd.length ? `First ask ${odd[0]!.store} if its day of ${odd[0]!.entry.text} pre-orders is right.` : `Ask ${mostOrders.name} if they can share where their pre-order visitors come from.`,
       },
       compare.lead,
     ],
@@ -358,6 +381,14 @@ export const game: Kit = {
     { id: "report", label: "The report", who: "For everyone working on the launch." },
     { id: "ads", label: "The ads team's version", who: "For the ads team. Same checked numbers, down to the ad, with spend.", with: "ads", drill: adsDrill },
   ],
+  plan: {
+    who: "Everyone working on the launch.",
+    decision: "Whether to send more people to one store than another, and which one.",
+    refresh: { decides: "The launch lead", note: "The database sources add one total or one set of rows a day, so more often than daily would show nothing new." },
+    owner: { decides: "The launch lead and the data team, together", note: "It needs one name for the numbers and one for the queries." },
+    cost: { decides: "The data team", note: "Count the time to build it, to run it and to fix it when a source changes." },
+    worked: { decides: "The launch lead", note: "One place to start: how many times a report changed which store we send people to." },
+  },
   words: {
     name: "The game launch", question: "Which stores are people heading to?",
     problem: "Our website sees who clicks through to a store to pre-order the game. The stores report what they sold. Nobody can match the two. QueryForge works out what still lines up, then builds a checked report.",

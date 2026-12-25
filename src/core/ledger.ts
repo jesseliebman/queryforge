@@ -22,11 +22,29 @@ export class Ledger {
   all(): Entry[] { return [...this.entries.values()]; }
 }
 
-/** Every number written in a text, without its dollar sign. */
-export const tokens = (text: string) => (text.match(/\d[\d,]*(?:\.\d+)?%?/g) ?? []).map((s) => s.replace(/,$/, ""));
+const ONES = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+const SCALES: Record<string, number> = { hundred: 100, thousand: 1000, million: 1_000_000 };
+const WORD = `(?:${[...ONES].reverse().join("|")}|${TENS.join("|")}|${Object.keys(SCALES).join("|")})`;
+const SPELLED = new RegExp(`\\b((?:(?:hundred|thousand|million) +and +|${WORD}\\b[ -]+)*${WORD})\\b( +(?:dollars?|bucks|percent|per cent)\\b)?`, "gi");
+function valueOf(words: string): number {
+  let done = 0, now = 0;
+  for (const w of words.toLowerCase().split(/[ -]+/)) {
+    if (w === "hundred") now = (now || 1) * 100;
+    else if (SCALES[w]) { done += (now || 1) * SCALES[w]!; now = 0; }
+    else if (w !== "and") now += ONES.includes(w) ? ONES.indexOf(w) + 1 : (TENS.indexOf(w) + 2) * 10;
+  }
+  return done + now;
+}
+/** Every number in a text, in digits or spelled out: how the ledger would print it, without its dollar sign, and how it was written. A bare word under ten is everyday English ("one day"), so it's left alone. */
+export const amounts = (text: string): { is: string; said: string }[] => [
+  ...(text.match(/\d[\d,]*(?:\.\d+)?%?/g) ?? []).map((s) => s.replace(/,$/, "")).map((s) => ({ is: s, said: s })),
+  ...[...text.matchAll(SPELLED)].map((m) => ({ n: valueOf(m[1]!), unit: m[2] ?? "", said: m[0] })).filter((x) => x.n >= 10 || x.unit).map((x) => ({ is: `${whole(x.n)}${/per ?cent/i.test(x.unit) ? "%" : ""}`, said: x.said })),
+];
+export const tokens = (text: string) => amounts(text).map((a) => a.is);
 
 /** Numbers in a draft that the report doesn't have. Dates from the window are allowed. */
 export function strays(draft: string, ledger: Ledger, allowed: string[] = []): string[] {
   const ok = new Set([...ledger.all().map((e) => e.text.replace("$", "")), ...allowed]);
-  return [...new Set(tokens(draft).filter((s) => !ok.has(s)))];
+  return [...new Set(amounts(draft).filter((a) => !ok.has(a.is)).map((a) => a.said))];
 }

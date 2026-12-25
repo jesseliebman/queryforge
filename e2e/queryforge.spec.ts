@@ -51,8 +51,8 @@ for (const width of [1280, 390, 320]) test(`the whole launch at ${width}px, with
   const csv = readFileSync((await (await saved).path())!);
   // The file goes back under another name. It is known by its stamp.
   await page.locator("#file").setInputFiles({ name: "untitled (7).csv", mimeType: "text/csv", buffer: csv });
-  await expect(page.locator(".check.pass")).toHaveCount(6);
-  await page.getByText("6 checks passed").click();
+  await expect(page.locator(".check.pass")).toHaveCount(7);
+  await page.getByText("7 checks passed").click();
   await doers("A person", "A rule");
   await look();
   await press(page, "See the report");
@@ -72,6 +72,9 @@ for (const width of [1280, 390, 320]) test(`the whole launch at ${width}px, with
   await expect(page.locator(".verdict")).toHaveText("Every number here is in the report.");
   await draft.fill((await draft.inputValue()).replace("52%", "62%"));
   await expect(page.locator(".verdict")).toHaveText("Not in the report: 62%");
+  await draft.fill("The site caused ninety-eight thousand people to buy.");
+  await expect(page.locator(".verdict")).toHaveText("Not in the report: ninety-eight thousand. The report can't show why something happened. Check: caused");
+  await expect(page.locator(".email")).toContainText("It can't catch a vague amount");
   await look();
   expect(outside).toEqual([]);
   expect(errors).toEqual([]);
@@ -128,9 +131,23 @@ for (const width of [1280, 320]) test(`visitors can break it, and it notices, at
   await page.evaluate(() => { location.hash = "#step=report"; });
   await expect(h2(page)).toHaveText("Bring the file back.");
   await press(page, "Use the right file");
-  await expect(page.locator(".check.pass")).toHaveCount(6);
+  await expect(page.locator(".check.pass")).toHaveCount(7);
+  // A strange day can be true, so it warns, in the check and under the headline it changes, and the report still opens.
+  await press(page, "A day with two extra zeros");
+  const warned = page.locator(".check.warn");
+  await expect(warned).toContainText("Burrowbuy had 900 pre-orders on Mar 29. Its usual range is 3 to 21 a day.");
+  await expect(page.locator(".check.fail")).toHaveCount(0);
+  await audit(page); await fits(page);
   await press(page, "See the report");
-  await expect(h2(page)).toHaveText(/Cometcart/);
+  await expect(h2(page)).toHaveText("Cometcart gets the most clicks. Burrowbuy gets the most pre-orders.");
+  await expect(page.locator(".sheet > .checks .warn")).toContainText("Without that day, Lanternshop gets the most pre-orders, not Burrowbuy.");
+  await audit(page); await fits(page);
+  await press(page, "← Back");
+  await press(page, "Use the right file");
+  await expect(warned).toHaveCount(0);
+  await press(page, "See the report");
+  await expect(h2(page)).toHaveText("Cometcart gets the most clicks. Lanternshop gets the most pre-orders.");
+  await expect(page.locator(".decide")).toContainText("Don't move money on this alone.");
 });
 
 for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong file, flip the page, and only the right copy can go, at ${width}px`, async ({ page }) => {
@@ -148,7 +165,7 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   await look();
   // The wrong pick is told apart from the right one, and the file can be read in full.
   await press(page, "Send this one back: Website visits");
-  await expect(page.locator(".tried")).toContainText("It passes every check.");
+  await expect(page.locator(".landed", { hasText: "Website visits" }).locator(".tried")).toContainText("It passes every check.");
   await press(page, "See all of it: Skyhoof's report");
   await expect(page.getByRole("dialog").locator("tbody tr")).toHaveCount(20);
   const d = page.waitForEvent("download");
@@ -181,7 +198,8 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   await look();
   await press(page, "See what Skyhoof gets");
   // The partner's copy
-  await expect(h2(page)).toHaveText(/^Last week, \d+ out of 100 people who started the free level/);
+  await expect(h2(page)).toHaveText("Over three weeks, people going on to a store fell from 16 to 13 to 12 per 100 who started.");
+  await expect(page.locator(".sheet")).not.toContainText("52.14");
   await expect(page.locator(".sheet")).not.toContainText(/ad spend|on ads/i);
   await expect(page.locator(".secret")).toHaveCount(0);
   await expect(page.locator(".copy .panel")).toContainText("the newest players may still go");
@@ -203,7 +221,8 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   await expect(page.locator(".secret")).toHaveCount(9);
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(50);
   await expect(page.getByRole("link", { name: "What we see" })).toBeFocused();
-  const spend = page.locator(".only-us .number").first(), said = (await spend.textContent())!;
+  await expect(page.locator(".only-us")).toContainText("rose from $42.92 to $52.14. Luck could explain a rise that size.");
+  const spend = page.locator(".only-us .number").last(), said = (await spend.textContent())!;
   await spend.click();
   await expect(page.getByRole("dialog")).toContainText("Stays inside.");
   await page.keyboard.press("Escape");
@@ -417,4 +436,37 @@ test("the demo ends, and points somewhere else", async ({ page }) => {
   await expect(end.getByRole("button")).toHaveCount(0);
   await expect(end.getByRole("link")).toHaveCount(3);
   await expect(page.getByRole("button", { name: /PDF/ })).toHaveCount(0);
+});
+
+for (const width of [345, 320]) test(`on a phone the weekly table shows every number whole, and a wrong pick answers beside the card, at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 740 });
+  await page.goto("/#launch=pilot");
+  // The last digit of a total can't be off the side of its card.
+  await expect(page.getByRole("region", { name: "The end of skyhoof-daily-report.pdf" }).locator("tr").last()).toContainText("6924");
+  for (const t of await page.locator(".page .table-wrap").all()) expect(await t.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  for (const name of ["Website visits", "Our own numbers"]) {
+    await press(page, `Send this one back: ${name}`);
+    const card = page.locator(".landed", { hasText: name });
+    await expect(page.locator(".tried")).toHaveCount(1);
+    await expect(card.locator(".tried")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: `Send this one back: ${name}` })).toBeFocused();
+    await audit(page); await fits(page);
+  }
+  await press(page, "I can't tell. Check them for me");
+  await press(page, "Get the right one from Skyhoof");
+  await press(page, "See what Skyhoof gets");
+  for (const [copy, columns] of [["What Skyhoof sees", 7], ["What we see", 9]] as const) {
+    await page.getByRole("link", { name: copy }).click();
+    await expect(page.getByRole("link", { name: copy })).toHaveAttribute("aria-current", "page");
+    const box = page.locator(".week-table .table-wrap");
+    // Still a table to a screen reader, with nothing off to the side.
+    await expect(box.getByRole("columnheader")).toHaveCount(columns);
+    await expect(box.getByRole("row")).toHaveCount(4);
+    expect(await box.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    const cost = box.getByRole("button", { name: /Skyhoof's cost: \$/ }).last();
+    await expect(cost).toBeVisible();
+    for (const n of await box.locator(".number").all()) { await seen(n); expect(await n.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true); }
+    for (const h of await box.locator("th").all()) expect(await h.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), (await h.textContent())!).toBe(true);
+    await audit(page); await fits(page);
+  }
 });

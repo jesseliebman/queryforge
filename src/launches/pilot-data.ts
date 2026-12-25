@@ -4,6 +4,7 @@ import type { Rows } from "../core/types";
 /**
  * Made-up data for the partner pilot. Everything is invented, and the patterns are planted on purpose:
  * social ads bring the most people, people from email go to a store most often, and the last two weeks are level.
+ * The chance of going to a store is the same every week, so the fall in the report is luck that happens to pass the 1 in 20 rule, not a planted pattern.
  * The mess: our own testers, crawlers, people who reach a store without playing, and people who come back on another link.
  * The partner's report and the website export are made from the same visits, but each counts in its own way.
  */

@@ -4,9 +4,10 @@ import { buildBrief } from "../src/core/brief";
 import { build, lint } from "../src/core/build";
 import { linkOf, missing } from "../src/core/connect";
 import { openDesk } from "../src/core/desk";
-import { draftEmail } from "../src/core/email";
+import { causes, draftEmail } from "../src/core/email";
 import { type FileTable, filesFor, makeFile, recognize, takeFile } from "../src/core/files";
 import { land, MISTAKES, open, type Texts, verdict } from "../src/core/inbox";
+import { perDollarAhead, shareAhead } from "../src/core/chance";
 import { intake } from "../src/core/intake";
 import { strays } from "../src/core/ledger";
 import { readPdf, writePdf } from "../src/core/pdf";
@@ -56,11 +57,17 @@ describe("files somebody sends", () => {
     expect(recognize(files, "%PDF-1.7 something else")).toBeUndefined();
     expect(recognize(files, "")).toBeUndefined();
   });
-  it.each([["late", /days are missing/, /2026-05-24/], ["total", /total doesn't match/, /Sessions/], ["layout", /layout changed/, /Missing: Sessions\. New: Engagements/]] as const)("stops one that is wrong: %s", (kind, label, detail) => {
+  it.each([["late", /days are missing/, /^May 24 is missing\. The report needs every day through May 24\.$/], ["total", /total doesn't match/, /Sessions/], ["layout", /layout changed/, /Missing: Sessions\. New: Engagements/]] as const)("stops one that is wrong: %s", (kind, label, detail) => {
     const bad = badFile(launch, data, kind);
     expect(recognize(files, bad)).toBe(skyhoof);
     const f = takeFile(skyhoof, bad, launch.window);
     expect(f).toMatchObject({ ok: false, rows: [], checks: [{ status: "fail", label: expect.stringMatching(label), detail: expect.stringMatching(detail) }] });
+  });
+  it("says which days are missing in words, one or several", () => {
+    const without = (...gone: string[]) => takeFile(skyhoof, makeFile(skyhoof, data.partner_report!.filter((r) => !gone.includes(String(r[0]))), launch.window), launch.window).checks[0]!.detail;
+    expect(without(DAYS[0]!, DAYS[2]!)).toBe("May 4 and May 6 are missing. The report needs every day through May 24.");
+    expect(without(DAYS[0]!, DAYS[2]!, DAYS[5]!)).toMatch(/^May 4, May 6 and May 9 are missing\./);
+    expect(without(...DAYS.slice(0, 5))).toMatch(/^5 days are missing\./);
   });
   it("a query can't read a file that isn't in the database", () => {
     expect(() => build({ ...launch, queries: [{ id: "x", purpose: "", columns: ["a", "b"], sql: "SELECT p.day FROM partner_report p" }] })).toThrow(/no table called "partner_report"/);
@@ -95,9 +102,9 @@ describe("the pilot, through the same process", () => {
   });
   it("has its headline and checks, and says so when something moves", () => {
     const { report, checks, ledger } = pilot.report(all);
-    expect(report.headline).toMatch(/^Last week, \d+ out of 100 people who started the free level went on to a store\.$/);
-    // The headline is one week, and the channels are all three, so each says which.
-    expect(report.headline).toContain(`, ${ledger.get("week3.rate").text} out of`);
+    expect(report.headline).toBe("Over three weeks, people going on to a store fell from 16 to 13 to 12 per 100 who started.");
+    // Every number in it is in the weekly table, to press.
+    expect(report.grids[0]!.rows.map((r) => ledger.get(r.entries[2]!).text)).toEqual(["16", "13", "12"]);
     expect(report.grids[1]!.title).toMatch(/^Over all three weeks/);
     expect(checks.map((c) => c.status)).toEqual(["pass", "pass", "warn"]);
     expect(report.grids[1]!.rows.find((r) => r.label === "Fan forum")).toMatchObject({ few: true, entries: [expect.any(String), ""] });
@@ -152,15 +159,64 @@ describe("words the data has to hold up", () => {
   });
 });
 
+describe("the three-week fall", () => {
+  const part = (i: number) => { const h = byHand(DAYS[i * 7]!, DAYS[i * 7 + 6]!); return { part: h.went, all: h.started }; };
+  /** The report after each week's store visits are set, all on the week's first row. */
+  const weekly = (...went: number[]) => { const r = structuredClone(all); went.forEach((n, w) => { const rows = r.level_by_channel!.filter((x) => DAYS.indexOf(x.day!) >= w * 7 && DAYS.indexOf(x.day!) < w * 7 + 7); let left = n; for (const x of rows) { const take = Math.min(left, Number(x.started)); x.went = String(take); left -= take; } }); return pilot.report(r).report; };
+  it("is bigger than luck by the app's own rule, and neither step is", () => {
+    expect([shareAhead(part(0), part(2)), shareAhead(part(0), part(1)), shareAhead(part(1), part(2))]).toEqual([true, false, false]);
+    expect(pilot.report(all).report.might).toMatch(/^That's more than luck would make, but only just, and neither weekly step is on its own\. We can't see why\./);
+  });
+  it("says how much the newest players could matter, checked by hand", () => {
+    const real = data.level_events!.filter((e) => e[4] === 0), first = new Map<unknown, string>(), went = new Map<unknown, number>();
+    for (const e of real) if (e[3] === "start" && !first.has(e[1])) first.set(e[1], String(e[2]));
+    for (const e of real) if (e[3] === "store_click" && first.has(e[1])) went.set(e[1], Math.min(went.get(e[1]) ?? 99, DAYS.indexOf(String(e[2])) - DAYS.indexOf(first.get(e[1])!)));
+    expect(new Set(went.values())).toEqual(new Set([0, 1]));
+    expect(all.days_to_store!.reduce((s, r) => s + Number(r.people), 0)).toBe(went.size);
+    const old = [...went].filter(([p]) => first.get(p) !== DAYS[20]), same = old.filter(([, d]) => d === 0).length / old.length, today = went.size - old.length;
+    const more = Math.round(today / same - today), w = part(2);
+    // One more store visit is all it takes, and more than one is likely.
+    expect(shareAhead(part(0), { ...w, part: w.part + 1 })).toBe(false);
+    expect(more).toBeGreaterThanOrEqual(1);
+    expect(pilot.report(all).report.panelNote).toContain(`the same day or the next, so that only means people who started on May 24: about ${more} more at the usual pace. 1 more would be enough for luck to explain the fall.`);
+  });
+  it("the words change when the data does", () => {
+    expect(weekly(120, 110, 60)).toMatchObject({ headline: "Over three weeks, people going on to a store fell from 21 to 14 to 7 per 100 who started.", might: expect.stringMatching(/^That's more than luck would make\. We can't see why/), panelNote: expect.stringContaining("wouldn't be enough for luck to explain the fall") });
+    expect(weekly(40, 100, 160)).toMatchObject({ headline: "Over three weeks, people going on to a store rose from 7 to 13 to 20 per 100 who started." });
+    expect(weekly(40, 100, 160).leads[0]!.label).toBe("More people go on to a store");
+    // A middle week outside the other two isn't squeezed into a straight line.
+    expect(weekly(120, 200, 60).headline).toContain("fell from 21 to 7 per 100");
+    const flat = weekly(80, 105, 112);
+    expect(flat.headline).toBe("Last week, 14 out of 100 people who started the free level went on to a store.");
+    expect(flat.might).toMatch(/no clear change/);
+    expect(flat.leads.map((l) => l.id)).toEqual(["funnel", "play"]);
+  });
+  it("our copy says what a store visitor cost, and that luck could explain the rise. The partner's copy can't", () => {
+    const { report, ledger } = pilot.report(all), say = report.ours!.map((x) => (typeof x === "string" ? x : ledger.get(x.entry).text)).join("");
+    expect(say).toBe("Over the same three weeks, the cost per store visitor rose from $42.92 to $52.14. Luck could explain a rise that size. That's our ad spend, $2,369 last week, plus Skyhoof's cost.");
+    const spent = (i: number) => ledger.get(`week${i + 1}.total`).value;
+    expect(perDollarAhead({ part: part(0).part, all: spent(0) }, { part: part(2).part, all: spent(2) })).toBe(false);
+    expect(privateIn(launch, JSON.stringify({ ...report, ours: 0, inside: 0 }), ledger)).toEqual([]);
+    const cheap = structuredClone(all);
+    for (const x of cheap.level_spend_by_day!) if (x.day! > DAYS[13]!) x.spend = "10";
+    const less = pilot.report(cheap).report.ours!;
+    expect(less[0]).toMatch(/fell from $/); expect(less[4]).not.toMatch(/Luck/);
+  });
+  it("ad spend spelled out in the partner's email is caught", () => {
+    const { ledger } = pilot.report(all);
+    expect(privateIn(launch, "We spent two thousand three hundred and sixty-nine dollars.", ledger).map((e) => e.id)).toEqual(["week3.spend"]);
+  });
+});
+
 describe("two versions of the same numbers", () => {
   it("our own copy adds only columns that stay inside, worked out by hand, and can't be sent", () => {
     const { report, ledger } = pilot.report(all), ours = report.inside!, theirs = report.grids[0]!;
     ours.rows.forEach((r, i) => {
-      expect(r.entries.slice(0, 5)).toEqual(theirs.rows[i]!.entries);
-      expect(r.entries.map((e) => isPrivate(launch, ledger.get(e)))).toEqual([false, false, false, false, false, true, true]);
+      expect(r.entries.slice(0, 6)).toEqual(theirs.rows[i]!.entries);
+      expect(r.entries.map((e) => isPrivate(launch, ledger.get(e)))).toEqual([false, false, false, false, false, false, true, true]);
       const week = DAYS.slice(i * 7, i * 7 + 7), spend = data.level_spend!.filter((x) => week.includes(String(x[0]))).reduce((s, x) => s + Number(x[2]), 0), cost = data.partner_report!.filter((x) => week.includes(String(x[0]))).reduce((s, x) => s + Number(x[3]), 0);
-      expect(ledger.get(r.entries[5]!).value).toBe(spend);
-      expect(ledger.get(r.entries[6]!).value).toBeCloseTo((spend + cost) / byHand(week[0]!, week[6]!).went, 10);
+      expect(ledger.get(r.entries[6]!).value).toBe(spend);
+      expect(ledger.get(r.entries[7]!).value).toBeCloseTo((spend + cost) / byHand(week[0]!, week[6]!).went, 10);
     });
     expect(leaks(launch, { ...report, grids: [ours] }, ledger)).toHaveLength(6);
   });
@@ -183,7 +239,9 @@ describe("two versions of the same numbers", () => {
     const { report, ledger } = pilot.report(all);
     for (const l of report.leads) {
       const { body } = draftEmail(pilot, report, l.id);
-      expect(strays(body, ledger), l.id).toEqual([]);
+      // "Per 100" is a way of counting, not a result.
+      expect(strays(body, ledger, ["100"]), l.id).toEqual([]);
+      expect(causes(body), l.id).toEqual([]);
       expect(privateIn(launch, body, ledger), l.id).toEqual([]);
     }
   });

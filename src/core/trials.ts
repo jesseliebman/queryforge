@@ -18,6 +18,14 @@ export function lateSource(launch: Launch, data: Rows): Rows {
   return { ...data, [t.name]: (data[t.name] ?? []).filter((r) => r[day] !== launch.window.end) };
 }
 
+/** The data with one store's day far out of line, as if somebody typed two extra zeros. */
+export function oddDay(launch: Launch, data: Rows): Rows {
+  const { table: name, store, day, column, total } = launch.trials.odd!, t = table(launch, name), at = (c: string) => t.columns.findIndex((x) => x.name === c || x.means === c);
+  const mine = data[name]!.filter((r) => r[at("day")] === day && r[at("store")] === store), units = at(column);
+  const rest = mine.reduce((s, r) => s + r.reduce<number>((n, c, i) => n + (t.columns[i]!.type === "INTEGER" ? Number(c) : 0), 0), 0) - Number(mine[0]![units]);
+  return { ...data, [name]: data[name]!.map((r) => (r === mine[0] ? r.map((c, i) => (i === units ? total - rest : c)) : r)) };
+}
+
 /** A download that stopped partway. */
 export const halfFile = (csv: string) => csv.slice(0, Math.floor(csv.length * 0.6));
 

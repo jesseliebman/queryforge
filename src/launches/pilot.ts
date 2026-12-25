@@ -1,4 +1,4 @@
-import { countAhead, leaders, shareAhead } from "../core/chance";
+import { countAhead, leaders, perDollarAhead, shareAhead } from "../core/chance";
 import { days, shift, short, span, weeks } from "../core/dates";
 import { SMALL_GROUP } from "../core/intake";
 import { Ledger, whole } from "../core/ledger";
@@ -102,6 +102,26 @@ WHERE f.first_day BETWEEN '{{start}}' AND '{{end}}'
 GROUP BY f.first_day, COALESCE(k.channel, 'No tracked link')`,
     },
     {
+      id: "days_to_store", purpose: "How many days people take to go to a store", columns: ["day", "days_later", "people"],
+      sql: `WITH firsts AS (
+  SELECT e.visitor_id, MIN(e.event_day) AS first_day
+  FROM level_events e
+  WHERE e.event_name = 'start' AND e.is_staff = 0
+  GROUP BY e.visitor_id
+), went AS (
+  SELECT f.visitor_id, f.first_day, MIN(n.event_day) AS store_day
+  FROM firsts f
+  JOIN level_events n ON n.visitor_id = f.visitor_id AND n.is_staff = 0
+  WHERE n.event_name = 'store_click' AND n.event_day BETWEEN f.first_day AND '{{end}}'
+  GROUP BY f.visitor_id, f.first_day
+)
+SELECT w.first_day AS day,
+  CAST(julianday(w.store_day) - julianday(w.first_day) AS INTEGER) AS days_later, COUNT(*) AS people
+FROM went w
+WHERE w.first_day BETWEEN '{{start}}' AND '{{end}}'
+GROUP BY w.first_day, days_later`,
+    },
+    {
       id: "level_link_clicks", purpose: "Clicks on tracked links, crawlers out", columns: ["day", "channel", "clicks"], daily: "day",
       sql: `SELECT l.click_day AS day, l.channel AS channel, COUNT(*) AS clicks
 FROM level_links l
@@ -163,6 +183,17 @@ function counter(results: Results, ledger: Ledger) {
   };
 }
 
+/** Who may still go: the newest players haven't had as long as everyone else. Worked out from how long people have taken so far. */
+function stillToGo(results: Results): { wait: number; days: string[]; more: number } | null {
+  const rows = results["days_to_store"] ?? [], wait = Math.max(0, ...rows.map((r) => Number(r.days_later)));
+  if (!rows.length) return null;
+  const open = wait ? DAYS.slice(-wait) : [], settled = rows.filter((r) => !open.includes(r.day!)), all = sum(settled, "people");
+  // Of everyone who had the full wait, the share who had gone within that many days.
+  const by = (n: number) => sum(settled.filter((r) => Number(r.days_later) <= n), "people") / all;
+  const more = open.reduce((s, day, i) => { const seen = sum(rows.filter((r) => r.day === day), "people"), had = by(open.length - 1 - i); return s + (seen && had ? seen / had - seen : 0); }, 0);
+  return { wait, days: open, more };
+}
+
 export function pilotReport(results: Results): { ledger: Ledger; checks: Check[]; report: Report } {
   const ledger = new Ledger(), checks: Check[] = [], c = counter(results, ledger);
   const all = weeks(WINDOW, WINDOW.start, WINDOW.end).map((when, i) => {
@@ -176,6 +207,25 @@ export function pilotReport(results: Results): { ledger: Ledger; checks: Check[]
   const whole3 = c.people("all", "All three weeks", DAYS);
   c.spend("all", "All three weeks", DAYS);
   const daily = DAYS.map((d) => ({ day: d, entry: ledger.add({ id: `day.${d}`, label: `${short(d)}: people who start`, value: Number(results["starts_by_day"]!.find((r) => r.day === d)?.people ?? 0), text: whole(Number(results["starts_by_day"]!.find((r) => r.day === d)?.people ?? 0)), formula: "Different people, on the day they first started", from: ["starts_by_day"] }).id }));
+
+  // The three weeks, first against last, by the same luck rule as everything else. Each step is held to it too.
+  const first = all[0]!, part = (w: typeof last) => ({ part: w.went.value, all: w.started.value }), rates = all.map((w) => w.rate?.text ?? "");
+  const beats = (a: typeof last, b: typeof last) => shareAhead(part(a), part(b));
+  const known = !!first.rate && !!last.rate, way = known && rates[0] !== rates.at(-1) ? (beats(first, last) ? "fell" : beats(last, first) ? "rose" : "") : "";
+  const steady = rates.every((r, i) => r && (!i || (way === "fell" ? Number(r) < Number(rates[i - 1]) : Number(r) > Number(rates[i - 1]))));
+  const move3 = `from ${(steady ? rates : [rates[0], rates.at(-1)]).join(" to ")}`;
+  const lone = !all.slice(1).some((w, i) => (way === "fell" ? beats(all[i]!, w) : beats(w, all[i]!)));
+  const late = stillToGo(results), lateDays = late?.days.map(short) ?? [];
+  // How many more store visits last week would need before luck could explain the fall.
+  let undo = 0;
+  if (way === "fell") while (last.went.value + undo < last.started.value && shareAhead(part(first), { part: last.went.value + undo, all: last.started.value })) undo++;
+  const close = way === "fell" && !!late && Math.ceil(late.more) >= undo;
+  const lateNote = !late ? "" : !late.wait ? " So far everyone who went did it on the day they started, so few are likely to." : ` So far everyone went ${late.wait === 1 ? "the same day or the next" : `within ${late.wait} days`}, so that only means people who started ${lateDays.length === 1 ? `on ${lateDays[0]}` : `from ${lateDays[0]} to ${lateDays.at(-1)}`}: ${late.more < 0.5 ? "probably none" : `about ${whole(late.more)} more`} at the usual pace.${way === "fell" ? (close ? ` ${whole(undo)} more would be enough for luck to explain the fall.` : " That wouldn't be enough for luck to explain the fall.") : ""}`;
+  const luck = `That's more than luck would make${close ? ", but only just" : ""}${lone ? ", and neither weekly step is on its own" : ""}.`;
+  const headline = way ? `Over three weeks, people going on to a store ${way} ${move3} per 100 who started.`
+    : last.rate ? `Last week, ${last.rate.text} out of 100 people who started the free level went on to a store.` : "Too few people started last week to say how many out of 100 go on to a store.";
+  const cost = (w: typeof last) => ({ part: w.went.value, all: w.each.value * w.went.value });
+  const dearer = first.each.text === last.each.text ? "" : last.each.value > first.each.value ? "rose" : "fell", sure = perDollarAhead(cost(first), cost(last)) || perDollarAhead(cost(last), cost(first));
 
   const total = sum(results["starts_by_day"]!, "people"), tied = total === whole3.started.value;
   checks.push({ id: "tie", label: tied ? "Two ways of counting agree" : "Two ways of counting disagree", status: tied ? "pass" : "fail", detail: `People who started, added up by day: ${whole(total)}. By where they came from: ${whole3.started.text}.` });
@@ -192,21 +242,25 @@ export function pilotReport(results: Results): { ledger: Ledger; checks: Check[]
   const weekNote = `Sessions, minutes and cost are ${PARTNER}'s own. One person can play more than once.`;
   const funnel = (w: typeof last) => [{ label: "Page visits", entry: w.visits.id }, ...STEPS.map(([k, label]) => ({ label, entry: w[k].id }))];
   const report: Report = {
-    headline: `Last week, ${last.rate!.text} out of 100 people who started the free level went on to a store.`,
-    might: "They may have been on their way there already. To know, we'd need a group who never saw the level.",
+    headline,
+    might: `${way ? `${luck} We can't see why. ` : known ? "Over three weeks there's no clear change. " : ""}People may have been on their way there already. To know, we'd need a group who never saw the level.`,
     panels: [{ title: `Last seven days, ${last.label}`, bars: funnel(last) }],
-    panelNote: "A visit isn't a person. People can go to a store without finishing, and the newest players may still go.",
+    panelNote: `A visit isn't a person. People can go to a store without finishing, and the newest players may still go.${lateNote}`,
     trend: { title: "People who start the level, by day", points: daily },
     inside: {
-      title: weekTitle, columns: ["Week", "People who start", "Go to a store", "Sessions", "Minutes per session", "Cost", "Our ad spend", "Both costs, per store visitor"],
-      rows: all.map((w) => ({ label: w.label, entries: [w.started.id, w.went.id, w.sessions.id, w.average.id, w.cost.id, w.spend.id, w.each.id] })), note: weekNote,
+      title: weekTitle, columns: ["Week", "People who start", "Go to a store", "Go to a store, per 100", "Sessions", "Minutes per session", "Cost", "Our ad spend", "Both costs, per store visitor"],
+      rows: all.map((w) => ({ label: w.label, entries: [w.started.id, w.went.id, w.rate?.id ?? "", w.sessions.id, w.average.id, w.cost.id, w.spend.id, w.each.id] })), note: weekNote,
     },
+    ours: dearer
+      ? [`Over the same three weeks, the cost per store visitor ${dearer} from `, { entry: first.each.id }, " to ", { entry: last.each.id }, `. ${sure ? "" : `Luck could explain a ${dearer === "rose" ? "rise" : "fall"} that size. `}That's our ad spend, `, { entry: last.spend.id }, ` last week, plus ${PARTNER}'s cost.`]
+      : ["Over the same three weeks, the cost per store visitor stayed at ", { entry: last.each.id }, ". That's our ad spend, ", { entry: last.spend.id }, ` last week, plus ${PARTNER}'s cost.`],
     grids: [
-      { title: weekTitle, columns: ["Week", "People who start", "Go to a store", "Sessions", "Minutes per session", "Cost"], rows: all.map((w) => ({ label: w.label, entries: [w.started.id, w.went.id, w.sessions.id, w.average.id, w.cost.id] })), note: weekNote },
+      { title: weekTitle, columns: ["Week", "People who start", "Go to a store", "Go to a store, per 100", "Sessions", "Minutes per session", "Cost"], rows: all.map((w) => ({ label: w.label, entries: [w.started.id, w.went.id, w.rate?.id ?? "", w.sessions.id, w.average.id, w.cost.id] })), note: weekNote },
       { title: `Over all three weeks, ${most.label} brought the most people${tie ? `. ${tops.map((x) => x.label).join(" and ").replace(/ and (?=.* and )/g, ", ")} are too close to call per person.` : most === best ? ", and they went to a store more often." : `. People from ${best.label} went to a store more often.`}`, columns: ["Came from", "People who start", "Go to a store, per 100"], rows: channels.map((x) => ({ label: x.label, few: x.few, entries: [x.started.id, x.rate?.id ?? ""] })), note: "A gap, not a cause. Different links reach different people." },
     ],
     notCovered: ["What anyone did after they reached a store.", `Which players are behind ${PARTNER}'s sessions. The two counts share a day, not a person.`],
     leads: [
+      ...(way ? [{ id: "weeks", label: way === "fell" ? "Fewer people go on to a store" : "More people go on to a store", what: `${headline} ${luck}`, next: `${late?.wait ? "Count last week again once the newest players have had time to go. Then find" : "Find"} out what changed between the first week and the last.` }] : []),
       { id: "funnel", label: "How far people get", what: `Last week ${last.started.text} people started the free level. ${last.finished.text} finished it. ${last.went.text} have gone on to a store so far, whether they finished or not.`, next: "Find out where people stop playing." },
       { id: "play", label: "How long people play", what: `Last week you reported ${last.sessions.text} sessions of about ${last.average.text} minutes each, for ${last.cost.text}. We counted ${last.started.text} new players.`, next: "Agree on what would make us want to run this for longer." },
     ],
@@ -261,6 +315,14 @@ export const pilot: Kit = {
     { id: "partner", label: `What ${PARTNER} sees`, who: "Our ad spend isn't on it." },
     { id: "inside", label: "What we see", who: "Yellow stays inside.", drill },
   ],
+  plan: {
+    who: `${PARTNER}, and our own team. Our copy also has the ad spend.`,
+    decision: "Whether to run the free level for longer.",
+    refresh: { decides: `The pilot lead, with ${PARTNER}`, note: `${PARTNER}'s report comes every morning, so daily is possible.` },
+    owner: { decides: "The pilot lead and the data team, together", note: "It needs one name for the numbers and one for what gets sent." },
+    cost: { decides: "The data team", note: "Count the time to build it, to run it and to fix it when a file changes." },
+    worked: { decides: `The pilot lead, with ${PARTNER}`, note: "One place to start: agree which number, at what level, would mean running it for longer." },
+  },
   words: {
     name: "The partner pilot", question: "What can we send the partner?",
     problem: `${PARTNER} runs a free level of our game and wants a report. Which file would you send back?`,
