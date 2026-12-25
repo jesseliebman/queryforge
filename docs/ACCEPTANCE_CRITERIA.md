@@ -177,6 +177,13 @@ Found by asking about 40 questions outside the advertised examples. Each one use
 | AC-98 | "Did they stick around?" says "Too few players to tell." when either month has fewer than 30 players measured. A group is called the only one with enough players only when it is | U/E |
 | AC-99 | "Did different people join?" and "Did they stick around?" follow the rule sign-ups follow (AC-72). A gap within chance is never given as a change: it reads "about the same", or "The gap could be chance." when it looks wide. Up to 3 wobbles it says "Probably". With fewer than 30 players in either month, both say "Too few players to tell." | U/E |
 
+## Q. Pictures that end in a decision
+
+| ID | Criterion | Test |
+|---|---|---|
+| AC-100 | A "why" answer asks "Is this month unusual?" and shows all 12 months, each against the range chance allows from the month before. A month is labelled exactly when AC-72 calls its move more than chance: "Well" above or below when clear, "Just" when slight. The answer is "Yes. Look into it.", "Maybe. It's only a hint." or "No. Leave it." January has no range. The bar isn't called a normal range (AC-72). Labels and shapes carry the meaning without colour, every value is text, and there is a table | U/E |
+| AC-101 | Under the reversal, "Who stays, and who pays?" shows every channel on both measures, with ranges and player counts. Channels under 30 players say "Too few players to compare." with no rate. A switch leaves prepaid passes out, and its paying numbers are the ones in AC-94. A channel is named as most only when its range is clear of every other one. It ends with which measure to choose, and why. The switch is in the address without adding a step to Back, and it follows the next question (AC-97) | U/E |
+
 ## Out of scope for this phase
 LLM planner, backend or API keys, multiple datasets, joins, user-written SQL, authentication, saved dashboards, cost/payback metrics, real statistical causal inference.
 

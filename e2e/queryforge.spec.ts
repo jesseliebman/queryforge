@@ -820,6 +820,94 @@ test.describe("why questions keep size, record and cause apart (AC-72)", () => {
     });
 });
 
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+test.describe("is this month unusual? (AC-100)", () => {
+  const LABELS = ["", "Well below", "", "", "", "", "", "Well above", "", "Just below", "Well above", "Well below"];
+  for (const width of [320, 345, 390, 1280])
+    test(`twelve months, each labelled by the written rule, at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      for (const [month, verdict] of [["August", "Yes. Look into it."], ["October", "Maybe. It's only a hint."], ["June", "No. Leave it."], ["January", "No earlier month to compare."]] as const) {
+        await page.goto("/#q=" + encodeURIComponent(`Why did sign-ups change in ${month}?`));
+        const pic = page.locator("#months");
+        await expect(pic.getByRole("heading")).toHaveText(`Is ${month} unusual?`);
+        await expect(pic.locator(".verdict")).toHaveText(verdict);
+        await expect(pic.locator(".mo-label")).toHaveText(LABELS);
+        await expect(pic.locator(".asked-for .mo-name")).toHaveText(month.slice(0, 3));
+      }
+      // What is drawn agrees with the label: a labelled mark's middle is outside its bar, any other is inside. No label is cut off.
+      const drawn = await page.locator(".mo-row").evaluateAll((l) => l.map((r) => {
+        const [dot, bar, label] = [".mo-dot", ".mo-range", ".mo-label"].map((q) => r.querySelector<HTMLElement>(q));
+        const d = dot!.getBoundingClientRect(), b = bar?.getBoundingClientRect(), x = d.left + d.width / 2;
+        return { out: !!b && (x < b.left - 0.5 || x > b.right + 0.5), labelled: !!label!.textContent, fits: label!.scrollWidth <= label!.clientWidth, round: getComputedStyle(dot!).borderRadius !== "0px" };
+      }));
+      expect(drawn).toHaveLength(12);
+      for (const d of drawn) expect([d.out, !d.round, d.fits]).toEqual([d.labelled, d.labelled, true]); // the shape changes too, not only the colour
+      await page.locator("#months-table > summary").press("Enter");
+      const table = page.getByRole("region", { name: "Every month against its range" });
+      await expect(table.locator("tbody tr")).toHaveCount(12);
+      await expect(table.locator("tbody tr").last()).toHaveText(/December733.+Well below.*Back near the average before November\./);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await audit(page);
+    });
+});
+
+test.describe("who stays, and who pays? (AC-101)", () => {
+  const HASH = "/#q=" + encodeURIComponent(STILL_PAYING);
+  const paying = (page: Page) => page.locator("#every-channel .pays .both-value").allInnerTexts();
+  for (const width of [320, 345, 390, 1280])
+    test(`every channel, both ways, and the switch by keyboard, at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(HASH);
+      const pic = page.locator("#every-channel");
+      const box = page.getByRole("switch", { name: "Leave out prepaid passes" });
+      await expect(pic.locator(".both-who")).toHaveText(["TV Show 1,143 players", "App Store Search 2,317 players", "Friend Invite 498 players", "Movie Trailer 1,379 players", "Social Ads 1,593 players", "Podcast 18 players"]);
+      await expect(pic.locator(".both > li").last()).toContainText("Too few players to compare.");
+      await expect(pic.locator(".both > li").last()).not.toContainText("%");
+      await expect(pic.locator(".verdict")).toHaveText(["Most still playing: TV Show.", "Most still paying: Social Ads."]);
+      expect(await paying(page)).toEqual(["32% 29 to 35", "30% 28 to 32", "29% 25 to 33", "26% 24 to 28", "50% 47 to 52"]);
+      await pic.locator("#both-table > summary").press("Enter");
+      await audit(page);
+
+      await box.focus();
+      await page.keyboard.press("Space");
+      await expect(box).toBeChecked();
+      await expect(box).toBeFocused();
+      await expect(status(page)).toHaveText("Free players only. Most still playing: TV Show. Most still paying: too close to call.");
+      await expect(pic.locator("#both-table")).toHaveAttribute("open", "");
+      await expect(pic.locator("#both-table tbody tr").last()).toHaveText("Podcast16Too fewToo fewToo fewToo few");
+      const free = await paying(page);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await audit(page);
+
+      // The same numbers as the result that takes the passes out.
+      await page.locator("#next-question").click();
+      const third = await page.locator("#passfree tbody tr").evaluateAll((l) => l.map((r) => [...r.querySelectorAll("td:last-child b, td:last-child small")].map((e) => e.textContent).join(" ")).filter(Boolean));
+      expect([...free].sort()).toEqual([...third].sort());
+    });
+
+  test("the switch survives reload and a shared link, and Back leaves in one press", async ({ page, context }) => {
+    await visit(page);
+    await page.goto(HASH);
+    const box = page.locator("#passes-out");
+    await box.check();
+    expect(page.url()).toContain("passes=out");
+    await page.reload();
+    await expect(box).toBeChecked();
+    const other = await context.newPage();
+    await other.goto(page.url());
+    await expect(other.locator("#every-channel .verdict").last()).toHaveText("Most still paying: too close to call.");
+    await box.uncheck();
+    expect(page.url()).not.toContain("passes");
+    await page.goBack();
+    await expect(page.locator(".askbox")).toBeVisible();
+    // It means nothing on any other question.
+    await other.goto("about:blank");
+    await other.goto("/#q=" + encodeURIComponent(EXAMPLES[1]!.question) + "&passes=out");
+    await expect(other.locator(".askbox")).toBeVisible();
+  });
+});
+
 test.describe("the first screen says whose demo it is (AC-95)", () => {
   for (const [width, height] of [[345, 740], [390, 844]] as const)
     test(`the line, the case study and the first button all show at ${width}px, and on a shared link`, async ({ page }) => {

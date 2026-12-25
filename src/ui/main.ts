@@ -2,10 +2,10 @@ import "./styles.css";
 import { AuditRecord, auditToMarkdown, buildCausalAudit, buildResultAudit } from "../core/audit";
 import type { DecisionBrief } from "../core/brief";
 import { buildBrief } from "../core/brief";
-import { analyzeCausal, type CausalResponse } from "../core/causal";
+import { analyzeCausal, monthlyPicture, type CausalResponse, type MonthPoint } from "../core/causal";
 import { buildExecutive, cohortComposition, plainName, type ContextItem, type ExecutiveSummary, type Frame } from "../core/executive";
 import { blockedReason } from "../core/frame";
-import { compareMeanings, PAYING, PLAYING, withoutPasses, type MeaningCell, type MeaningComparison, type PassFreeComparison } from "../core/compare";
+import { bothMeasures, compareMeanings, PAYING, PLAYING, withoutPasses, type MeaningCell, type MeaningComparison, type PassFreeComparison } from "../core/compare";
 import { generatePlayers } from "../core/data";
 import { runQuery } from "../core/execute";
 import { fmt, fmtRange } from "../core/format";
@@ -16,23 +16,12 @@ import { metricSql } from "../core/sql";
 import { MIN_SAMPLE } from "../core/validate";
 import type { Check, ExecutionOutcome, QueryResult, QuerySpec } from "../core/types";
 import { EXAMPLES, PAYING_WITHOUT_PASSES, STILL_PAYING, STILL_PLAYING } from "./examples";
+import { el, scroller, type Child } from "./dom";
+import { monthsPicture, playPayPicture } from "./pictures";
 import { decodeRoute, encodeRoute, MAX_QUESTION, type Route } from "./route";
 
 const rows = generatePlayers();
 const planner: Planner = RuleBasedPlanner;
-
-/* ---------- tiny DOM helper: text is always set via textContent, never innerHTML ---------- */
-type Child = Node | string | null | undefined | false;
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, string | boolean | ((e: Event) => void)> = {}, ...kids: Child[]): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (typeof v === "function") node.addEventListener(k.replace(/^on/, ""), v);
-    else if (typeof v === "boolean") (node as unknown as Record<string, unknown>)[k] = v;
-    else node.setAttribute(k, v);
-  }
-  for (const kid of kids) if (kid !== null && kid !== undefined && kid !== false) node.append(kid);
-  return node;
-}
 
 /** One short sentence to a line, so nothing has to be read as a block. */
 const lines = (...t: string[]) => t.map((x) => el("span", { class: "line" }, `${x} `));
@@ -47,6 +36,8 @@ const state: {
   outcome?: ExecutionOutcome;
   brief?: DecisionBrief;
   causal?: CausalResponse;
+  /** All 12 months, for the picture on a "why" answer. */
+  months?: MonthPoint[];
   /** Both meanings of "stick around", when the question on screen is one half of that pair. */
   comparison?: MeaningComparison;
   /** The paying result with the prepaid passes taken out, when that is the question on screen. */
@@ -78,6 +69,7 @@ function reset() {
   state.outcome = undefined;
   state.brief = undefined;
   state.causal = undefined;
+  state.months = undefined;
   state.comparison = undefined;
   state.passFree = undefined;
   state.pending = undefined;
@@ -102,16 +94,19 @@ function load(r: Route): boolean {
       if (!r.meaning) {
         state.plan = plan;
         state.pending = { draft: plan.draft, clarification: plan.clarification };
-        return !r.without && !r.draft;
+        return !r.without && !r.draft && !r.freeOnly;
       }
       if (!plan.clarification.options.some((o) => o.metricId === r.meaning)) return false;
       plan = planner.resolve(plan.draft, plan.clarification, r.meaning, registry);
     } else if (r.meaning) return false;
   }
   if (plan.status !== "ok") {
-    if (r.without || r.draft) return false;
+    if (r.without || r.draft || (r.kind === "question" && r.freeOnly)) return false;
     state.plan = plan;
-    if (plan.status === "causal" && plan.event) state.causal = analyzeCausal({ metricId: plan.metricId, event: plan.event, filters: plan.filters }, rows, registry);
+    if (plan.status === "causal" && plan.event) {
+      state.causal = analyzeCausal({ metricId: plan.metricId, event: plan.event, filters: plan.filters }, rows, registry);
+      state.months = monthlyPicture(plan, rows, registry);
+    }
     return true;
   }
   const metric = registry.byId.get(plan.spec.metrics[0]!);
@@ -131,7 +126,8 @@ function load(r: Route): boolean {
   execute(plan.spec);
   if (state.question === STILL_PLAYING || state.question === STILL_PAYING) state.comparison = compareMeanings(rows, registry);
   if (state.question === PAYING_WITHOUT_PASSES) state.passFree = withoutPasses(rows, registry);
-  return true;
+  // The switch only exists under the comparison.
+  return r.kind !== "question" || !r.freeOnly || !!state.comparison;
 }
 
 /** Draws whatever the address says. A damaged address becomes the start screen, and is tidied so it can't be shared on. */
@@ -200,9 +196,6 @@ function auditCard(): HTMLElement {
 }
 
 /* ---------- rendering pieces ---------- */
-/** Wide tables scroll sideways on a phone. Focusable and named, so the keyboard can scroll them in every browser. */
-const scroller = (label: string) => ({ class: "table-wrap", tabindex: "0", role: "region", "aria-label": label });
-
 function renderChecks(checks: Check[]): HTMLElement {
   return el(
     "ul",
@@ -371,13 +364,13 @@ function comparisonTable(c: MeaningComparison): HTMLElement {
   );
 }
 
-function renderComparison(x: ExecutiveSummary, c: MeaningComparison, spec: QuerySpec): HTMLElement {
+function renderComparison(x: ExecutiveSummary, c: MeaningComparison): HTMLElement {
   return answerCard(
     "kind-versus",
     "Two meanings of “staying”",
     statusPill(x),
     "Same players, opposite winner.",
-    [el("p", { class: "pp-sub" }, "The winner depends on the meaning."), comparisonTable(c), el("p", { class: "pp-key" }, "The small numbers are likely ranges."), othersLine(x, spec)],
+    [el("p", { class: "pp-sub" }, "The winner depends on the meaning."), comparisonTable(c), el("p", { class: "pp-key" }, "The small numbers are likely ranges."), el("p", { class: "pp-key", id: "others" }, "Every channel is in the picture below.")],
     storyLine({ and: "both count the same players", but: "Season Pass players pay up front", so: "pick the meaning first" }),
   );
 }
@@ -489,6 +482,18 @@ function renderEvidence(plan: Extract<PlanResult, { status: "ok" }>, spec: Query
   );
 }
 
+/** Every channel, both ways, under the comparison. The switch goes in the address without adding a step to Back. */
+function everyChannel(): HTMLElement {
+  const flip = (freeOnly: boolean, summary: string) => {
+    statusEl.textContent = summary;
+    if (route.kind !== "question") return;
+    const { freeOnly: _, ...rest } = route;
+    route = { ...rest, ...(freeOnly && { freeOnly }) };
+    history.replaceState(null, "", location.pathname + location.search + encodeRoute(route));
+  };
+  return playPayPicture((freeOnly) => bothMeasures(rows, registry, freeOnly), route.kind === "question" && !!route.freeOnly, flip);
+}
+
 const DIG_LABEL = "See the evidence";
 
 function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: QuerySpec, outcome: ExecutionOutcome, brief: DecisionBrief): HTMLElement[] {
@@ -508,7 +513,8 @@ function renderExecutive(plan: Extract<PlanResult, { status: "ok" }>, spec: Quer
       renderEvidence(plan, spec, r, outcome, x),
     ),
   );
-  return [state.passFree ? renderPassFree(x, state.passFree) : state.comparison ? renderComparison(x, state.comparison, spec) : renderAnswer(x, spec), dig];
+  const answer = state.passFree ? renderPassFree(x, state.passFree) : state.comparison ? renderComparison(x, state.comparison) : renderAnswer(x, spec);
+  return state.comparison ? [answer, everyChannel(), dig] : [answer, dig];
 }
 
 /** The three limits in the record (`dontKnow`), said short. */
@@ -522,7 +528,7 @@ function renderCausalExecutive(c: CausalResponse): HTMLElement[] {
     ...(s.change ? [{ v: s.change, l: "Change", n: "" }] : []),
   ];
   const pill = el("span", { class: "pill-status warn" }, el("span", { "aria-hidden": "true" }, "?"), "Cause not established");
-  const answer = answerCard("kind-causal", `Sign-ups from ${s.scope}`, pill, "We know what changed, not why.", [el("div", { class: "facts" }, ...numbers.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.v), el("span", { class: "fact-l" }, f.l), f.n && el("span", { class: "fact-n" }, f.n)))), c.change && el("p", { class: "pp-key", id: "place" }, c.change.placeText)], storyLine(c.frame));
+  const answer = answerCard("kind-causal", `Sign-ups from ${s.scope}`, pill, "We know what changed, not why.", [el("div", { class: "facts" }, ...numbers.map((f) => el("div", { class: "fact" }, el("span", { class: "fact-v" }, f.v), el("span", { class: "fact-l" }, f.l), f.n && el("span", { class: "fact-n" }, f.n)))), c.change && el("p", { class: "pp-key", id: "place" }, c.change.placeText), state.months && monthsPicture(state.months, c.event)], storyLine(c.frame));
   const dig = remembered(
     "dig",
     { class: "dig" },

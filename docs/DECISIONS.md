@@ -149,6 +149,19 @@
 ## ADR-034: The next question comes before the evidence
 - On a phone it sat under the evidence button, off the first screen. It moved at every width, so the reading order and the keyboard order stay the same. At the end of the path the evidence comes first and the ways on come last.
 
+## ADR-035: The picture of a year uses the month-before rule
+- "Is this unusual?" got a sentence. The picture shows each month against the counts that rule calls ordinary, found by solving the same inequality. `readMonth` in `causal.ts` serves the picture and the written answer, so they can't disagree.
+- The bar is "the range if nothing had changed", not "the normal range". It moves with the month before, so December's bar sits high because November was high. AC-72 also bars a normal range from fewer than three months.
+- Rejected: one fixed band across the year. It would need a second rule, and would call some months unusual that the written answer calls ordinary.
+- Months run down the page, so every label fits beside its own row at 320px.
+- **Cost:** the answer is longer, so on a phone the next question after a "why" is further down.
+
+## ADR-036: Every channel sits under the reversal, not in it
+- The reversal shows two channels and must fit a phone with the next button (AC-97). The picture of all six comes after that button and before the evidence.
+- Both pictures are plain elements and CSS. No charting library: they add about 2 kB gzipped of script.
+- The switch replaces the address instead of adding to history, so Back still leaves the screen in one press.
+- **Cost:** the picture uses four queries, and the evidence and the record still cover one result, as ADR-028 says.
+
 ## Later list
 LLM planner; multiple datasets and a real dataset-selection step; cost and payback metrics; real SQL engine (e.g. DuckDB-WASM); saved views; multi-table joins; user-defined metrics.
 

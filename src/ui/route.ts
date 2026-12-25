@@ -4,7 +4,7 @@
  */
 export type Route =
   | { kind: "start" }
-  | { kind: "question"; question: string; meaning?: string; without?: string[]; draft?: boolean }
+  | { kind: "question"; question: string; meaning?: string; without?: string[]; draft?: boolean; /** Prepaid passes left out of the every-channel picture. */ freeOnly?: boolean }
   | { kind: "manual"; metrics: string[]; by: string[]; only?: { dimension: string; value: string }; without?: string[]; draft?: boolean };
 
 export const MAX_QUESTION = 200;
@@ -16,6 +16,7 @@ export function encodeRoute(r: Route): string {
   if (r.kind === "question") {
     p.set("q", r.question);
     if (r.meaning) p.set("meaning", r.meaning);
+    if (r.freeOnly) p.set("passes", "out");
   } else {
     p.set("metrics", r.metrics.join(","));
     if (r.by.length) p.set("by", r.by.join(","));
@@ -35,10 +36,11 @@ export function decodeRoute(hash: string): Route {
   const list = (k: string) => (p.get(k) ?? "").split(",").filter(Boolean);
   if (p.has("draft") && p.get("draft") !== "1") return START;
   const shared = { ...(list("without").length && { without: list("without") }), ...(p.has("draft") && { draft: true }) };
-  if (p.has("q") && only(["q", "meaning", "without", "draft"])) {
+  if (p.has("q") && only(["q", "meaning", "passes", "without", "draft"])) {
     const question = p.get("q")!.trim();
+    if (p.has("passes") && p.get("passes") !== "out") return START;
     if (!question || question.length > MAX_QUESTION) return START;
-    return { kind: "question", question, ...(p.get("meaning") && { meaning: p.get("meaning")! }), ...shared };
+    return { kind: "question", question, ...(p.get("meaning") && { meaning: p.get("meaning")! }), ...(p.has("passes") && { freeOnly: true }), ...shared };
   }
   if (p.has("metrics") && only(["metrics", "by", "only", "without", "draft"])) {
     const [dimension, ...value] = (p.get("only") ?? "").split(":");

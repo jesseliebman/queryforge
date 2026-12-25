@@ -3,9 +3,9 @@ import { AUDIT_VERSION, auditToMarkdown, buildCausalAudit, buildResultAudit, rep
 import { buildBrief } from "../src/core/brief";
 import { buildExecutive, cohortComposition } from "../src/core/executive";
 import { blockedReason } from "../src/core/frame";
-import { compareMeanings, withoutPasses } from "../src/core/compare";
+import { bothMeasures, compareMeanings, withoutPasses } from "../src/core/compare";
 import { nearestCauseQuestions } from "../src/core/nearest";
-import { analyzeCausal } from "../src/core/causal";
+import { analyzeCausal, chanceRange, monthlyPicture, monthVerdict } from "../src/core/causal";
 import { AS_OF, DEFAULT_SEED, daysUntilAsOf, generatePlayers } from "../src/core/data";
 import { runQuery, wilson } from "../src/core/execute";
 import { RuleBasedPlanner, type PlanResult } from "../src/core/planner";
@@ -788,6 +788,43 @@ describe("AC-53..60 executive-first presentation", () => {
       if (i < 3) expect(JSON.stringify(r)).not.toMatch(/highest month|lowest month|normal range|near the average/i);
       expect(JSON.stringify(r)).not.toMatch(/\breal\b/);
     });
+  it("draws all 12 months by the rule the written answer uses, for everyone and for each channel (AC-100)", () => {
+    for (const channel of [undefined, ...registry.dimensions.channel!.values]) {
+      const filters = channel ? [{ dimension: "channel", values: [channel] }] : [];
+      const picture = monthlyPicture({ metricId: "players_signed_up", filters }, rows, registry);
+      expect(picture).toHaveLength(12);
+      for (const p of picture) {
+        const said = analyzeCausal({ metricId: "players_signed_up", event: p.month, filters }, rows, registry);
+        const where = `${channel ?? "everyone"}, ${p.name}`;
+        expect(p.change, where).toEqual(said.change);
+        expect(p.value, where).toBe(rows.filter((r) => r.signup_month === p.month && (!channel || r.channel === channel)).length);
+        if (!said.change) { expect(p.range, where).toBeUndefined(); expect(monthVerdict(p)).toBe("No earlier month to compare."); continue; }
+        // Labelled means outside the bar, unlabelled means inside it, and the decision is the one the story gives.
+        const [lo, hi] = p.range!;
+        expect(p.side, where).toBe(p.value! > hi ? "above" : p.value! < lo ? "below" : undefined);
+        expect(p.side === undefined, where).toBe(said.change.size === "ordinary");
+        expect(monthVerdict(p), where).toMatch({ clear: /^Yes\. Look/, slight: /^Maybe\. It's only a hint/, ordinary: /^No\. Leave it/ }[said.change.size]);
+        expect(said.frame.so, where).toMatch({ clear: /find the cause/, slight: /hint/, ordinary: /don't look for a cause/ }[said.change.size]);
+      }
+    }
+    const everyone = monthlyPicture({ metricId: "players_signed_up", filters: [] }, rows, registry);
+    expect(everyone.filter((p) => p.side).map((p) => `${p.name} ${p.change!.size} ${p.side}`)).toEqual(["February clear below", "August clear above", "October slight below", "November clear above", "December clear below"]);
+  });
+  it("puts the edge of the bar exactly where the rule changes its answer (AC-100)", () => {
+    for (const before of [0, 1, 2, 7, 40, 175, 762, 5000]) {
+      const [lo, hi] = chanceRange(before);
+      const beyond = (x: number) => x !== before && Math.abs(x - before) / Math.sqrt(x + before) > 1.96;
+      for (const inside of [lo, hi]) expect(beyond(inside), `${before}: ${inside}`).toBe(false);
+      expect(beyond(hi + 1), `${before}: above`).toBe(true);
+      if (lo > 0) expect(beyond(lo - 1), `${before}: below`).toBe(true);
+    }
+  });
+  it("shows a month nobody joined as missing, and never breaks on an empty table (AC-100)", () => {
+    const gap = monthlyPicture({ metricId: "players_signed_up", filters: [] }, rows.filter((r) => r.signup_month !== "2025-05"), registry);
+    expect(gap[4]).toEqual({ month: "2025-05", name: "May", value: null });
+    expect(monthVerdict(gap[4]!)).toBe("Nobody is on record.");
+    expect(monthlyPicture({ metricId: "players_signed_up", filters: [] }, [], registry).every((p) => p.value === null && !p.range)).toBe(true);
+  });
   it("reads December as a big fall back to the usual level (AC-72)", () => {
     const r = analyzeCausal({ metricId: "players_signed_up", event: "2025-12", filters: [] }, rows, registry);
     expect(r.change!.placeText).toBe("Back near the average before November.");
@@ -974,6 +1011,47 @@ describe("AC-94 the reversal, explained", () => {
   });
 });
 
+describe("AC-101 playing against paying, every channel", () => {
+  it("matches the raw rows on both measures, with and without prepaid passes, and flags the small channel", () => {
+    for (const freeOnly of [false, true]) {
+      const both = bothMeasures(rows, registry, freeOnly);
+      expect(both.rows.map((r) => r.label)).toEqual(["TV Show", "App Store Search", "Friend Invite", "Movie Trailer", "Social Ads", "Podcast"]);
+      for (const r of both.rows) {
+        const players = rows.filter((x) => x.channel === r.label && x.mature_d90 === 1 && (!freeOnly || x.plan === "Free"));
+        expect(r.n).toBe(players.length);
+        if (r.label === "Podcast") { expect([r.playing, r.paying]).toEqual([undefined, undefined]); continue; }
+        for (const [cell, column] of [[r.playing!, "active_d90"], [r.paying!, "paid_d90"]] as const) {
+          const yes = players.filter((x) => x[column] === 1).length;
+          expect(cell.value).toBeCloseTo(yes / players.length, 5);
+          expect(cell.bounds[0]).toBeCloseTo(wilson(yes, players.length)[0], 5);
+          expect(cell.bounds[1]).toBeCloseTo(wilson(yes, players.length)[1], 5);
+        }
+      }
+    }
+    expect(bothMeasures(rows, registry, false).rows.at(-1)!.n).toBe(18);
+  });
+  it("agrees with the reversal, and with the result that takes the passes out", () => {
+    const [everyone, free, third] = [bothMeasures(rows, registry, false), bothMeasures(rows, registry, true), withoutPasses(rows, registry)!];
+    for (const g of compareMeanings(rows, registry)!.groups) {
+      const r = everyone.rows.find((x) => x.label === g.label)!;
+      expect([r.playing, r.paying]).toEqual([g.playing, g.paying]);
+    }
+    for (const t of third.rows) {
+      const [e, f] = [everyone, free].map((b) => b.rows.find((r) => r.label === t.label)!);
+      expect(e!.paying?.percent).toBe(t.everyone);
+      expect(f!.n).toBe(t.n);
+      expect(f!.paying && { value: f!.paying.value, percent: f!.paying.percent, range: f!.paying.range }).toEqual(t.free);
+    }
+  });
+  it("names a channel as most only when its range is clear of every other one", () => {
+    expect(bothMeasures(rows, registry, false)).toMatchObject({ mostPlaying: "TV Show", mostPaying: "Social Ads" });
+    const free = bothMeasures(rows, registry, true);
+    expect(free.mostPlaying).toBe("TV Show");
+    expect(free.mostPaying).toBeUndefined(); // TV Show 16 to 21 overlaps App Store Search 14 to 17
+    expect(bothMeasures([], registry, false)).toEqual({ rows: [] });
+  });
+});
+
 describe("AC-98 no claim from too few players, and no false claim about the others", () => {
   const stay = (event: string, ch?: string) => analyzeCausal({ metricId: "players_signed_up", event, filters: ch ? [{ dimension: "channel", values: [ch] }] : [] }, rows, registry).canExamine.find((e) => e.title.includes("day-30"))!;
   it("does not compare who stuck around when either month has fewer than 30 players measured", () => {
@@ -1117,6 +1195,12 @@ describe("AC-87 one address per screen", () => {
     ];
     for (const r of routes) expect(decodeRoute(encodeRoute(r))).toEqual(r);
     expect(encodeRoute({ kind: "start" })).toBe("");
+  });
+  it("keeps the prepaid-pass switch in the address, and refuses any other value for it (AC-101)", () => {
+    const r: Route = { kind: "question", question: STILL_PAYING, freeOnly: true };
+    expect(encodeRoute(r)).toContain("passes=out");
+    expect(decodeRoute(encodeRoute(r))).toEqual(r);
+    for (const bad of ["#q=x&passes=in", "#q=x&passes=", "#metrics=retention_d90&passes=out"]) expect(decodeRoute(bad)).toEqual({ kind: "start" });
   });
   it("treats anything damaged or unknown as the start screen", () => {
     for (const h of ["", "#", "#main", "#q=", "#q=%E0%A4%A", "#q=a&q=b", "#q=a&nope=1", "#nope", "#q=a&draft=yes", "#q=" + "a".repeat(201), "#%%%"]) expect(decodeRoute(h), h).toEqual({ kind: "start" });

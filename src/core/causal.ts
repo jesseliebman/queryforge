@@ -74,6 +74,12 @@ const WELL_BEYOND = 3;
 const ENOUGH_MONTHS = 3;
 /** "Back near the average" means within this share of it. */
 const NEAR = 0.1;
+/** The counts that are no more than chance away from `before`, by the same rule as `wobbles`: solve |x - before| = 1.96 * sqrt(x + before) for x. */
+export function chanceRange(before: number): [number, number] {
+  const z2 = BEYOND_CHANCE ** 2;
+  const reach = Math.sqrt(z2 * z2 + 8 * z2 * before);
+  return [Math.max(0, Math.ceil(before + (z2 - reach) / 2)), Math.floor(before + (z2 + reach) / 2)];
+}
 const sizeOf = (w: number): ChangeReading["size"] => (w > WELL_BEYOND ? "clear" : w > BEYOND_CHANCE ? "slight" : "ordinary");
 /** The same rule for two shares: how far apart they are in units of the wobble chance gives them, or "few" when either has too few players. */
 function shareGap(a: number, aN: number, b: number, bN: number): ChangeReading["size"] | "few" {
@@ -96,6 +102,67 @@ function series(spec: QuerySpec, rows: Row[], reg: Registry): { result?: QueryRe
   return { result: out.result, byMonth };
 }
 
+const monthOnly = (ym: string) => monthName(ym).split(" ")[0]!;
+
+/** Size and place for one month. The written answer and the monthly picture both read from here, so they can't disagree. */
+function readMonth(byMonth: Map<string, { v: number | null; n: number }>, event: string) {
+  const prev = prevMonth(event);
+  const valuesBefore = (end: string) => [...byMonth.entries()].filter(([k]) => k < end).map(([, x]) => x.v).filter((v): v is number => v !== null);
+  const earlier = valuesBefore(event);
+  // The usual level leaves the month before out, or a spike would drag up the very average it is judged against.
+  const usual = prev === null ? [] : valuesBefore(prev);
+  const now = byMonth.get(event)?.v ?? null;
+  // A month with no row had nobody in it.
+  const before = (prev ? byMonth.get(prev)?.v : undefined) ?? 0;
+  let change: ChangeReading | undefined;
+  if (now !== null && prev && earlier.length) {
+    const size = sizeOf(wobbles(now, before));
+    const place =
+      earlier.length < ENOUGH_MONTHS ? "unsure"
+        : now > Math.max(...earlier) ? "high"
+          : now < Math.min(...earlier) ? "low"
+            : size !== "ordinary" && usual.length >= ENOUGH_MONTHS && Math.abs(now - mean(usual)) <= NEAR * mean(usual) ? "back"
+              : "inside";
+    const placeText = {
+      unsure: "Too few earlier months to know what's normal.",
+      high: "The highest month so far.",
+      low: "The lowest month so far.",
+      back: `Back near the average before ${monthOnly(prev)}.`,
+      inside: now === before ? "The same as the month before." : `Not a new ${now > before ? "high" : "low"}.`,
+    }[place];
+    change = { size, place, placeText };
+  }
+  return { now, before, earlier, usual, change };
+}
+
+/** One month in the picture. */
+export interface MonthPoint {
+  month: string;
+  name: string;
+  /** Missing when nobody is on record. */
+  value: number | null;
+  /** Where chance alone would put it, going by the month before. Missing when there is no month before. */
+  range?: [number, number];
+  change?: ChangeReading;
+  /** Which side of the range it fell. Missing when it is inside, or there is no range. */
+  side?: "above" | "below";
+}
+
+/** The picture's answer to "Is this month unusual?", from the same reading as the story. */
+export const monthVerdict = (p: MonthPoint): string =>
+  p.value === null ? "Nobody is on record."
+    : !p.change ? "No earlier month to compare."
+      : { clear: "Yes. Look into it.", slight: "Maybe. It's only a hint.", ordinary: "No. Leave it." }[p.change.size];
+
+/** Every month of the year, each read by the rule the written answer uses. It's the query behind "Was it more than chance?". */
+export function monthlyPicture(input: { metricId: string; filters: Filter[] }, rows: Row[], reg: Registry): MonthPoint[] {
+  const { byMonth } = series({ metrics: [input.metricId], dimensions: ["signup_month"], filters: input.filters }, rows, reg);
+  return reg.dimensions.signup_month!.values.map((month): MonthPoint => {
+    const { now, before, change } = readMonth(byMonth, month);
+    return { month, name: monthOnly(month), value: now, ...(change && { range: chanceRange(before), change, ...(change.size !== "ordinary" && { side: now! > before ? "above" as const : "below" as const }) }) };
+  });
+}
+
 /**
  * Builds the four-part response to a causal question. Every number comes from the governed engine, and nothing
  * here concludes that the change was caused by anything.
@@ -113,33 +180,9 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
   const target: QuerySpec = { metrics: [metricId], dimensions: ["signup_month"], filters };
   const t = series(target, rows, reg);
   const ev = t.byMonth.get(event);
-  const earlier = [...t.byMonth.entries()].filter(([k]) => k < event).map(([, x]) => x.v).filter((v): v is number => v !== null);
+  const { now, before, earlier, usual, change } = readMonth(t.byMonth, event);
   const pv = prev ? t.byMonth.get(prev) : undefined;
-  const now = ev?.v ?? null;
-  // A month with no row had nobody in it.
-  const before = pv?.v ?? 0;
-  const monthOnly = (ym: string) => monthName(ym).split(" ")[0]!;
   const word = now !== null && now > before ? "rise" : "dip";
-  // The usual level leaves the month before out, or a spike would drag up the very average it is judged against.
-  const usual = [...t.byMonth.entries()].filter(([k]) => prev !== null && k < prev).map(([, x]) => x.v).filter((v): v is number => v !== null);
-  let change: ChangeReading | undefined;
-  if (now !== null && prev && earlier.length) {
-    const size = sizeOf(wobbles(now, before));
-    const place =
-      earlier.length < ENOUGH_MONTHS ? "unsure"
-        : now > Math.max(...earlier) ? "high"
-          : now < Math.min(...earlier) ? "low"
-            : size !== "ordinary" && usual.length >= ENOUGH_MONTHS && Math.abs(now - mean(usual)) <= NEAR * mean(usual) ? "back"
-              : "inside";
-    const placeText = {
-      unsure: "Too few earlier months to know what's normal.",
-      high: "The highest month so far.",
-      low: "The lowest month so far.",
-      back: `Back near the average before ${monthOnly(prev)}.`,
-      inside: now === before ? "The same as the month before." : `Not a new ${word === "rise" ? "high" : "low"}.`,
-    }[place];
-    change = { size, place, placeText };
-  }
   if (ev && ev.v !== null) {
     if (pv && pv.v !== null) {
       const ch = pctChange(pv.v, ev.v);
