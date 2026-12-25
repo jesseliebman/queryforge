@@ -974,6 +974,43 @@ describe("AC-94 the reversal, explained", () => {
   });
 });
 
+describe("AC-98 no claim from too few players, and no false claim about the others", () => {
+  const stay = (event: string, ch?: string) => analyzeCausal({ metricId: "players_signed_up", event, filters: ch ? [{ dimension: "channel", values: [ch] }] : [] }, rows, registry).canExamine.find((e) => e.title.includes("day-30"))!;
+  it("does not compare who stuck around when either month has fewer than 30 players measured", () => {
+    expect(stay("2025-12").detail).toMatch(/n=25\)/);
+    expect(stay("2025-12").clue.answer).toBe("Too few players to tell.");
+    expect(stay("2025-12").detail).toMatch(/fewer than 30 players measured, too few to compare/);
+    expect(stay("2025-11").clue.answer).toBe("Less than the month before.");
+    for (const ch of [undefined, ...registry.dimensions.channel!.values])
+      for (let i = 2; i <= 12; i++) {
+        const event = `2025-${String(i).padStart(2, "0")}`;
+        if (ch === "Podcast" && i === 12) continue; // nobody is old enough, so the clue isn't shown
+        const e = stay(event, ch);
+        const few = [...e.detail.matchAll(/n=(\d+)/g)].some((x) => Number(x[1]) < 30);
+        expect(e.clue.answer === "Too few players to tell.", `${ch} ${event}`).toBe(few);
+      }
+  });
+  it("says a group is the only one with enough players only when it is", () => {
+    let only = 0;
+    for (const m of registry.metrics)
+      for (const d of m.dimensions)
+        for (const filters of [[], [{ dimension: "channel", values: ["TV Show", "Podcast"] }]])
+          for (const rank of [undefined, "lowest" as const]) {
+            const s = spec({ metrics: [m.id], dimensions: [d], filters, allowDraft: true, ...(rank && { rank }) });
+            const out = runQuery(s, rows, registry);
+            if (!out.result) continue;
+            const and = buildExecutive(s, out.result, buildBrief(s, out.result, registry), registry, rows).frame.and;
+            const enough = out.result.rows.filter((r) => r.n >= 30).length;
+            if (/only group/.test(and)) { only++; expect(enough, `${m.id} by ${d}`).toBe(1); }
+          }
+    expect(only).toBeGreaterThan(0);
+    const draft = spec({ metrics: ["activity_rate_d90_all"], dimensions: ["channel"], allowDraft: true });
+    const say = (s: QuerySpec) => { const r = runQuery(s, rows, registry).result!; return buildExecutive(s, r, buildBrief(s, r, registry), registry, rows).frame.and; };
+    expect(say(draft)).toBe("TV Show is highest at 46.2%");
+    expect(say({ ...draft, rank: "lowest" })).toBe("Social Ads is lowest at 22.0%");
+  });
+});
+
 describe("AC-96 cautions, refusals and notes in plain words", () => {
   it("gives every caution one sentence, and a clean result none", () => {
     const reason = (s: QuerySpec) => { const out = runQuery(s, rows, registry); return buildExecutive(s, out.result!, buildBrief(s, out.result!, registry), registry, rows).statusReason; };

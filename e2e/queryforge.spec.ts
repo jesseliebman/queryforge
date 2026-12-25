@@ -510,6 +510,20 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
         await expect(page.locator(".more-body button").first()).toBeInViewport({ ratio: 1 });
       });
 
+  test("too few players is said, and the draft result makes no false claim (AC-98)", async ({ page }) => {
+    await page.setViewportSize({ width: 345, height: 740 });
+    await page.goto("/#q=" + encodeURIComponent("Why did signups fall in December?"));
+    await openEvidence(page);
+    await expect(page.locator("body")).toContainText("Too few players to tell.");
+    await expect(page.locator("body")).not.toContainText("More than the month before.");
+    await audit(page);
+    await page.goto("/#q=" + encodeURIComponent(EXAMPLES[6]!.question));
+    await page.getByRole("button", { name: "Run the draft anyway" }).click();
+    await expect(results(page)).toContainText("TV Show is highest at 46.2%");
+    await expect(page.locator("body")).not.toContainText("only group with enough");
+    await audit(page);
+  });
+
   test("the comparison says which one result its evidence and audit record cover (AC-85)", async ({ page }) => {
     for (const [q, metric, half, other] of [[STILL_PAYING, "paid_retention_d90", "paying", STILL_PLAYING], [STILL_PLAYING, "retention_d90", "playing", STILL_PAYING]] as const) {
       await page.goto("/#q=" + encodeURIComponent(q));
@@ -529,7 +543,11 @@ test.describe("a first-time visitor always knows what to press (AC-78, AC-79)", 
     const own = page.locator("details.more > summary");
     await expect(own).toBeInViewport({ ratio: 1 });
     expect((await own.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await expect(page.getByRole("link", { name: "How I built this" })).toBeInViewport({ ratio: 1 });
+    // One link to the case study, in the line that says whose demo this is.
+    const caseStudy = page.locator('a[href$="/case-studies/queryforge/"]');
+    await expect(caseStudy).toHaveCount(1);
+    await expect(caseStudy).toHaveText("How I made it");
+    await expect(caseStudy).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(255, 255, 255)");
     // Every label has to be readable against its own button, not only pass on average.
     for (const b of await page.locator(".askbox .example").all()) expect(await b.evaluate((e) => `${getComputedStyle(e).color} on ${getComputedStyle(e).backgroundColor}`)).toMatch(/^(rgb\(255, 255, 255\) on rgb\(10, 71, 173\)|rgb\(20, 19, 17\) on rgb\(255, 255, 255\))$/);
@@ -836,7 +854,7 @@ test("nothing on the main path wraps on a phone, and nothing is heavier than a h
       const style = getComputedStyle(e);
       if (Number(style.fontWeight) > (/^H\d$/.test(e.tagName) || e.matches(".fact-v, .versus b, .pp-big") ? 650 : 500)) bad.push(`${where} is heavy: ${e.innerText}`);
       // Boxes that hold other lines are measured line by line instead.
-      if (e.matches(".eyebrow, .abt, .setup, .option, .pp-who, .passfree tbody th, .quiet")) continue;
+      if (e.matches(".eyebrow, .abt, .setup, .option, .pp-who, .passfree tbody th")) continue;
       // Its wording is agreed across the three apps and doesn't fit one line. It gets two, and no more (AC-95).
       const most = e.matches(".byline") ? 2.6 : 1.6;
       const range = document.createRange();

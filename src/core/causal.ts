@@ -1,6 +1,7 @@
 import type { Frame } from "./frame";
 import { runQuery } from "./execute";
 import { fmt } from "./format";
+import { MIN_SAMPLE } from "./validate";
 import type { Filter, QueryResult, QuerySpec, Registry, Row } from "./types";
 
 /** An examination in a few words: the question, the answer, the numbers, and what the numbers are. */
@@ -217,14 +218,16 @@ export function analyzeCausal(input: { metricId: string; event: string; filters:
     // Day 90 is measurable for the event month only once its last sign-up is 90 days old.
     const lastDay = Date.UTC(Number(event.slice(0, 4)), Number(event.slice(5, 7)), 0);
     const day90Ready = lastDay + 90 * 86400000 <= Date.parse(reg.dataset.asOf + "T00:00:00Z");
-    if (a && b && va != null && vb != null)
+    if (a && b && va != null && vb != null) {
+      const few = Math.min(a.n, b.n) < MIN_SAMPLE;
       examine.push({
         title: "What happened next: day-30 retention",
-        detail: `Day-30 retention was ${fmt(va, "percent")} for the ${monthName(prev)} cohort (n=${a.n}) and ${fmt(vb, "percent")} for the ${eventLabel} cohort (n=${b.n}). ${day90Ready ? `${eventLabel} players are also old enough to measure at day 90.` : `Day 90 cannot be measured for all ${eventLabel} players until they are old enough.`}`,
-        clue: { ask: "Did they stick around?", answer: Math.abs(vb - va) < 0.05 ? "About the same as before." : vb > va ? "More than the month before." : "Less than the month before.", from: `${Math.round(va * 100)}%`, to: `${Math.round(vb * 100)}%`, of: "Still playing after 30 days" },
+        detail: `Day-30 retention was ${fmt(va, "percent")} for the ${monthName(prev)} cohort (n=${a.n}) and ${fmt(vb, "percent")} for the ${eventLabel} cohort (n=${b.n}). ${few ? `At least one of them has fewer than ${MIN_SAMPLE} players measured, too few to compare. ` : ""}${day90Ready ? `${eventLabel} players are also old enough to measure at day 90.` : `Day 90 cannot be measured for all ${eventLabel} players until they are old enough.`}`,
+        clue: { ask: "Did they stick around?", answer: few ? "Too few players to tell." : Math.abs(vb - va) < 0.05 ? "About the same as before." : vb > va ? "More than the month before." : "Less than the month before.", from: `${Math.round(va * 100)}%`, to: `${Math.round(vb * 100)}%`, of: "Still playing after 30 days" },
         spec,
         sql: out.result?.sql ?? "",
       });
+    }
   }
 
   const summary: CausalSummary = {

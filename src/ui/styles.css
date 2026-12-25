@@ -344,7 +344,7 @@ body { background: #fff; } main.single { font-size: 1.0625rem; padding-top: 24px
 details.dig > summary.dig-btn { border-width: 1.5px; font-weight: 500; } details.dig[open] > summary.dig-btn { background: var(--tint); color: var(--ink); } details.dig[open] > summary.dig-btn .sum-sub { color: var(--muted); } .band-lead { font-weight: 500; } .stepc details.mini summary { font-weight: 500; } .stepc details.mini summary::before { background: var(--tint); color: var(--accent); font-weight: 500; }
 .why-not { font-size: inherit; } .ends.stacked .btn { font-size: 1rem; }
 pre.sql { background: var(--bg); color: var(--ink); }
-.quiet { margin: 10px 0 0; } .quiet a { display: inline-block; padding: 10px 0; color: inherit; text-underline-offset: 4px; } .pp-row { grid-template-columns: 190px 1fr; } .pp-key { margin-top: 12px; } .pp-key + .pp-key { margin-top: 2px; }
+.pp-row { grid-template-columns: 190px 1fr; } .pp-key { margin-top: 12px; } .pp-key + .pp-key { margin-top: 2px; }
 details.more > summary { display: inline-flex; align-items: center; min-height: 48px; padding: 8px 16px; border: 1.5px solid var(--ink); border-radius: 8px; background: #fff; list-style: none; font-weight: 400; }
 details.more > summary::-webkit-details-marker { display: none; } details.more > summary::before { content: "+"; margin-right: 10px; } details.more[open] > summary::before { content: "\2212"; }
 .top-inner a { font-weight: 400; text-underline-offset: 4px; } footer { padding-top: 16px; line-height: 1.45; }

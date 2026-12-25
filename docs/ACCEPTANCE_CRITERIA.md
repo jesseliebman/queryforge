@@ -166,7 +166,7 @@ Found by asking about 40 questions outside the advertised examples. Each one use
 | AC-87 | Each question, chosen meaning and result has its own address, held only after the "#". Back, Forward, reload and a copied link all show the same thing. A damaged or unknown address opens the start screen. Focus moves to the new content after every press, and the skip link leaves the address alone | U/E |
 | AC-88 | The first layer uses everyday names. Registry names stay in the evidence and the audit record. No gap is called more certain than the method note allows | U/E |
 | AC-89 | At 345px, opening the evidence adds at most 1,500px, and each caution is said once before anything else is opened. Everything else is still there, one press further in | E |
-| AC-90 | At 345x740 the opening shows one blue button, a control at least 44px tall for your own question, and a link to the case study | E |
+| AC-90 | At 345x740 the opening shows one blue button, a control at least 44px tall for your own question, and one link to the case study, in the line that says whose demo it is (AC-95) | E |
 | AC-91 | "Who is worth paying for?" is refused, naming cost as what is missing. No opening text promises worth, value or return | U/E |
 | AC-92 | A shared link has a picture, a title and a description that are true of the app, and the tab has an icon | U |
 | AC-93 | Every answer with evidence has a "See the SQL" row, first in a list of rows that open one at a time. One press shows every query, with nothing else to open and no sideways scrolling | E |
@@ -174,6 +174,7 @@ Found by asking about 40 questions outside the advertised examples. Each one use
 | AC-95 | Every screen, including one opened from a shared link, says whose demo this is, what it shows and how it was made, linking to the case study. At 345 and 390px it shows without scrolling, takes at most two lines at 390px, and leaves the first button on screen | E |
 | AC-96 | "Result with caution" is followed by one sentence naming the caution that matters most. Refusals and example notes use no inside terms | U/E |
 | AC-97 | The next question comes straight after the answer, before the evidence. At 390x844 it is on screen without scrolling on the first result and on the reversal | E |
+| AC-98 | "Did they stick around?" says "Too few players to tell." when either month has fewer than 30 players measured. A group is called the only one with enough players only when it is | U/E |
 
 ## Out of scope for this phase
 LLM planner, backend or API keys, multiple datasets, joins, user-written SQL, authentication, saved dashboards, cost/payback metrics, real statistical causal inference.
