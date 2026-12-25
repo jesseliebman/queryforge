@@ -20,8 +20,11 @@ export class Ledger {
   all(): Entry[] { return [...this.entries.values()]; }
 }
 
+/** Every number written in a text, without its dollar sign. */
+export const tokens = (text: string) => (text.match(/\d[\d,]*(?:\.\d+)?%?/g) ?? []).map((s) => s.replace(/,$/, ""));
+
 /** Numbers in a draft that the report doesn't have. Dates from the window are allowed. */
 export function strays(draft: string, ledger: Ledger, allowed: string[] = []): string[] {
-  const ok = new Set([...ledger.all().map((e) => e.text), ...allowed]);
-  return [...new Set((draft.match(/\d[\d,]*(?:\.\d+)?%?/g) ?? []).map((s) => s.replace(/,$/, "")).filter((s) => !ok.has(s)))];
+  const ok = new Set([...ledger.all().map((e) => e.text.replace("$", "")), ...allowed]);
+  return [...new Set(tokens(draft).filter((s) => !ok.has(s)))];
 }

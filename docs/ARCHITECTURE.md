@@ -12,9 +12,14 @@ made-up rows ─> desk: SQLite in the browser <───────────
                   └─> intake: stamp, row limit, wholeness, freshness ─> results
                                                                           │
                           report and email <─ ledger <─ launch math, ties, small groups
+                                         │                 ▲
+        inside-only check ─> partner's copy       files: a PDF or CSV somebody sends,
+        any filter ─> drilldown, own ledger       known columns, every day, own total
 ```
 
 - `src/core/` knows nothing about the page or about a particular launch.
-- `src/launches/game.ts` and `movie.ts` each hold everything specific to one launch, as a `Kit`: sources, queries, rows, math and words. The page only sees the list in `src/launches/index.ts`, so a third launch is a new file and one line there.
+- `src/launches/game.ts` and `pilot.ts` each hold everything specific to one launch, as a `Kit`: sources, queries, rows, math and words. The page only sees the list in `src/launches/index.ts`, so a third launch is a new file and one line there.
 - `src/ui/main.ts` keeps one run in memory. A different run id clears it. A report address with no file runs the queries itself and says so.
 - Text reaches the page through `textContent` only.
+- A source is a `Table`. With `file` it arrives by hand and no query can read it. With `internal` no number made from it may go to a partner. With `with` it only exists once a follow-up is added.
+- A `Kit` lists its `outputs`. The first is the report. One with a `drill` makes a new page and a new ledger for every choice, so its numbers have receipts too.

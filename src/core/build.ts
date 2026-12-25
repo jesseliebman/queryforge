@@ -66,13 +66,16 @@ export function bundle(id: string, queries: Query[]): string {
   return `-- ${id}. Read only. Paste all of it, run it, download the result.\nWITH\n${body}\n\n${parts.join("\nUNION ALL\n")}\nORDER BY 2, 3`;
 }
 
+/** A file somebody sends is not in the database, so a query can't read it. */
+export const inDatabase = (launch: Launch) => launch.tables.filter((t) => !t.file);
+
 export class BuildError extends Error { constructor(readonly problems: string[]) { super(problems.join(" ")); } }
 
 /** Fills in the settings, checks every query and writes the paste. Any problem means nothing is written. */
 export function build(launch: Launch, add: string[] = []): Run {
-  const chosen = [...launch.queries, ...launch.followUps.filter((f) => add.includes(f.id)).map((f) => f.query)];
+  const chosen = [...launch.queries, ...launch.followUps.filter((f) => add.includes(f.id)).flatMap((f) => f.queries)];
   const queries = chosen.map((q) => ({ ...q, sql: fill(q.sql, launch.window) }));
-  const problems = queries.flatMap((q) => lint(q.sql, launch.tables).map((p) => `${q.id}: ${p}`));
+  const problems = queries.flatMap((q) => lint(q.sql, inDatabase(launch)).map((p) => `${q.id}: ${p}`));
   if (problems.length) throw new BuildError(problems);
   const id = stamp(JSON.stringify(queries));
   return { id, queries, paste: bundle(id, queries), window: launch.window };

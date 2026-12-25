@@ -16,26 +16,27 @@ Demo: https://jesseliebman.github.io/queryforge/
 5. **Check.** The file is recognized by the stamp inside it, then checked. A failed check stops the report.
 6. **Report.** Press any number to see its formula, source and SQL. Pick what matters, and the email follows.
 
-From the report, "Is something going on with device?" adds a metric, and the run starts again with one more query.
-
-## The same process, twice
-| | The game | The movie |
+## Two launches, two kinds of report
+| | The game launch | The partner pilot |
 |---|---|---|
-| Question | Which stores are people heading to? | Which trailer gets people looking for tickets? |
-| Sources | Website, click tracking, store pre-orders, email | Trailer views, ticket clicks, a video site, ticket sellers, a survey |
-| What needs cleaning | Old versions, assist rows, crawlers | Autoplay views, corrected sales |
-| Added question | Is something going on with device? | Do people watch to the end? |
-| Report shows | Clicks against pre-orders, by store | Trailers, week by week, and regions with too few answers left blank |
+| Question | Which stores are people heading to? | Does a free first level get people to a store? |
+| Where data comes from | One database | A database, a partner's PDF and a website CSV |
+| What people get | One report. Then other teams ask for more | Two versions of the same numbers |
+| What's new | The social team hands over a one-off export. The ads team gets its own version, by campaign and ad | The partner's copy, with ad spend kept out, and a drilldown that stays inside |
 
-The connecting, query checks, paste, file checks, ledger, receipts and email check are the same code for both.
+- **Files somebody sends** are known by the title inside them. Each has to have the known columns, cover every day and agree with its own total.
+- **The partner's copy** is checked before it can go: no number on it, or in its email, may come from a source marked as inside only.
+- **A drilldown** filters by date, channel and row. Every number still opens its formula and source.
+- **The build brief** is for when people keep asking: the sources, joins, rules, checks, definitions and SQL that a team would need to automate it.
 
-Steps 3 and 5 have a "Try to break it" section: a column that doesn't exist, last week's file, data that stops a day early, and a download that stopped partway. The bad files are made by the same database and queries, and caught by the ordinary checks.
+"Try to break it" sections on steps 3 and 5, and on the partner's copy, let a visitor hand over something wrong: a missing column, last week's file, a day missing, a half download, a wrong total, a renamed column, or ad spend in the partner's copy. The ordinary checks catch each one.
 
 ## What is real and what is simulated
 | Part | Status |
 |---|---|
-| Working out connections, checking queries, the paste, file recognition and checks, the ledger, receipts, the email's number check | Real, tested, runs in your browser |
+| Working out connections, checking queries, the paste, file recognition and checks, reading the partner's PDF and the CSVs, the ledger, receipts, the inside-only check, the drilldowns, the build brief, the email's number check | Real, tested, runs in your browser |
 | The SQL tool | A real SQLite database in your browser. It stands in for a company's own tool |
+| The partner's PDF | A real PDF, made and read in your browser. The reader knows this one layout. It isn't a general PDF reader |
 | Data | Made up from a fixed seed. The patterns are planted, not findings |
 | Queries and email drafts | Prepared ahead for each launch. In real use an agent writes them |
 | Watching the Downloads folder | Not in the demo. A web page can't, so you hand the file over |
@@ -53,7 +54,7 @@ npm run build      # static site in dist/
 
 ## Project layout
 ```
-src/core/       no page code: connect, build (check and bundle SQL), desk (SQLite), csv, intake, ledger, trials (bad inputs on purpose)
+src/core/       no page code: connect, build (check and bundle SQL), desk (SQLite), csv, pdf, files, intake, ledger, share (inside-only check), brief, trials (bad inputs on purpose)
 src/launches/   one file per launch: its sources, queries, math and words, plus its made-up data
 src/ui/         the six steps, vanilla TypeScript
 tests/  e2e/    unit and real-browser tests
@@ -61,7 +62,7 @@ docs/           acceptance criteria, architecture, decisions, verification
 ```
 
 ## Known limits
-Two launches, each with one window of dates. The queries are written for this data, so you can't ask anything you like.
+Two launches, each with one window of dates. A drilldown's filters aren't in the address, so a shared link opens it at its starting view. The queries are written for this data, so you can't ask anything you like.
 
 ## Privacy
 No analytics, accounts or storage. Nothing you type or drop in leaves the page. The step you're on is in the address after "#", which browsers don't send.
