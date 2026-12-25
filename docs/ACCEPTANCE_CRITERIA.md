@@ -37,3 +37,8 @@ U: unit test. E: real-browser test.
 | UN-03 | Every bar's length matches its printed number, and each shows how far luck could move it. The numbers match counts made without SQL | U, E |
 | UN-04 | The name to follow keeps its color however the order changes. The picture fits, passes axe and reads aloud at 1280, 390 and 320 pixels | E |
 | UN-05 | A rate's receipt gives its range in words | E |
+| EZ-01 | Any file can be looked at, taken out and put back. While one is out, the report can't be opened | E |
+| EZ-02 | Every step has a way back, and any step this run has reached can be opened again without losing anything | E |
+| EZ-03 | A follow-up is one press: it's run, checked and open in the report | E |
+| EZ-05 | Every version of a report has a tab from the start, and the build brief is in plain sight | E |
+| EZ-04 | The report ends. The other launch is offered until it's been seen, then only the other apps and the case study | E |

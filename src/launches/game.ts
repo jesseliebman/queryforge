@@ -216,7 +216,7 @@ function bySource(sources: Source[], untracked: { people: Entry }[]): { picture:
   const bars = (xs: Source[], key: "links" | "people" | "rate") => xs.map((s) => ({ label: s.name, entry: s[key].id }));
   return {
     picture: {
-      title: "Which source would you put more into?", ask: "It depends on what you count.", follow: busy.name,
+      title: "Which source would you put more into?", follow: busy.name,
       ways: [
         { id: "links", label: "Clicks on our links", bars: bars(links, "links"), verdict: verdict(topLinks, "got the most."), then: `You'd put more into ${names(topLinks)}. But a click on a link isn't a visit to a store.` },
         { id: "people", label: "People who reached a store", bars: bars(people, "people"), verdict: verdict(topPeople, "brought the most."), then: topPeople.length > 1 ? "Luck could explain the gap, so this can't pick one." : "But it may only bring more because more people clicked." },
@@ -356,10 +356,8 @@ export const game: Kit = {
     { id: "ads", label: "The ads team's version", who: "For the ads team. Same checked numbers, down to the ad, with spend.", with: "ads", drill: adsDrill },
   ],
   words: {
-    name: "The game launch", eyebrow: "Moosetail Media is about to release a game", question: "Which stores are people heading to?",
+    name: "The game launch", question: "Which stores are people heading to?",
     problem: "The website sees who clicks through to a store. The stores report what they sold. Nobody can match the two.",
-    how: "QueryForge works out what can be matched, writes the queries, checks what comes back and drafts the report.",
-    again: "A report everyone reads, then a version for the team that asks for more.",
     connect: "Clicks and pre-orders never meet.", emailSubject: "Pre-order update", emailUnknown: "which of our clicks turned into pre-orders. The stores don't share that.",
   },
 };

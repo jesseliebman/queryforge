@@ -21,7 +21,9 @@ const NAMES: Record<Step, string> = { ask: "Ask", connect: "Connect", copy: "Cop
 const ON: Record<Meaning, string> = { visitor: "visitor id", click: "click id", subscriber: "subscriber id", day: "day", store: "store", campaign: "campaign", channel: "channel", country: "country", device: "device", page: "page", network: "network" };
 
 /** Everything after the copy step belongs to one run. A new run id clears it. Files somebody sent don't depend on the queries, so they last as long as the launch. */
-const state = { kitId: "", runId: "", typed: "", sheet: null as Sheet | null, file: null as Intake | null, files: {} as Record<string, FileIn>, choices: {} as Record<string, Choice>, shortcut: false, lead: "", /** The way of counting on show. */ way: "", /** The bad file a visitor chose, if any. */ tried: "" };
+const state = { kitId: "", runId: "", typed: "", sheet: null as Sheet | null, file: null as Intake | null, files: {} as Record<string, FileIn>, choices: {} as Record<string, Choice>, shortcut: false, lead: "", /** The way of counting on show. */ way: "", /** The bad file a visitor chose, if any. */ tried: "", /** The furthest step this run has reached, so people can go back and forth. */ far: 0, /** The follow-up that was just added. */ added: "" };
+/** Reports a visitor has opened. Once it's all of them, the demo is over and says so. */
+const seen = new Set<string>();
 let route: Route = decodeRoute(location.hash, KITS);
 let launch: Launch = route.kit.launch;
 const run = () => build(launch, route.add);
@@ -32,6 +34,8 @@ const results = (): Results => ({ ...state.file?.results, ...Object.fromEntries(
 const handed = () => { const all: (Intake | FileIn | null | undefined)[] = [state.file, ...sent().map((t) => state.files[t.name])]; return { failed: all.some((x) => x?.ok === false), ready: all.every((x) => x?.ok) }; };
 
 const PORTFOLIO = "https://jesseliebman.github.io/jesse-liebman-portfolio/";
+/** The other two apps, by the question each one answers. */
+const APPS = [["Why do people quit early?", "ProductFoundry", "https://jesseliebman.github.io/productfoundry-ai/"], ["Who knows the answer?", "Capability Atlas", "https://jesseliebman.github.io/capability-atlas/"]] as const;
 const app = document.getElementById("app")!;
 const live = el("p", { role: "status", class: "sr", "aria-live": "polite" });
 const nav = el("ol", { class: "steps" });
@@ -63,33 +67,30 @@ function ask(): Child[] {
   const refuse = launch.cannot[0]!;
   return [
     el("nav", { "aria-label": "Launches" }, el("ul", { class: "launches" }, ...KITS.map((k) => el("li", {}, k === route.kit ? el("span", { "aria-current": "true" }, k.words.name) : el("a", { href: encodeRoute({ kit: k, step: "ask", add: [] }, KITS) || "#", onclick: (e) => { e.preventDefault(); go("ask", [], k); } }, k.words.name))))),
-    el("p", { class: "eyebrow" }, route.kit.words.eyebrow),
     title(route.kit.words.question),
     el("p", { class: "lede" }, route.kit.words.problem),
-    el("p", { class: "body" }, route.kit.words.how),
-    row(button("See what connects", () => go("connect")), button(refuse.ask, () => no.replaceChildren(el("div", { class: "refusal" }, el("strong", {}, "This data can't answer that."), el("p", {}, `${refuse.say} QueryForge says so instead of guessing.`))), "btn secondary")),
+    row(button("See what connects", () => go("connect")), button(refuse.ask, () => no.replaceChildren(el("div", { class: "refusal" }, el("strong", {}, "This data can't answer that."), el("p", {}, refuse.say))), "btn secondary")),
     no,
-    el("details", { class: "more" }, el("summary", {}, `The ${shown().length} places the data comes from`),
-      sheetTable(["Source", "What one row is", "Comes from"], shown().map((t) => [t.label, t.grain, t.file ? `${t.from} (${t.file.format.toUpperCase()} file)` : t.from]), "Data sources")),
   ];
 }
 
 function connect(): Child[] {
   const names = shown().map((t) => t.name);
   const pairs = launch.pairs.filter((p) => names.includes(p.a) && names.includes(p.b)).map((p) => ({ p, l: linkOf(launch, p) }));
-  const group = (kind: "joins" | "totals", heading: string, sub: string) =>
-    el("section", { class: `link ${kind}` }, el("h3", {}, heading), el("p", { class: "hint" }, sub),
+  const group = (kind: "joins" | "totals", heading: string) =>
+    el("section", { class: `link ${kind}` }, el("h3", {}, heading),
       el("ul", {}, ...pairs.filter((x) => x.l.kind === kind).map(({ p, l }) =>
-        el("li", {}, el("strong", {}, `${table(launch, p.a).label} + ${table(launch, p.b).label}`), el("span", { class: "on" }, `Shared: ${l.on.map((m) => ON[m]).join(", ")}`), el("span", { class: "why" }, p.say)))));
+        el("li", {}, el("strong", {}, `${table(launch, p.a).label} + ${table(launch, p.b).label}`), el("span", { class: "on" }, `Shared: ${l.on.map((m) => ON[m]).join(", ")}`)))));
   return [
     title(route.kit.words.connect),
-    el("p", { class: "lede" }, "QueryForge compares the columns in each source to see how closely they can be tied together."),
     el("div", { class: "links" },
-      group("joins", "Joins exactly", "Both sides carry the same id."),
-      group("totals", "Only lines up in total", "Same day or place, but not the same person."),
-      el("section", { class: "link none" }, el("h3", {}, "Can't be connected"), el("p", { class: "hint" }, "The report will say so."),
+      group("joins", "Joins exactly"),
+      group("totals", "Only lines up in total"),
+      el("section", { class: "link none" }, el("h3", {}, "Can't be connected"),
         el("ul", {}, ...launch.cannot.map((u) => el("li", {}, el("strong", {}, u.ask), el("span", { class: "why" }, u.say)))))),
     row(button("Write the queries", () => go("copy"))),
+    el("details", { class: "more" }, el("summary", {}, `The ${shown().length} places the data comes from`),
+      sheetTable(["Source", "What one row is", "Comes from"], shown().map((t) => [t.label, t.grain, t.file ? `${t.from} (${t.file.format.toUpperCase()} file)` : t.from]), "Data sources")),
   ];
 }
 
@@ -102,7 +103,6 @@ function copy(): Child[] {
   const stopped = el("div", { "aria-live": "polite" });
   const tryBad = () => stopped.replaceChildren(
     checkList(badColumn(launch, route.add).map((p, i) => ({ id: `bad${i}`, label: "Stopped before it got to you", status: "fail", detail: p.replace(`${bad.id}: `, "") }))),
-    el("p", { class: "hint" }, "Nothing was written, so there's nothing to paste. The queries above are still ready."),
     el("pre", { class: "sql", tabindex: "0", role: "region", "aria-label": "The query that was stopped" }, bad.sql));
   const next = async () => {
     try { await navigator.clipboard.writeText(r.paste); go("run"); say("Copied. Now paste it into the SQL tool."); }
@@ -110,12 +110,12 @@ function copy(): Child[] {
   };
   return [
     title(more ? `${more === 1 ? "One more query" : `${more} more queries`}, and a new run.` : `${r.queries.length} queries, one paste.`),
-    el("p", { class: "lede" }, more ? "The new question is in. The run has a new stamp, so the last file can't be used by mistake." : "You don't write any SQL. Each query was checked first: real tables, real columns, read only."),
+    el("p", { class: "lede" }, more ? "The run has a new stamp, so the last file can't be used by mistake." : "You don't write any SQL. Each one was checked first."),
     el("ul", { class: "queries" }, ...r.queries.map((q) => el("li", {}, el("span", { class: "tick", "aria-hidden": "true" }, "✓"), q.purpose, added.some((f) => f.queries.some((x) => x.id === q.id)) ? el("span", { class: "badge" }, "New") : null))),
     row(button("Copy the queries", () => void next())), note,
-    sent().length ? el("p", { class: "hint" }, `The rest arrives as ${sent().length === 1 ? "a file" : `${sent().length} files`}. You hand ${sent().length === 1 ? "it" : "them"} over at the check.`) : null,
+    sent().length ? el("p", { class: "hint" }, `The rest arrives as ${sent().length === 1 ? "a file" : `${sent().length} files`}.`) : null,
     el("details", { class: "more" }, el("summary", {}, "See the SQL"), el("pre", { class: "sql", tabindex: "0", role: "region", "aria-label": "The SQL" }, r.paste)),
-    el("section", { class: "trials" }, el("h3", {}, "Try to break it"), el("p", { class: "hint" }, launch.trials.bad.hint), row(button(badAsk, tryBad, "btn secondary")), stopped),
+    el("details", { class: "trials" }, el("summary", {}, el("h3", {}, "Try to break it")), el("p", { class: "hint" }, launch.trials.bad.hint), row(button(badAsk, tryBad, "btn secondary")), stopped),
   ];
 }
 
@@ -145,7 +145,7 @@ function runStep(): Child[] {
   if (state.sheet) showSheet(state.sheet);
   return [
     title("Paste, run, download."),
-    el("p", { class: "lede" }, "This is the part a person does. QueryForge has no login to the database."),
+    el("p", { class: "lede" }, "A person does this part. QueryForge has no login to the database."),
     el("div", { class: "desk" }, el("label", { for: "sql" }, "SQL tool"), box,
       row(button("Run", () => void start()), button("Paste it for me", () => { box.value = state.typed = r.paste; say("Pasted."); }, "btn secondary"))),
     out,
@@ -159,25 +159,55 @@ function download(name: string, text: string, type: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function openBox(box: HTMLDialogElement): void {
+  box.addEventListener("close", () => box.remove());
+  box.addEventListener("click", (ev) => { if (ev.target === box) box.close(); });
+  document.body.append(box);
+  box.showModal();
+}
+/** What's inside a file, before or after it's handed over. */
+function peek(label: string, columns: string[], rows: string[][], save: () => void): void {
+  const some = rows.slice(0, 6);
+  const box: HTMLDialogElement = el("dialog", { class: "receipt", "aria-labelledby": "peek-h" }, el("h2", { id: "peek-h" }, label),
+    el("p", { class: "hint" }, `${rows.length.toLocaleString("en-US")} rows. Here are the first few.`),
+    el("div", { class: "desk-out" }, sheetTable(columns, some, label)),
+    row(button("Close", () => box.close()), button("Download it", save, "btn secondary")));
+  openBox(box);
+}
+
 function check(): Child[] {
   const r = run(), files = sent();
   const out = el("div", {}), needs = el("ul", { class: "needs" });
   const render = () => {
+    // Pressing a button in a row replaces that row, so the keyboard would lose its place.
+    const lost = needs.contains(document.activeElement) || out.contains(document.activeElement);
     const h = handed(), mine = [state.file, ...files.map((t) => state.files[t.name])].flatMap((x) => x?.checks ?? []);
-    const all = [...mine, ...(h.ready ? route.kit.report(results()).checks : [])].sort((a, b) => Number(b.status === "fail") - Number(a.status === "fail")), stopped = all[0]?.status === "fail";
-    const waiting = files.length ? [...(state.file ? [] : ["the query result"]), ...files.filter((t) => !state.files[t.name]).map((t) => t.label)] : [];
-    needs.replaceChildren(...(files.length ? [need("The query result", "CSV", "What the SQL tool gives back.", state.file, state.sheet ? button("Use the file you just made", () => take(state.sheet!.csv), "btn small") : button("Go back and run the queries", () => go("run"), "btn small")),
-      ...files.map((t) => need(t.label, t.file.format.toUpperCase(), t.file.arrives, state.files[t.name], button(`Use ${t.file.name}`, () => take(fileText(t)), "btn small"), button("Download it and look", () => download(t.file.name, fileText(t), t.file.format === "pdf" ? "application/pdf" : "text/csv"), "btn small secondary")))] : []));
+    const all = [...mine, ...(h.ready ? route.kit.report(results()).checks : [])], stopped = all.some((c) => c.status === "fail");
+    const waiting = [...(state.file ? [] : ["the query result"]), ...files.filter((t) => !state.files[t.name]).map((t) => t.label)];
+    const sheet = state.sheet;
+    needs.replaceChildren(
+      need("The query result", "CSV", state.file, sheet ? button("Use the file you just made", () => take(sheet.csv), "btn small") : button("Go back and run the queries", () => go("run"), "btn small"),
+        () => { state.file = null; }, sheet ? () => peek("The query result", sheet.columns, sheet.rows.map((x) => x.map((c) => (c === null ? "" : String(c)))), () => download("results.csv", sheet.csv, "text/csv")) : null),
+      ...files.map((t) => need(t.label, t.file.format.toUpperCase(), state.files[t.name], button(`Use ${t.file.name}`, () => take(fileText(t)), "btn small"),
+        () => { delete state.files[t.name]; }, () => peek(t.label, t.file.heads, (state.files[t.name]?.rows.length ? state.files[t.name]! : takeFile(t, fileText(t), launch.window)).rows.map((x) => t.columns.map((c) => x[c.name]!)), () => download(t.file.name, fileText(t), t.file.format === "pdf" ? "application/pdf" : "text/csv")))));
     const fix = () => { if (state.file && !state.file.ok && state.sheet) state.file = intake(state.sheet.csv, r); for (const t of files) if (state.files[t.name]?.ok === false) state.files[t.name] = takeFile(t, fileText(t), launch.window); state.tried = ""; render(); };
     const fixable = files.some((t) => state.files[t.name]?.ok === false) || !!state.sheet;
-    out.replaceChildren(...(state.tried ? [el("p", { class: "tried" }, el("strong", {}, `You tried: ${state.tried}. `), "Here's what the checks said.")] : []), checkList(all),
-      stopped ? el("div", {}, el("p", { class: "problem" }, "No report until this is fixed. A failed check is the answer, not something to work around."), fixable ? row(button("Use the right file", fix)) : null)
+    const passed = all.filter((c) => c.status === "pass"), loud = all.filter((c) => c.status !== "pass").sort((a, b) => Number(b.status === "fail") - Number(a.status === "fail"));
+    out.replaceChildren(...(state.tried ? [el("p", { class: "tried" }, el("strong", {}, `You tried: ${state.tried}.`))] : []),
+      loud.length ? checkList(loud) : "",
+      stopped ? el("div", {}, el("p", { class: "problem" }, "No report until this is fixed."), fixable ? row(button("Use the right file", fix)) : null)
         : h.ready ? row(button("See the report", () => go("report")))
-        : waiting.length && all.length ? el("p", { class: "hint" }, `Still waiting for ${waiting.join(" and ")}.`) : el("span", {}));
+        : all.length ? el("p", { class: "hint" }, `Still waiting for ${waiting.join(" and ")}.`) : "",
+      passed.length ? el("details", { class: "more" }, el("summary", {}, `${passed.length} ${passed.length === 1 ? "check" : "checks"} passed`), checkList(passed)) : "");
+    paintNav();
+    if (lost) (out.querySelector<HTMLElement>(".btn") ?? needs.querySelector<HTMLElement>("li:not(.ok) .btn") ?? needs.querySelector<HTMLElement>(".btn"))?.focus();
     if (all.length) say(stopped ? "A check stopped the report." : h.ready ? `${all.length} checks done. The report is ready.` : `Still waiting for ${waiting.join(" and ")}.`);
   };
-  const need = (label: string, format: string, how: string, got: Intake | FileIn | null | undefined, ...buttons: HTMLElement[]) =>
-    el("li", { class: `need ${got ? (got.ok ? "ok" : "bad") : ""}` }, el("div", {}, el("strong", {}, label), " ", el("span", { class: "chip" }, format), el("span", { class: "why" }, how)), got?.ok ? el("span", { class: "in" }, "✓ In") : row(...buttons));
+  /** One file. Whatever state it's in, it can be looked at, and once it's in it can be taken out again. */
+  const need = (label: string, format: string, got: Intake | FileIn | null | undefined, use: HTMLElement, remove: () => void, look: (() => void) | null) =>
+    el("li", { class: `need ${got ? (got.ok ? "ok" : "bad") : ""}` }, el("div", {}, el("strong", {}, label), " ", el("span", { class: "chip" }, format), got ? el("span", { class: "in" }, got.ok ? "✓ In" : "× Stopped") : null),
+      row(got ? null : use, look ? el("button", { type: "button", class: "btn small secondary", "aria-label": `Look inside: ${label}`, onclick: look }, "Look inside") : null,
+        got ? el("button", { type: "button", class: "btn small secondary", "aria-label": `Take it out: ${label}`, onclick: () => { remove(); state.tried = ""; render(); } }, "Take it out") : null));
   /** Any file, in any order. What's inside says which one it is. */
   const take = (text: string, tried = "") => {
     const t = recognize(files, text);
@@ -188,12 +218,12 @@ function check(): Child[] {
   // Each bad file is made for real, from the same queries and a real database.
   const trial = (label: string, make: () => Promise<string>) => button(label, () => {
     const mine = turn;
-    make().then((text) => { if (mine === turn) { take(text, label.toLowerCase()); out.scrollIntoView({ block: "nearest" }); } },
+    make().then((text) => { if (mine === turn) { take(text, label.toLowerCase()); needs.scrollIntoView({ block: "nearest" }); } },
       (e: unknown) => { if (mine === turn) out.replaceChildren(el("p", { class: "problem", role: "alert" }, e instanceof Error ? e.message : String(e))); });
-  }, "btn secondary");
+  }, "btn small secondary");
   const input = el("input", { type: "file", id: "file", accept: files.length ? ".csv,.pdf,text/csv,application/pdf" : ".csv,text/csv", multiple: files.length > 0, class: "sr" });
   input.addEventListener("change", () => { void open(input.files).then(() => { input.value = ""; }); });
-  const zone = el("div", { class: "drop" }, el("p", {}, el("strong", {}, files.length ? "Drop the files here, in any order" : "Drop the file here")), row(...(files.length ? [] : state.sheet ? [button("Use the file you just made", () => take(state.sheet!.csv))] : [button("Go back and run the queries", () => go("run"))]), el("label", { for: "file", class: "btn secondary" }, files.length ? "Choose files" : "Choose a file")), input);
+  const zone = el("div", { class: "drop" }, el("p", {}, files.length ? "Or drop the files here, in any order." : "Or drop the file here."), el("label", { for: "file", class: "btn small secondary" }, files.length ? "Choose files" : "Choose a file"), input);
   zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });
   zone.addEventListener("dragleave", () => zone.classList.remove("over"));
   zone.addEventListener("drop", (e) => { e.preventDefault(); zone.classList.remove("over"); void open(e.dataTransfer?.files); });
@@ -201,9 +231,9 @@ function check(): Child[] {
   const bad = launch.trials.file ? table(launch, launch.trials.file) : null;
   return [
     title(files.length ? "Bring everything back." : "Bring the file back."),
-    el("p", { class: "lede" }, files.length ? "Each file is known by what's inside it, not its name. Every one is checked before any of them are used." : "QueryForge knows its own file by the stamp inside. On a real computer it watches the Downloads folder. A web page can't, so hand it over here."),
-    files.length ? needs : null, zone, out,
-    el("section", { class: "trials" }, el("h3", {}, "Try to break it"), el("p", { class: "hint" }, "Hand it a bad file and see if it notices."), row(
+    el("p", { class: "lede" }, files.length ? "Each file is known by what's inside it, not its name." : "QueryForge knows its own file by the stamp inside."),
+    needs, out, zone,
+    el("details", { class: "trials", open: !!state.tried }, el("summary", {}, el("h3", {}, "Try to break it")), el("p", { class: "hint" }, "Hand it a bad file and see if it notices."), row(
       ...(bad ? [trial(`${bad.label}, a day behind`, async () => badFile(launch, route.kit.data(), "late")), trial(`${bad.label}, with a wrong total`, async () => badFile(launch, route.kit.data(), "total")), trial(`${bad.label}, with a new column name`, async () => badFile(launch, route.kit.data(), "layout"))] : []),
       trial("Last week's file", async () => (await loadDesk(launch, route.kit.data))(lastWeek(launch, route.add).paste).csv),
       trial("Data that stops a day early", async () => (await sideDesk(launch, lateSource(launch, route.kit.data())))(r.paste).csv),
@@ -224,10 +254,7 @@ function receipt(ledger: Ledger, id: string, when = `${launch.window.start} to $
     inside ? el("p", {}, el("strong", {}, "Stays inside. "), inside.internal!) : null,
     queries.length ? el("details", { class: "more" }, el("summary", {}, "See the SQL"), ...queries.map((q) => el("pre", { class: "sql", tabindex: "0", role: "region", "aria-label": q.purpose }, q.sql))) : null,
     row(button("Close", () => box.close())));
-  box.addEventListener("close", () => box.remove());
-  box.addEventListener("click", (ev) => { if (ev.target === box) box.close(); });
-  document.body.append(box);
-  box.showModal();
+  openBox(box);
 }
 
 /** One question counted several ways. The same name keeps its color, so you can watch it move. */
@@ -247,7 +274,7 @@ function compareWays(c: Compare, ledger: Ledger, num: Num): HTMLElement {
   };
   pick.append(...c.ways.map((w) => el("button", { type: "button", class: "way-btn", "data-way": w.id, onclick: () => draw(w.id, true) }, w.label)));
   draw(c.ways.some((w) => w.id === state.way) ? state.way : c.ways[0]!.id);
-  return el("section", { class: "compare", "aria-labelledby": "compare-h" }, el("h3", { id: "compare-h" }, c.title), el("p", { class: "label" }, c.ask), pick, picture, el("p", { class: "hint" }, c.note));
+  return el("section", { class: "compare", "aria-labelledby": "compare-h" }, el("h3", { id: "compare-h" }, c.title), pick, picture, el("p", { class: "hint" }, c.note));
 }
 
 function email(report: Report, ledger: Ledger): HTMLElement {
@@ -269,9 +296,9 @@ function email(report: Report, ledger: Ledger): HTMLElement {
     text.addEventListener("input", test);
     test();
     const copied = el("span", { class: "hint", role: "status" });
-    out.replaceChildren(el("label", { for: "email" }, "Draft email. Change anything you like."), text, verdict,
+    out.replaceChildren(el("label", { for: "email" }, "Change anything you like."), text, verdict,
       row(button("Copy the email", () => void navigator.clipboard.writeText(text.value).then(() => { copied.textContent = "Copied."; }, () => { text.select(); copied.textContent = "Select and copy it yourself. Your browser didn't allow it."; }), "btn secondary"), copied),
-      el("p", { class: "hint" }, "Nothing is sent from here. A person always sends it."));
+      el("p", { class: "hint" }, "Nothing is sent from here."));
   };
   const options = report.leads.map((l) => {
     const input = el("input", { type: "radio", name: "lead", value: l.id });
@@ -280,7 +307,7 @@ function email(report: Report, ledger: Ledger): HTMLElement {
     return el("label", { class: "lead" }, input, l.label);
   });
   if (state.lead) draft();
-  return el("section", { class: "email" }, el("h3", {}, "What matters most?"), el("p", { class: "hint" }, "You decide. The draft follows."), el("fieldset", {}, el("legend", { class: "sr" }, "What the email should lead with"), ...options), out);
+  return el("section", { class: "email" }, el("h3", {}, "Draft the email"), el("p", { class: "hint" }, "Pick what matters most."), el("fieldset", {}, el("legend", { class: "sr" }, "What the email should lead with"), ...options), out);
 }
 
 const num: Num = (ledger, id, when) => { const e = ledger.get(id); return el("button", { type: "button", class: "number", "aria-label": `${e.label}: ${e.text}. See where it comes from`, onclick: () => receipt(ledger, id, when) }, e.text); };
@@ -310,22 +337,37 @@ function guard(report: Report, ledger: Ledger): HTMLElement {
   return el("div", { class: "guard" }, out);
 }
 
-function followUps(): HTMLElement | null {
-  const waiting = launch.followUps.filter((f) => !route.add.includes(f.id));
-  if (!waiting.length) return null;
-  return el("section", { class: "asks" }, el("h3", {}, "Then people ask for more"), el("p", { class: "hint" }, "Each one says what it would count. Add it if that's what you mean."),
-    ...waiting.map((f) => el("section", { class: "follow" }, el("p", { class: "label" }, f.who), el("h4", {}, f.ask), el("p", { class: "definition" }, f.definition),
-      el("p", {}, f.files?.length ? "No new query. It needs one file, and the run you have still counts." : `${f.queries.length === 1 ? "One new query" : `${f.queries.length} new queries`}, and a new run.`),
-      row(button(f.button, () => go(f.queries.length ? "copy" : "check", launch.followUps.map((x) => x.id).filter((x) => x === f.id || route.add.includes(x))))))));
+type FollowUp = Launch["followUps"][number];
+const withAdded = (f: FollowUp) => launch.followUps.map((x) => x.id).filter((x) => x === f.id || route.add.includes(x));
+/** Adding a follow-up runs it and lands on its answer. */
+function addIt(f: FollowUp): void {
+  const next = withAdded(f);
+  // A sent file doesn't need a new run, so what's already in stays in.
+  for (const t of filesFor(launch, next)) state.files[t.name] ??= takeFile(t, fileText(t), launch.window);
+  state.added = f.id;
+  go("report", next, route.kit, f.opens ?? "");
+}
+/** What somebody might ask next, each on one line. Adding one runs it and comes straight back here. */
+function more(ledger: Ledger): HTMLElement {
+  const n = sent().length;
+  const line = (heading: string, ...kids: Child[]) => el("details", { class: "finding-row" }, el("summary", {}, el("h4", {}, heading)), ...kids);
+  // One that opens its own version is a tab at the top instead.
+  const asks = launch.followUps.filter((f) => !f.opens && !route.add.includes(f.id));
+  return el("div", {},
+    asks.length ? el("section", { class: "asks" }, el("h3", {}, "If people ask for more"), ...asks.map((f) => line(f.ask, el("p", {}, f.definition), row(button(f.button, () => addIt(f), "btn small"))))) : null,
+    // Done by hand first, so a team only builds what people turn out to need.
+    el("section", { class: "asks" }, el("h3", {}, "Could this run by itself?"), el("p", {}, `It took one paste${n ? ` and ${n === 1 ? "one file" : `${n} files`} by hand` : ""}. This is what a team would need to build it.`),
+      row(button("Download the build brief", () => download(`${launch.id}-build-brief.md`, buildBrief(route.kit, run(), route.add, ledger), "text/markdown"), "btn secondary"))));
 }
 
-/** Done by hand first, so a team only builds what people turn out to need. */
-function brief(ledger: Ledger): HTMLElement {
-  const n = sent().length;
-  return el("section", { class: "again" }, el("h3", {}, "Is it worth automating?"),
-    el("p", { class: "body" }, `This took one paste${n ? ` and ${n === 1 ? "one file" : `${n} files`} by hand` : ""}. That's enough to find out if anyone uses it. If people keep asking, this is what the team who automates it would need.`),
-    row(button("Download the build brief", () => download(`${launch.id}-build-brief.md`, buildBrief(route.kit, run(), route.add, ledger), "text/markdown"), "btn secondary")),
-    el("p", { class: "hint" }, "Sources, joins, cleanup rules, checks, definitions and SQL, taken from this run."));
+/** The demo stops here. The other launch is offered until it's been seen, and then only the ways out are left. */
+function ending(): HTMLElement {
+  const left = KITS.find((k) => !seen.has(k.launch.id));
+  return el("section", { class: "end" }, el("h3", {}, left ? "That's the whole run." : "That's the whole demo."),
+    left ? row(button(`See ${left.words.name.toLowerCase()}`, () => go("ask", [], left))) : null,
+    el("p", {}, left ? "Or try another app:" : "Try another app:"),
+    el("ul", {}, ...APPS.map(([ask, name, href]) => el("li", {}, el("a", { href }, ask), ` ${name}`))),
+    el("p", {}, el("a", { href: `${PORTFOLIO}case-studies/queryforge/` }, "How I made QueryForge")));
 }
 
 function reportStep(): Child[] {
@@ -336,19 +378,22 @@ function reportStep(): Child[] {
   const values = report.panels.map((p) => p.bars.map((b) => ledger.get(b.entry)));
   const same = !report.ownScale && new Set(values.flat().map((e) => e.text.endsWith("%"))).size === 1;
   const max = values.map((v) => Math.max(...(same ? values.flat() : v).map((e) => e.value)));
-  const others = KITS.filter((k) => k !== route.kit);
   const bar = (v: number, max: number) => { const b = el("span", { class: "bar" }); b.style.width = `${(v / max) * 100}%`; return b; };
   const fresh = route.add.length > 0;
+  seen.add(launch.id);
   const top = [
-    state.shortcut ? el("p", { class: "note" }, "You opened the report directly, so the queries were run and checked for you. ", button("Start from the question", () => go("ask", []), "link-btn")) : null,
-    versions.length > 1 ? el("nav", { class: "versions", "aria-label": "Versions" }, el("ul", {}, ...versions.map((o) => el("li", {}, el("a", { href: encodeRoute({ ...route, view: o.id }, KITS), ...(o === here ? { "aria-current": "page" } : {}), onclick: (e) => { e.preventDefault(); if (o !== here) go("report", route.add, route.kit, o.id); } }, o.label)))), el("p", { class: "hint" }, here.who)) : null,
+    state.added ? el("p", { class: "note" }, "Added. It was run and checked for you.")
+      : state.shortcut ? el("p", { class: "note" }, "The queries were run and checked for you. ", button("Start from the question", () => go("ask", []), "link-btn")) : null,
+    // Every version has a tab from the start. One that needs more queries runs them when it's opened.
+    el("nav", { class: "versions", "aria-label": "Versions" }, el("ul", {}, ...route.kit.outputs.map((o) => {
+      const f = versions.includes(o) ? undefined : launch.followUps.find((x) => x.id === o.with);
+      return el("li", {}, el("a", { href: encodeRoute({ ...route, add: f ? withAdded(f) : route.add, view: o.id }, KITS), ...(o === here ? { "aria-current": "page" } : {}), onclick: (e) => { e.preventDefault(); if (f) addIt(f); else if (o !== here) go("report", route.add, route.kit, o.id); } }, o.label));
+    })), el("p", { class: "hint" }, here.who)),
   ];
-  const print = row(button("Save it as a PDF", () => window.print(), "btn secondary"), el("span", { class: "hint" }, "Opens your browser's print window."));
   const stamp = el("p", { class: "print-only" }, `Moosetail Media · ${here.label} · ${span(launch.window.start, launch.window.end)} · ${state.runId} · Made-up company, made-up data`);
-  const end = [brief(ledger), ...others.map((k) => el("section", { class: "again" }, el("h3", {}, `Now see ${k.words.name.toLowerCase()}`), el("p", { class: "hint" }, k.words.again), row(button(k.words.question, () => go("ask", [], k), "btn secondary"))))];
   if (here.drill) {
     const choice = (state.choices[here.id] ??= { ...here.drill.start });
-    return [...top, el("div", { class: "sheet" }, stamp, ...drillView(here.drill, launch.window, data, choice, num, title, say)), print, ...end];
+    return [...top, el("div", { class: "sheet" }, stamp, ...drillView(here.drill, launch.window, data, choice, num, title, say)), more(ledger), ending()];
   }
   return [
     ...top,
@@ -364,24 +409,30 @@ function reportStep(): Child[] {
       report.compare ? compareWays(report.compare, ledger, num) : null,
       // Each finding is a heading. Its table is one press away, except the one somebody just asked for.
       el("section", { class: "findings" }, el("p", { class: "label" }, "Also in the report"), ...report.grids.map((g, i) => el("details", { class: "finding-row", open: i === 0 && fresh && report.grids.length > 1 }, el("summary", {}, el("h3", {}, g.title)), gridTable(g, ledger, num), el("p", { class: "hint" }, g.note))))),
-    print,
-    followUps(),
     email(report, ledger),
-    ...end,
+    more(ledger),
+    ending(),
   ];
 }
 
 /* ---------- moving between steps ---------- */
 let turn = 0;
+/** Every step this run has reached can be opened again, forward or back. The report waits until everything it needs is in. */
+function paintNav(): void {
+  const at = STEPS.indexOf(route.step), open = (i: number) => i !== at && i <= state.far && (STEPS[i] !== "report" || (handed().ready && !route.kit.report(results()).checks.some((c) => c.status === "fail")));
+  nav.replaceChildren(...STEPS.map((s, i) => el("li", { class: i === at ? "now" : "" }, open(i) ? el("a", { href: encodeRoute({ ...route, step: s }, KITS) || "#", onclick: (e) => { e.preventDefault(); go(s); } }, NAMES[s]) : el("span", i === at ? { "aria-current": "step" } : {}, NAMES[s]))));
+}
 async function show(first = false): Promise<void> {
   const mine = ++turn;
   route = decodeRoute(location.hash, KITS);
   launch = route.kit.launch;
   const r = run();
   if (state.kitId !== launch.id) Object.assign(state, { kitId: launch.id, files: {}, choices: {} });
-  if (state.runId !== r.id) Object.assign(state, { runId: r.id, typed: "", sheet: null, file: null, shortcut: false, lead: "", way: "", tried: "" });
+  if (state.runId !== r.id) Object.assign(state, { runId: r.id, typed: "", sheet: null, file: null, shortcut: false, lead: "", way: "", tried: "", far: 0 });
   const at = STEPS.indexOf(route.step);
-  nav.replaceChildren(...STEPS.map((s, i) => el("li", { class: i === at ? "now" : i < at ? "done" : "" }, i < at ? el("a", { href: encodeRoute({ ...route, step: s }, KITS) || "#", onclick: (e) => { e.preventDefault(); go(s); } }, NAMES[s]) : el("span", i === at ? { "aria-current": "step" } : {}, NAMES[s]))));
+  state.far = Math.max(state.far, at);
+  if (route.step !== "report") state.added = "";
+  paintNav();
   let kids: Child[];
   try {
     if (route.step === "report" && !(handed().ready && !route.kit.report(results()).checks.some((c) => c.status === "fail"))) {
@@ -397,16 +448,17 @@ async function show(first = false): Promise<void> {
     kids = [title("That didn't load."), el("p", { class: "problem", role: "alert" }, e instanceof Error ? e.message : String(e)), row(button("Try again", () => void show()), button("Start over", () => go("ask", []), "btn secondary"))];
   }
   document.body.classList.toggle("wide", route.step === "report" && !!outputs(route.kit, route.add).find((o) => o.id === route.view)?.drill);
+  if (at > 0) kids.unshift(el("button", { type: "button", class: "back", onclick: () => go(STEPS[STEPS.indexOf(route.step) - 1]!) }, "← Back"));
   stage.replaceChildren(...kids.filter((k): k is Node | string => !!k));
   document.title = `QueryForge · ${route.step === "ask" ? "What connects, and what can't" : NAMES[route.step]}`;
-  if (!first) { stage.focus({ preventScroll: true }); window.scrollTo(0, 0); say(`Step ${at + 1} of ${STEPS.length}: ${NAMES[route.step]}`); }
+  if (!first) { stage.focus({ preventScroll: true }); window.scrollTo(0, 0); if (state.added) stage.querySelector(".finding-row[open]")?.scrollIntoView({ block: "center" }); say(`Step ${at + 1} of ${STEPS.length}: ${NAMES[route.step]}`); }
 }
 
 app.replaceChildren(
   el("header", { class: "top" }, el("div", { class: "top-inner" }, el("div", { class: "brand" }, el("h1", {}, "QueryForge"), el("p", { class: "made-up" }, "Moosetail Media is made up.")), el("p", { class: "away" }, el("a", { href: `${PORTFOLIO}case-studies/queryforge/` }, "How I made it"), el("a", { href: PORTFOLIO }, "← Jesse's site")))),
   live,
   el("main", { id: "main", tabindex: "-1" }, el("nav", { "aria-label": "Steps" }, nav), stage),
-  el("footer", {}, "Made-up company, made-up data, and the patterns in it were put there on purpose. The queries and the email are prepared ahead, with no live AI. The database is real and runs in your browser. Nothing you type or drop in leaves this page."),
+  el("footer", {}, "Made-up company and data, with the patterns put in on purpose. No live AI. Nothing you add leaves this page."),
 );
 window.addEventListener("popstate", () => void show());
 // On paper nothing can be opened, so every table prints open and goes back afterwards.
