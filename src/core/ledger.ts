@@ -1,4 +1,6 @@
-export interface Entry { id: string; label: string; value: number; /** As printed. */ text: string; /** In words. */ formula: string; /** With the numbers in. */ working?: string; from: string[] }
+import type { Range } from "./chance";
+
+export interface Entry { id: string; label: string; value: number; /** As printed. */ text: string; /** In words. */ formula: string; /** With the numbers in. */ working?: string; /** How far luck alone could move it, on the same scale as `value`. */ range?: Range; from: string[] }
 
 export const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 export const percent = (n: number) => `${Math.round(n * 100)}%`;

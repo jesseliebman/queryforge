@@ -38,9 +38,12 @@ export type Results = Record<string, Record<string, string>[]>;
 
 export interface Bars { title: string; bars: { label: string; entry: string }[] }
 export interface Grid { title: string; columns: string[]; rows: { label: string; entries: string[] }[]; note: string }
+/** One question, counted more than one way. Every way keeps the same names, so the picture shows who moves. */
+export interface Way { id: string; label: string; bars: { label: string; entry: string }[]; /** Who leads, or that it's too close to call. */ verdict: string; /** What that would have you do. */ then: string }
+export interface Compare { title: string; ask: string; /** The name to follow from one way to the next. */ follow: string; ways: Way[]; note: string }
 /** One thing the email can lead with. The person picks; the tool doesn't. */
 export interface Lead { id: string; label: string; what: string; next: string }
-export interface Report { headline: string; might: string; panels: Bars[]; panelNote: string; grids: Grid[]; notCovered: string[]; leads: Lead[] }
+export interface Report { headline: string; might: string; panels: Bars[]; panelNote: string; compare?: Compare; grids: Grid[]; notCovered: string[]; leads: Lead[] }
 
 /** Everything that belongs to one launch: its sources and queries, its made-up rows, its math, and its words. */
 export interface Kit {

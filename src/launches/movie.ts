@@ -1,3 +1,4 @@
+import { shareAhead } from "../core/chance";
 import { SMALL_GROUP } from "../core/intake";
 import { Ledger, whole } from "../core/ledger";
 import { by, measures, type Rec, slug, sum } from "../core/measure";
@@ -161,10 +162,12 @@ export function movieReport(results: Results): { ledger: Ledger; checks: Check[]
   const sumAll = count("viewers", "All trailer viewers, by trailer", all.reduce((s, e) => s + e.value, 0), "Viewers of each trailer, added up. Someone who watched both counts for each", "people_by_trailer");
   const films = trailers.map((r, i) => {
     const name = r.trailer!, p = count(`people.${slug(name)}`, `${name} viewers who went for tickets`, Number(r.people), "Different people who watched it and clicked to a ticket seller that day or later", "people_by_trailer");
-    return { name, viewers: all[i]!, share: share(`viewers.${slug(name)}.share`, `${name}'s share of viewers`, all[i]!, sumAll), rate: per100(`rate.${slug(name)}`, `Out of 100 ${small(name)} viewers, how many go for tickets`, p, all[i]!) };
+    return { name, went: p, viewers: all[i]!, share: share(`viewers.${slug(name)}.share`, `${name}'s share of viewers`, all[i]!, sumAll), rate: per100(`rate.${slug(name)}`, `Out of 100 ${small(name)} viewers, how many go for tickets`, p, all[i]!) };
   });
   const top = (key: "share" | "rate") => [...films].sort((a, b) => b[key].value - a[key].value);
-  const seen = top("share")[0]!, sends = top("rate")[0]!, differ = seen !== sends;
+  const seen = top("share")[0]!, sends = top("rate")[0]!, next = top("rate")[1], differ = seen !== sends;
+  // "More often" needs a gap luck wouldn't make.
+  const of = (f: (typeof films)[number]) => ({ part: f.went.value, all: f.viewers.value }), tie = !!next && !shareAhead(of(sends), of(next));
 
   const weeks = by(days, "day").sort().reduce<string[][]>((w, d, i) => { (w[Math.floor(i / 7)] ??= []).push(d); return w; }, []).map((w, i) => ({
     name: `Week ${i + 1}`,
@@ -179,17 +182,18 @@ export function movieReport(results: Results): { ledger: Ledger; checks: Check[]
   const regions = asked.map((r) => {
     const name = r.region!, a = count(`asked.${slug(name)}`, `${name}: people asked`, Number(r.asked), "People asked in the survey, added up over the weeks", "survey_by_region");
     const h = count(`heard.${slug(name)}`, `${name}: people who have heard of it`, Number(r.heard), "People who said they had heard of the movie", "survey_by_region");
-    return { name, asked: a, enough: a.value >= SMALL_GROUP, rate: per100(`heard.${slug(name)}.rate`, `${name}: how many in 100 have heard of the movie`, h, a), tickets: count(`tickets.${slug(name)}`, `${name}: tickets sold`, sum(sales.filter((x) => x.region === name), "tickets"), "Tickets sold, newest correction only, added up over the days", "tickets_by_region") };
+    return { name, asked: a, heard: h, enough: a.value >= SMALL_GROUP, rate: per100(`heard.${slug(name)}.rate`, `${name}: how many in 100 have heard of the movie`, h, a), tickets: count(`tickets.${slug(name)}`, `${name}: tickets sold`, sum(sales.filter((x) => x.region === name), "tickets"), "Tickets sold, newest correction only, added up over the days", "tickets_by_region") };
   }).sort((a, b) => b.tickets.value - a.tickets.value);
-  const few = regions.filter((r) => !r.enough), known = [...regions].filter((r) => r.enough).sort((a, b) => b.rate.value - a.rate.value)[0], buys = regions[0]!;
+  const few = regions.filter((r) => !r.enough), heard = regions.filter((r) => r.enough).sort((a, b) => b.rate.value - a.rate.value), known = heard[0], buys = regions[0]!;
+  const heardMost = !heard[1] || shareAhead({ part: known!.heard.value, all: known!.asked.value }, { part: heard[1].heard.value, all: heard[1].asked.value });
   checks.push({ id: "small", label: few.length ? `Too few survey answers from ${few.map((r) => r.name).join(" and ")}` : "Every region has enough survey answers", status: few.length ? "warn" : "pass", detail: few.length ? `Fewer than ${SMALL_GROUP} people were asked, so the report leaves out the rate.` : `At least ${SMALL_GROUP} people were asked in each.` });
 
   const here = count("views.here", "Views on our site", sum(trailers, "views"), "Every view people started themselves, added up", "people_by_trailer");
   const there = count("views.there", "Views on the video site", sum(site, "views"), "Every view the video site reported, added up", "video_site_views");
 
   const report: Report = {
-    headline: differ ? `More people watch the ${small(seen.name)}. ${sends.name} viewers go for tickets more often.` : `The ${small(seen.name)} is watched most, and its viewers go for tickets most often.`,
-    might: differ ? `People may watch the ${small(sends.name)} because they already plan to go. This data can't show that.` : "That doesn't show the trailer is the reason they go.",
+    headline: tie ? `More people watch the ${small(seen.name)}. Neither one clearly gets more people looking for tickets.` : differ ? `More people watch the ${small(seen.name)}. ${sends.name} viewers go for tickets more often.` : `The ${small(seen.name)} is watched most, and its viewers go for tickets most often.`,
+    might: tie ? "The gap between them is small enough to be luck." : differ ? `People may watch the ${small(sends.name)} because they already plan to go. This data can't show that.` : "That doesn't show the trailer is the reason they go.",
     panels: [
       { title: "Share of viewers", bars: top("share").map((f) => ({ label: f.name, entry: f.share.id })) },
       { title: "Go for tickets, per 100 viewers", bars: top("rate").map((f) => ({ label: f.name, entry: f.rate.id })) },
@@ -198,7 +202,7 @@ export function movieReport(results: Results): { ledger: Ledger; checks: Check[]
     grids: [
       { title: weekTitle, columns: ["Week", "Clicks to a seller", "Tickets sold"], rows: weeks.map((w) => ({ label: w.name, entries: [w.clicks.id, w.tickets.id] })), note: "They line up by week, not by person. Many people buy without visiting our site." },
       {
-        title: known && known !== buys ? `${known.name} has heard of it most. ${buys.name} buys the most tickets.` : `${buys.name} has heard of it most and buys the most tickets.`,
+        title: !heardMost ? `${buys.name} buys the most tickets. No region has clearly heard of it most.` : known && known !== buys ? `${known.name} has heard of it most. ${buys.name} buys the most tickets.` : `${buys.name} has heard of it most and buys the most tickets.`,
         columns: ["Region", "Tickets sold", "Have heard of it, per 100"], rows: regions.map((r) => ({ label: r.name, entries: [r.tickets.id, ...(r.enough ? [r.rate.id] : [])] })),
         note: few.length ? `${few.map((r) => r.name).join(" and ")} is blank because too few people were asked. Regions also differ in size.` : "Regions also differ in size.",
       },
@@ -206,7 +210,7 @@ export function movieReport(results: Results): { ledger: Ledger; checks: Check[]
     ],
     notCovered: ["Which trailer led to a ticket.", "What people on the video site did next."],
     leads: [
-      { id: "trailers", label: differ ? `${sends.name} viewers go for tickets more often` : `The ${small(sends.name)} leads on both`, what: `Out of 100 people who watch the ${small(sends.name)} on our site, ${sends.rate.text} go on to a ticket seller.${differ ? ` For the ${small(seen.name)} it's ${seen.rate.text}, though more people watch it.` : ""}`, next: `Put the ${small(sends.name)} first on the site for a week and see if the number holds.` },
+      { id: "trailers", label: tie ? "The trailers are too close to call" : differ ? `${sends.name} viewers go for tickets more often` : `The ${small(sends.name)} leads on both`, what: `Out of 100 people who watch the ${small(sends.name)} on our site, ${sends.rate.text} go on to a ticket seller.${tie ? ` For the ${small(next!.name)} it's ${next!.rate.text}. Luck could explain the gap.` : differ ? ` For the ${small(seen.name)} it's ${seen.rate.text}, though more people watch it.` : ""}`, next: `Put the ${small(sends.name)} first on the site for a week and see if the number holds.` },
       { id: "weeks", label: weekTitle, what: `Last week ${last.clicks.text} clicks went to ticket sellers, against ${before.clicks.text} the week before. Tickets sold were ${last.tickets.text}, against ${before.tickets.text}.`, next: mc === "level" && mt === "level" ? "No change needed. Look again next week." : "Check what changed on the site and at the sellers that week." },
     ],
   };
@@ -218,9 +222,10 @@ export function movieReport(results: Results): { ledger: Ledger; checks: Check[]
       return { name, f, rate: per100(`finished.${slug(name)}.rate`, `Out of 100 ${small(name)} viewers, how many reach the end`, f, ledger.get(`viewers.${slug(name)}`)) };
     }).sort((a, b) => b.rate.value - a.rate.value);
     const most = rows[0]!, least = rows.at(-1)!;
-    const twist = most.name !== sends.name;
-    report.grids.unshift({ title: `More people finish the ${small(most.name)}`, columns: ["Trailer", "Reached the end", "Per 100 viewers"], rows: rows.map((r) => ({ label: r.name, entries: [r.f.id, r.rate.id] })), note: twist ? `Finishing isn't the same as wanting a ticket. ${sends.name} viewers still go for tickets more often.` : "The one people finish is also the one whose viewers go for tickets more often." });
-    if (rows.length > 1) report.leads.unshift({ id: "finish", label: `Fewer people finish the ${small(least.name)}`, what: `Out of 100 people who start the ${small(least.name)}, ${least.rate.text} reach the end. For the ${small(most.name)} it's ${most.rate.text}.`, next: `Find where people stop watching the ${small(least.name)}.` });
+    const clear = most === least || shareAhead({ part: most.f.value, all: ledger.get(`viewers.${slug(most.name)}`).value }, { part: least.f.value, all: ledger.get(`viewers.${slug(least.name)}`).value });
+    const twist = !tie && most.name !== sends.name;
+    report.grids.unshift({ title: clear ? `More people finish the ${small(most.name)}` : "Neither trailer is clearly finished more often", columns: ["Trailer", "Reached the end", "Per 100 viewers"], rows: rows.map((r) => ({ label: r.name, entries: [r.f.id, r.rate.id] })), note: tie || !clear ? "Finishing isn't the same as wanting a ticket." : twist ? `Finishing isn't the same as wanting a ticket. ${sends.name} viewers still go for tickets more often.` : "The one people finish is also the one whose viewers go for tickets more often." });
+    if (rows.length > 1 && clear) report.leads.unshift({ id: "finish", label: `Fewer people finish the ${small(least.name)}`, what: `Out of 100 people who start the ${small(least.name)}, ${least.rate.text} reach the end. For the ${small(most.name)} it's ${most.rate.text}.`, next: `Find where people stop watching the ${small(least.name)}.` });
   }
   return { ledger, checks, report };
 }

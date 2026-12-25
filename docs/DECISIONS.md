@@ -215,3 +215,17 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 - Nearly all the text was between 15 and 18 pixels in one typeface, so nothing said what to read first. Now there are five levels that look different: the finding, the one line to remember (blue serif italic), section headings, reading text, and quiet notes (gray serif italic). This is the portfolio's own type system, which the rebuild had skipped.
 - On the report, what it can't tell you comes straight after the main picture. The other findings are headings in a list, and each table opens under its own finding. A section somebody just asked for starts open.
 - **Cost:** the supporting numbers are one press further away.
+
+## ADR-045: A lead has to be bigger than luck
+- The report said "Email does better per click" from 40 against 35 in 100, on 621 and 1,242 clicks. Two sources that were really the same would look that far apart more than 1 time in 20. The rebuild had dropped the chance rule the earlier demo held to (ADR-032).
+- `chance.ts` holds one line, 1.96 standard errors, for the picture, the headline, the findings and the email. Shares use Wilson's range and the usual two-share test.
+- It is used where the report says one thing does better, or asks what to put more into. "Cometcart gets the most clicks" is a full count of what happened in the window, so it stays as it is.
+- Ranges go only on counts where one row is one person or one click. Tickets and pre-orders come in bundles, so they have none.
+- **Limit:** it treats people as independent, so it is the least wobble to expect. It compares the front one with each of the others and doesn't correct for the number of comparisons. It says nothing about bias or cause.
+
+## ADR-046: One question, counted three ways
+- Social ads brought the most link clicks by far, tied for the most people at a store, and came last per click. That is the best example here of a definition changing a decision, and it was in a closed table.
+- It opens on the obvious answer, and the visitor changes what is counted. One name keeps the blue, so the eye follows it from first to last.
+- Rejected: three charts at once. On a phone the first is off the screen by the time you reach the third.
+- It replaces the sources table, which had the same numbers.
+- **Limit:** the pattern was put in the data on purpose, as the footer says. There is no cost data, so it can't say what a source is worth.

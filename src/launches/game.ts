@@ -1,7 +1,8 @@
+import { countAhead, leaders, type Part, shareAhead } from "../core/chance";
 import { SMALL_GROUP } from "../core/intake";
-import { Ledger, whole } from "../core/ledger";
+import { type Entry, Ledger, whole } from "../core/ledger";
 import { by, measures, type Rec, slug, sum } from "../core/measure";
-import type { Check, Kit, Launch, Report, Results } from "../core/types";
+import type { Check, Compare, Kit, Launch, Lead, Report, Results } from "../core/types";
 import { DAYS, gameData } from "./game-data";
 
 const latest = "WHERE has to keep the latest version only, or corrected rows count twice.";
@@ -139,6 +140,38 @@ GROUP BY p.buyer_id` } },
   },
 };
 
+interface Source { name: string; people: Entry; links: Entry; rate: Entry }
+const part = (some: Entry, all: Entry): Part => ({ part: some.value, all: all.value });
+const names = (xs: { name: string }[]) => xs.map((x) => x.name).join(" and ").replace(/ and (?=.* and )/g, ", ");
+/** Which source is best, counted three ways. Each verdict is worked out from the numbers and says so when luck could explain the lead. */
+function bySource(sources: Source[], untracked: { people: Entry }[]): { picture: Compare; lead: Lead } {
+  const order = (key: "links" | "people" | "rate") => [...sources].sort((a, b) => b[key].value - a[key].value);
+  const links = order("links"), people = order("people"), rate = order("rate");
+  const better = (a: Source, b: Source) => shareAhead(part(a.people, a.links), part(b.people, b.links));
+  const topLinks = leaders(links, (a, b) => countAhead(a.links.value, b.links.value)), topPeople = leaders(people, (a, b) => countAhead(a.people.value, b.people.value)), topRate = leaders(rate, better);
+  const busy = links[0]!, last = rate.at(-1) === busy && sources.every((s) => s === busy || better(s, busy));
+  const verdict = (top: Source[], clear: string) => (top.length > 1 ? `${names(top)} are too close to call.` : `${top[0]!.name} ${clear}`);
+  const bars = (xs: Source[], key: "links" | "people" | "rate") => xs.map((s) => ({ label: s.name, entry: s[key].id }));
+  return {
+    picture: {
+      title: "Which source would you put more into?", ask: "It depends on what you count.", follow: busy.name,
+      ways: [
+        { id: "links", label: "Clicks on our links", bars: bars(links, "links"), verdict: verdict(topLinks, "got the most."), then: `You'd put more into ${names(topLinks)}. But a click on a link isn't a visit to a store.` },
+        { id: "people", label: "People who reached a store", bars: bars(people, "people"), verdict: verdict(topPeople, "brought the most."), then: topPeople.length > 1 ? "Luck could explain the gap, so this can't pick one." : "But it may only bring more because more people clicked." },
+        { id: "rate", label: "Out of 100 clicks", bars: bars(rate, "rate"), verdict: `${verdict(topRate, "did best.")}${last ? ` ${busy.name} came last.` : ""}`, then: last ? `Now you'd look hard at ${busy.name} before you put in more.` : `Now you'd look at ${names(topRate)} first.` },
+      ],
+      note: `The thin line is how far luck alone could move a number, 19 times out of 20.${untracked.length ? ` Another ${untracked.map((u) => u.people.text).join(" and ")} people reached a store with no tracked source.` : ""}`,
+    },
+    lead: {
+      id: "sources", label: last ? `${busy.name} brought the most clicks and the least per click` : topRate.length > 1 ? "No source clearly does best per click" : `${topRate[0]!.name} does best per click`,
+      what: last
+        ? `${busy.name} brought the most link clicks, but only ${busy.rate.text} in 100 of them ended with a person at a store. ${topRate.map((s) => `From ${s.name} it's ${s.rate.text}.`).join(" ")}${topRate.length > 1 ? " Those are too close to call between them." : ""}`
+        : `For every 100 link clicks from ${rate[0]!.name}, ${rate[0]!.rate.text} people go on to a store.${topRate.length > 1 ? " Luck could explain the lead." : ""}`,
+      next: `Look at what people from ${names(topRate)} see before they click through.`,
+    },
+  };
+}
+
 /** The math, and the words that depend on it. Sources only meet here, on the keys and windows the connection step allows. */
 export function gameReport(results: Results): { ledger: Ledger; checks: Check[]; report: Report } {
   const ledger = new Ledger(), checks: Check[] = [];
@@ -161,12 +194,12 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
   checks.push({ id: "tie", label: tied ? "Two ways of counting agree" : "Two ways of counting disagree", status: tied ? "pass" : "fail", detail: `Store clicks added up by day: ${allClicks.text}. By source: ${whole(sum(sources, "clicks"))}.` });
 
   const people = sources.map((r) => {
-    const name = r.source!, p = count(`people.${slug(name)}`, `People from ${name}`, Number(r.people), "Different people who clicked to a store", "people_by_source");
+    const name = r.source!, p = count(`people.${slug(name)}`, `People from ${name}`, Number(r.people), "Different people who clicked to a store", "people_by_source", true);
     const l = links.find((x) => x.channel === name);
-    return { name, people: p, rate: l ? per100(`rate.${slug(name)}`, `People from ${name} who go to a store, per 100 link clicks`, p, count(`links.${slug(name)}`, `${name} link clicks`, Number(l.clicks), "Clicks on tracked links, crawlers taken out", "link_clicks_by_channel")) : null };
+    const tracked = l ? count(`links.${slug(name)}`, `${name} link clicks`, Number(l.clicks), "Clicks on tracked links, crawlers taken out", "link_clicks_by_channel", true) : null;
+    return { name, people: p, links: tracked, rate: tracked ? per100(`rate.${slug(name)}`, `People from ${name} who go to a store, per 100 link clicks`, p, tracked) : null };
   }).sort((a, b) => b.people.value - a.people.value);
-  const tracked = people.filter((p) => p.rate);
-  const most = tracked[0]!, best = [...tracked].sort((a, b) => b.rate!.value - a.rate!.value)[0]!;
+  const compare = bySource(people.flatMap((p) => (p.links && p.rate ? [{ ...p, links: p.links, rate: p.rate }] : [])), people.filter((p) => !p.links));
   const small = people.filter((p) => p.people.value < SMALL_GROUP);
   checks.push({ id: "small", label: small.length ? "Some groups are too small to compare" : "Every group is big enough to compare", status: small.length ? "warn" : "pass", detail: small.length ? `Fewer than ${SMALL_GROUP} people: ${small.map((s) => s.name).join(", ")}.` : `Each source has at least ${SMALL_GROUP} people.` });
 
@@ -183,13 +216,8 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
       { title: "Share of pre-orders", bars: top("orders").map((s) => ({ label: s.name, entry: s.orders.id })) },
     ],
     panelNote: "Same stores, same four weeks. They line up by store, not by person.",
+    compare: compare.picture,
     grids: [
-      {
-        title: best === most ? `Most people who go to a store come from ${most.name}` : `Most come from ${most.name}. ${best.name} does better per click.`,
-        columns: ["Came from", "People who went to a store", "Per 100 link clicks"],
-        rows: people.map((p) => ({ label: p.name, entries: [p.people.id, ...(p.rate ? [p.rate.id] : [])] })),
-        note: "A blank means not tracked. It doesn't mean zero.",
-      },
       {
         title: "The email system counts more clicks than the website does",
         columns: ["Email", "Count"],
@@ -206,27 +234,24 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
           : `${mostClicks.name} gets ${mostClicks.clicks.text} of the clicks from our site and ${mostClicks.orders.text} of the pre-orders.`,
         next: `Ask ${mostOrders.name} if they can share where their pre-order visitors come from.`,
       },
-      {
-        id: "sources", label: `${best.name} does best per click`,
-        what: `For every 100 link clicks from ${best.name}, ${best.rate!.text} people go on to a store.${best === most ? "" : ` From ${most.name} it's ${most.rate!.text}, though more people come from there overall.`}`,
-        next: `Look at what people from ${best.name} see before they click through.`,
-      },
+      compare.lead,
     ],
   };
-  if (split && email.length && mail && opened.value <= mail.value) report.grids[1]!.title = "The email system and the website count email clicks differently";
+  if (split && email.length && mail && opened.value <= mail.value) report.grids[0]!.title = "The email system and the website count email clicks differently";
 
   const devices = results["people_by_device"];
   if (devices?.length) {
     const rows = devices.map((r) => {
       const name = r.device!;
-      const v = count(`visitors.${slug(name)}`, `${name} visitors`, Number(r.visitors), "Different people who visited the site", "people_by_device");
-      const p = count(`device.${slug(name)}`, `${name} visitors who went to a store`, Number(r.people), "Different people who clicked to a store", "people_by_device");
-      return { name, visitors: v, rate: per100(`device.${slug(name)}.rate`, `Out of 100 ${name.toLowerCase()} visitors, how many go to a store`, p, v) };
+      const v = count(`visitors.${slug(name)}`, `${name} visitors`, Number(r.visitors), "Different people who visited the site", "people_by_device", true);
+      const p = count(`device.${slug(name)}`, `${name} visitors who went to a store`, Number(r.people), "Different people who clicked to a store", "people_by_device", true);
+      return { name, visitors: v, went: p, rate: per100(`device.${slug(name)}.rate`, `Out of 100 ${name.toLowerCase()} visitors, how many go to a store`, p, v) };
     }).sort((a, b) => b.visitors.value - a.visitors.value);
     const big = rows[0]!, high = [...rows].sort((a, b) => b.rate.value - a.rate.value)[0]!;
-    const differs = big !== high;
+    // A tie is said as a tie. Only a clear gap is worth an email.
+    const differs = big !== high && shareAhead(part(high.went, high.visitors), part(big.went, big.visitors)), tie = big !== high && !differs;
     report.grids.unshift({
-      title: differs ? `Most people visit on a ${big.name.toLowerCase()}. More click through on a ${high.name.toLowerCase()}.` : `${big.name} visitors come most and click through most.`,
+      title: differs ? `Most people visit on a ${big.name.toLowerCase()}. More click through on a ${high.name.toLowerCase()}.` : tie ? `Most people visit on a ${big.name.toLowerCase()}. No device clearly does better.` : `${big.name} visitors come most and click through most.`,
       columns: ["Device", "Visitors", "Go to a store, per 100"], rows: rows.map((r) => ({ label: r.name, entries: [r.visitors.id, r.rate.id] })),
       note: "This shows a gap, not a cause. Different people use different devices.",
     });
