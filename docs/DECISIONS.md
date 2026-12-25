@@ -215,3 +215,21 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 - Nearly all the text was between 15 and 18 pixels in one typeface, so nothing said what to read first. Now there are five levels that look different: the finding, the one line to remember (blue serif italic), section headings, reading text, and quiet notes (gray serif italic). This is the portfolio's own type system, which the rebuild had skipped.
 - On the report, what it can't tell you comes straight after the main picture. The other findings are headings in a list, and each table opens under its own finding. A section somebody just asked for starts open.
 - **Cost:** the supporting numbers are one press further away.
+
+## ADR-045: The second launch shows a different job, not a different subject
+- The movie ran the same report on new nouns. The partner pilot replaces it, because what changes in real work is where the data comes from and who reads the result. ADR-042 and ADR-043 still hold for how a launch is built. The movie is in the git history.
+
+## ADR-046: Files somebody sends are checked like query results
+- They have no run stamp, so they are known by the title inside, then checked on what a person would check: the columns, every day, and the file's own total.
+- The PDF is a real one, written and read by about 50 lines. Rejected: a PDF library, which would add far more than the whole app to read one known layout.
+- **Limit:** a compressed PDF, or one laid out differently, isn't recognized. The page treats it as a stranger's file.
+
+## ADR-047: Inside-only follows the number, not the page
+- A source is marked inside only, and every number made from it inherits that through its own list of sources. The partner's copy, and the words in its email, are checked against that. Leaving a section out by hand would depend on somebody remembering.
+- **Limit:** a private number that happens to equal a shareable one passes in free text, because the text alone can't tell them apart.
+
+## ADR-048: A drilldown is a new page for each choice
+- Each filter works the numbers out again and makes a new ledger, through the same function as the report. People count once, on their first day, so days add up. What a source can't split says so instead of showing a total that looks filtered.
+
+## ADR-049: By hand first, then a brief
+- A one-off report shows whether anyone needs it before a team builds the pipes. The brief is written from the run itself, so it can't describe something else.

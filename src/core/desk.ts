@@ -1,4 +1,5 @@
 import type { Database, SqlJsStatic } from "sql.js";
+import { inDatabase } from "./build";
 import { toCsv } from "./csv";
 import type { Cell, Launch, Rows } from "./types";
 
@@ -9,7 +10,7 @@ export interface Sheet { columns: string[]; rows: Cell[][]; csv: string }
 /** The stand-in SQL tool: a real database in memory, loaded with the made-up tables. */
 export function openDesk(SQL: SqlJsStatic, launch: Launch, data: Rows): (sql: string) => Sheet {
   const db: Database = new SQL.Database();
-  for (const t of launch.tables) {
+  for (const t of inDatabase(launch)) {
     db.run(`CREATE TABLE ${t.name} (${t.columns.map((c) => `${c.name} ${c.type}`).join(", ")})`);
     const insert = db.prepare(`INSERT INTO ${t.name} VALUES (${t.columns.map(() => "?").join(",")})`);
     db.run("BEGIN");

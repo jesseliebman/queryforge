@@ -15,6 +15,9 @@ export function intake(text: string, run: Run): Intake {
 
   const [head, ...body] = parseCsv(text);
   if (head?.[0] !== "run_id" || head[1] !== "query_id" || head[2] !== "row_no") return stop("This isn't one of ours", "It has no run stamp, so it was left alone.");
+  // A download can stop in the middle of a stamp. That is a cut-off file, not another run's.
+  const end = body.at(-1);
+  if (body.length > 1 && end?.length === 1 && run.id.startsWith(end[0]!)) body.pop();
   const stamps = [...new Set(body.map((r) => r[0] ?? ""))];
   if (stamps.length !== 1 || stamps[0] !== run.id) return stop("This file is from a different run", `It says ${stamps.join(", ") || "nothing"}. This run is ${run.id}.`);
   add("stamp", "It's the right file", "pass", `Recognized by the stamp inside it, ${run.id}. The file name doesn't matter.`);
