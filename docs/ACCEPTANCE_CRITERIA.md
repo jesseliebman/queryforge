@@ -32,7 +32,7 @@ U: unit test. E: real-browser test.
 | L2-09 | The ads team's version agrees with the main report, or the report stops | U |
 | L2-10 | The build brief carries every query, file, rule and inside-only mark in the run | U, E |
 | L2-11 | Printing opens every table and leaves out the controls | E |
-| L2-12 | Each launch has its own address. Switching never carries a file or report across. Old movie links open the first step | E |
+| L2-12 | Each launch has its own address. Switching never carries a file or report across. Old movie links open the first screen | E |
 | UN-01 | Nothing is said to do better per person, per click or per dollar unless the gap is bigger than luck would make 19 times out of 20. Otherwise it's called too close, in the headline, the findings and the email | U |
 | UN-02 | The game's report counts its sources three ways: link clicks, people who went to a store, and people per 100 clicks. Each way says who leads, worked out from the numbers. None says where to put money, because only the ads have a cost | U, E |
 | UN-03 | Every bar's length matches its printed number, and each shows how far luck could move it. The numbers match counts made without SQL | U, E |
@@ -46,9 +46,9 @@ U: unit test. E: real-browser test.
 | EZ-01 | The game's file can be looked at, taken out and put back. While it's out, the report can't be opened | E |
 | EZ-02 | Every step has a way back, and any step this run has reached can be opened again without losing anything | E |
 | EZ-03 | A follow-up is one press: it's run, checked and open in the report | E |
-| EZ-05 | Every version of a report has a tab from the start, and the build brief is in plain sight | E |
-| EZ-04 | The report ends. The other launch is offered until it's been seen, then only the other apps and the case study | E |
-| WH-01 | The first screen says what goes in, what comes out and why it's hard | E |
+| EZ-05 | Every version of a report has a tab from the start. The build brief is under "More from this run" | E |
+| EZ-04 | The report ends. The other launch is offered until it's been seen, then only the other apps, with the case study in the bottom bar | E |
+| WH-01 | The Ask step says what goes in, what comes out and why it's hard | E |
 | WH-02 | Each step says whether AI, a rule or a person acts. AI's part is always said to be done ahead of time | E |
 | WH-03 | Once the pilot's files pass, it shows what it shares with the game launch and what changed. It doesn't repeat the six steps | E |
 | CK-01 | A newer version that takes the credit away counts in both credit queries. An assist beside a credited row doesn't take the credit, and the old form of the query is stopped | U |
@@ -59,3 +59,12 @@ U: unit test. E: real-browser test.
 | CK-06 | The build brief says who it's for and what it decides. Anything undecided says so, and who should decide | U |
 | CK-07 | The email check reads spelled-out amounts and plain cause words, and says what it can't catch | U, E |
 | CK-08 | At 345 and 320 pixels every number in the pilot's file cards and weekly tables shows whole, and a wrong pick answers beside the card that was pressed | E |
+| FS-01 | The first screen shows the answer with no presses. Both stores are in both pictures, each keeps its color, and every number can be pressed, at 1440, 390, 345 and 320 pixels | E |
+| FS-02 | "Which ad sold the most pre-orders?" is refused on the first screen, with the reason | E |
+| FS-03 | One press from the answer shows that the source with the most link clicks comes last per click, with that bar in view | E |
+| FS-04 | The partner pilot is on the first screen as a task | E |
+| FS-05 | One press copies, pastes, runs and downloads, and shows each with who does it. The file still has to be handed over. The SQL tool can still be used by hand | E |
+| FS-06 | At 345 pixels the closed report is under 2,200 pixels tall. The email, extra questions and build brief are behind "More from this run" | E |
+| FS-07 | Every place has its own address. Back, reload and a link work at each one, and old links open something sensible | U, E |
+| FS-08 | Back and Next stay in one place, and the steps stay in view on a phone | E |
+| FS-09 | A visitor's broken file never changes the answer on the first screen. "See how it was built" starts a new run | E |

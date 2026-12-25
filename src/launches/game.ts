@@ -226,9 +226,10 @@ function bySource(sources: Source[], untracked: { people: Entry }[]): { picture:
   const busy = links[0]!, last = rate.at(-1) === busy && sources.every((s) => s === busy || better(s, busy));
   const verdict = (top: Source[], clear: string) => (top.length > 1 ? `${names(top)} are too close to call.` : `${top[0]!.name} ${clear}`);
   const bars = (xs: Source[], key: "links" | "people" | "rate") => xs.map((s) => ({ label: s.name, entry: s[key].id }));
+  const finding = last ? `${busy.name} brought the most clicks, but the fewest people per click` : topRate.length > 1 ? "No source clearly does best per click" : `${topRate[0]!.name} does best per click`;
   return {
     picture: {
-      title: "Which source brings people to a store?", follow: busy.name,
+      title: "Which source brings people to a store?", finding: `${finding}.`, follow: busy.name,
       ways: [
         { id: "links", label: "Clicks on our links", bars: bars(links, "links"), verdict: verdict(topLinks, "got the most."), then: "But a click on a link isn't a visit to a store." },
         { id: "people", label: "People who went to a store", bars: bars(people, "people"), verdict: verdict(topPeople, "brought the most."), then: topPeople.length > 1 ? "Luck could explain the gap, so this can't pick one." : "But it may only bring more because more people clicked." },
@@ -237,7 +238,7 @@ function bySource(sources: Source[], untracked: { people: Entry }[]): { picture:
       note: `The thin line is how far luck alone could move a number, 19 times out of 20.${untracked.length ? ` Another ${untracked.map((u) => u.people.text).join(" and ")} people went to a store with no tracked source.` : ""}`,
     },
     lead: {
-      id: "sources", label: last ? `${busy.name} brought the most clicks, but the fewest people per click` : topRate.length > 1 ? "No source clearly does best per click" : `${topRate[0]!.name} does best per click`,
+      id: "sources", label: finding,
       what: last
         ? `${busy.name} brought the most link clicks, but only ${busy.rate.text} in 100 of them ended with a person at a store. ${topRate.map((s) => `From ${s.name} it's ${s.rate.text}.`).join(" ")}${topRate.length > 1 ? " Those are too close to call between them." : ""}`
         : `For every 100 link clicks from ${rate[0]!.name}, ${rate[0]!.rate.text} people go on to a store.${topRate.length > 1 ? " Luck could explain the lead." : ""}`,
@@ -390,7 +391,7 @@ export const game: Kit = {
     worked: { decides: "The launch lead", note: "One place to start: how many times a report changed which store we send people to." },
   },
   words: {
-    name: "The game launch", question: "Which stores are people heading to?",
+    name: "The game launch", answer: "Both sell the same game. Our website counts the clicks. The stores count the pre-orders.", question: "Which stores are people heading to?",
     problem: "Our website sees who clicks through to a store to pre-order the game. The stores report what they sold. Nobody can match the two. QueryForge works out what still lines up, then builds a checked report.",
     connect: "Clicks and pre-orders never meet.", emailSubject: "Pre-order update", emailUnknown: "which of our clicks turned into pre-orders. The stores don't share that.",
   },

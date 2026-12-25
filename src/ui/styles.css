@@ -4,8 +4,8 @@
 @font-face { font-family: "Source Serif"; src: url(./fonts/source-serif-italic.woff2) format("woff2"); font-weight: 100 900; font-style: italic; font-display: swap; }
 :root {
   --sun: #ffcf1a;
-  --bg: #f4f3ee;
-  --surface: #ffffff;
+  --bone: #f4f3ee;
+  --edge: #77736a;
   --ink: #141311;
   --muted: #55524a;
   --line: #dedbd1;
@@ -24,49 +24,65 @@
   color: var(--ink);
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); line-height: 1.5; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #fff; line-height: 1.5; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 section[aria-label="Results"]:focus, main:focus { outline: none; }
 .skip { position: absolute; left: -999px; top: 0; background: var(--ink); color: #fff; padding: 8px 12px; z-index: 10; }
 .skip:focus { left: 8px; top: 8px; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* The bars stay put, so anything scrolled to has to clear them. */
+html { scroll-padding: 24px 0 110px; } @media (max-width: 700px) { html { scroll-padding: 66px 0 82px; } }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 button, input, select { font: inherit; color: inherit; }
 
-header.top { background: var(--ink); color: #fff; }
-header.top :focus-visible { outline-color: var(--sun); }
-.top-inner { max-width: 1280px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; }
-.brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.brand h1 { margin: 0; font-size: 1.4rem; font-weight: 600; letter-spacing: -0.01em; }
-.brand h1::before { content: ""; display: inline-block; width: 0.62em; height: 0.62em; margin-right: 0.4em; background: var(--sun); }
+/* The frame: the same on every step, and the same pattern as the other two apps. Yellow only marks where you are. */
+#app { min-height: 100dvh; display: flex; flex-direction: column; }
+.top { background: var(--ink); color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 28px; padding: 8px max(4vw, 18px); font-size: 16px; }
+.top p { margin: 0; }
+.top a { color: #fff; padding: 10px 0; text-underline-offset: 4px; }
+.brand { order: -2; margin: 0; font-size: 20px; font-weight: 600; line-height: 1.5; }
+.brand::before { content: ""; display: inline-block; width: 0.6em; height: 0.6em; margin-right: 0.5em; background: var(--sun); }
+.top .made-up { order: -1; margin-right: auto; color: #c9c5b8; }
+.by { order: 4; width: 100%; color: #c9c5b8; line-height: 1.3; } .top .by a { padding: 12px 0; }
+.path { background: var(--ink); color: #fff; padding: 0 max(4vw, 18px); }
+.progress { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; } .progress li { flex: 1; min-width: 0; }
+.progress li > * { display: block; min-height: 44px; padding: 8px 0 12px; border-top: 4px solid #fff; color: #fff; font-size: 16px; line-height: 1.2; text-decoration: none; }
+.progress a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.progress .stop { border-color: #55524a; color: #b9b5a8; } .progress [aria-current] { border-color: var(--sun); color: var(--sun); }
+.now, .progress .n { display: none; }
+.top :focus-visible, .path :focus-visible { outline-color: var(--sun); }
+.foot { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 20px; min-height: 76px; padding: 12px max(4vw, 18px); background: #fff; border-top: 1px solid var(--line); }
+.where { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 24px; min-width: 0; } .where p { margin: 0; } .count { font: italic 400 17px/1.4 var(--voice); color: var(--muted); }
+.back, .next { min-height: 48px; border: 1.5px solid var(--ink); border-radius: 6px; background: #fff; color: var(--ink); padding: 8px 20px; line-height: 1.15; cursor: pointer; }
+.next { min-height: 50px; padding: 8px 24px; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; } .next::after { content: "\00a0→"; content: "\00a0→" / ""; }
+a.back, a.next { display: inline-flex; align-items: center; text-decoration: none; } .next:hover, .back:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 700px) {
+  .top { gap: 0 8px; font-size: 15px; } .brand { margin-right: auto; font-size: 19px; } .top .made-up { order: 3; width: 100%; line-height: 1.3; margin-bottom: 8px; } .top .by { margin-bottom: 6px; }
+  .path { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding-block: 2px 4px; }
+  .now { display: block; flex: 1; margin: 0; line-height: 1.2; color: var(--sun); } .now span { display: block; white-space: nowrap; } .now .nth { color: #fff; font-size: 15px; }
+  .progress { gap: 4px; } .progress li { flex: none; } .progress li > * { width: 42px; padding: 8px 0 4px; text-align: center; } .progress .n { display: inline; }
+  .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .count { display: none; } .foot { gap: 10px; min-height: 66px; padding-block: 8px; } .next { flex: 1; min-height: 48px; padding: 6px 12px; } .back { padding: 6px 14px; } .foot:not(:has(#next[hidden])) .where { display: none; } .foot.last .next { flex: none; } .foot.last .next::after { content: none; }
+}
+@media (max-width: 400px) { .progress { gap: 3px; } .progress li > * { width: 33px; } } @media (max-width: 374px) { .by { font-size: 14px; letter-spacing: -0.01em; } } @media (max-width: 330px) { .progress li > * { width: 29px; } .now { font-size: 16px; } }
+/* Zoomed in a long way, or a phone on its side: the bars would cover too much if they stayed put. */
+@media (max-height: 420px) { .path, .foot { position: static; } html { scroll-padding: 12px 0; } }
 
 /* Five levels, and each looks different: the finding, the line to remember, section headings, reading text, quiet notes. */
 body { --voice: "Source Serif", Georgia, serif; font-size: 17px; }
-.brand .made-up { margin: 0; color: #c9c5b8; font-size: 16px; }
-.away { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 16px; }
-.top a { color: #fff; }
-main { max-width: 860px; margin: 0 auto; padding: 20px; }
+main { flex: 1; width: 100%; max-width: 1160px; margin: 0 auto; padding: clamp(20px, 3vw, 40px) max(4vw, 18px) 32px; }
+@media (min-width: 701px) { body { font-size: 18px; } }
 main > *, .stage > * { min-width: 0; }
 main:focus, .stage:focus { outline: none; }
-footer { max-width: 860px; margin: 0 auto; padding: 8px 20px 30px; color: var(--muted); font-size: 15px; }
-
-.steps { font-size: 16px; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 14px; padding: 0; counter-reset: s; }
-.steps li { counter-increment: s; color: var(--muted); }
-.steps li::before { content: counter(s) " "; font-variant-numeric: tabular-nums; }
-.steps .now { color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--sun); }
-.steps a { color: var(--accent); display: inline-block; padding: 4px 0; }
-.steps span { display: inline-block; padding: 4px 0; }
-
-.stage { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--ink); border-radius: var(--radius); padding: 24px 28px; }
-@media (max-width: 520px) { main { padding: 12px; } .stage { padding: 18px 16px; } }
+footer { width: 100%; max-width: 1160px; margin: 0 auto; padding: 8px max(4vw, 18px) 20px; color: var(--muted); font-size: 15px; }
+/* One reading width, from the same left edge on every step. */
+.stage > * { max-width: 860px; } .partner .stage > *, .wide .stage > *, .first .stage > * { max-width: none; }
 /* Who does what on this step. */
 .doers { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 14px; font-size: 16px; }
 .doers b { display: inline-block; margin-right: 2px; padding: 0 7px; border-radius: 3px; background: var(--line); font-size: 15px; font-weight: 700; white-space: nowrap; }
 .doers .ai { background: var(--accent-soft); color: var(--accent); }
 .doers .rule { background: var(--pass-bg); color: #0b4a28; }
-.launches { list-style: none; display: flex; gap: 8px; margin: 0 0 18px; padding: 0; }
-.launches li > * { display: inline-block; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent); font-size: 16px; font-weight: 600; text-decoration: none; color: var(--accent); }
-.launches [aria-current] { background: var(--ink); border-color: var(--ink); color: #fff; }
-.finding { margin: 0 0 16px; font-size: clamp(28px, 4.6vw, 42px); line-height: 1.12; letter-spacing: -0.02em; font-weight: 700; text-wrap: balance; }
+.finding { margin: 0 0 16px; font-size: clamp(26px, 4vw, 44px); line-height: 1.2; letter-spacing: -0.01em; font-weight: 650; text-wrap: balance; }
 .whole { white-space: nowrap; }
 .stage h3 { margin: 0 0 6px; font-size: 22px; font-weight: 650; line-height: 1.25; letter-spacing: -0.01em; }
 .lede { margin: 0 0 14px; font-size: 20px; line-height: 1.45; max-width: 56ch; text-wrap: pretty; }
@@ -78,11 +94,12 @@ footer { max-width: 860px; margin: 0 auto; padding: 8px 20px 30px; color: var(--
 .note { background: var(--accent-soft); padding: 10px 14px; border-radius: 8px; margin: 0 0 16px; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 18px 0 8px; }
-.btn { display: inline-block; padding: 11px 18px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); cursor: pointer; font-weight: 600; text-align: left; }
+.btn { display: inline-block; min-height: 48px; padding: 10px 20px; border-radius: 6px; border: 1.5px solid var(--accent); background: var(--accent); color: var(--accent-ink); cursor: pointer; font-weight: 500; text-align: left; text-decoration: none; }
 .btn:hover { filter: brightness(0.93); }
-.btn.secondary { background: #fff; color: var(--accent); }
-.btn.small { padding: 5px 12px; }
-.link-btn { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
+/* A button has a box and a link has an underline, and nothing else looks like either. */
+.btn.secondary { background: #fff; border-color: var(--ink); color: var(--ink); } .btn.secondary:hover { background: var(--bone); filter: none; }
+.btn.small { min-height: 44px; padding: 7px 16px; }
+.note:has(.btn) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; } .plain-link { display: inline-block; padding: 10px 0; color: inherit; text-underline-offset: 4px; }
 input.sr:focus-visible + *, .drop:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 details.more { margin-top: 18px; }
@@ -101,7 +118,7 @@ tr:last-child td { border-bottom: 0; }
 .links { display: grid; gap: 14px; margin-top: 18px; }
 .link { border: 1px solid var(--line); border-left: 6px solid var(--accent); border-radius: 8px; padding: 18px 20px; }
 .link.totals { border-left-style: dashed; }
-.link.none { border-left-color: var(--ink); background: var(--bg); }
+.link.none { border-left-color: var(--ink); background: var(--bone); }
 .link .hint { margin: 0; }
 .link ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 16px; }
 .link li > * { display: block; }
@@ -137,8 +154,6 @@ textarea { font: inherit; width: 100%; padding: 12px; border: 1px solid #757f8f;
 .trials summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; } .trials summary::-webkit-details-marker { display: none; }
 .trials summary::after { content: "+"; font-size: 26px; line-height: 1; color: var(--accent); } .trials[open] summary::after { content: "\2212"; }
 .trials summary h3 { margin: 0; font-size: 19px; }
-/* The way back sits in the same place on every step. */
-.back { display: block; min-height: 44px; margin: -10px 0 4px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 17px; font-weight: 600; cursor: pointer; } .back:hover { text-decoration: underline; text-underline-offset: 4px; }
 .trials .actions { margin-top: 10px; }
 .tried { margin: 0 0 10px; }
 
@@ -158,13 +173,14 @@ textarea { font: inherit; width: 100%; padding: 12px; border: 1px solid #757f8f;
 /* One question, counted three ways. The name to follow keeps its blue; the thin line is what luck could do. */
 .compare { margin-top: 40px; }
 .ways { display: flex; flex-wrap: wrap; gap: 8px; }
-.way-btn { min-height: 44px; padding: 8px 14px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); font-size: 16px; font-weight: 600; cursor: pointer; }
-.way-btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.way-btn { min-height: 44px; padding: 8px 14px; border: 1.5px solid var(--ink); border-radius: 6px; background: #fff; color: var(--ink); font-size: 16px; font-weight: 500; cursor: pointer; }
+.way-btn:hover { background: var(--bone); } .way-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .way { margin-top: 18px; }
 .way p { margin: 0; }
 .way .way-says { font-size: 20px; font-weight: 650; line-height: 1.3; }
 .way ol { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 4px; }
 .way li { display: grid; grid-template-columns: 116px minmax(0, 1fr) 62px; min-height: 36px; gap: 10px; align-items: center; }
+@media (min-width: 701px) { .way li { grid-template-columns: 134px minmax(0, 1fr) 62px; } }
 .way .track { position: relative; }
 .way .bar { background: #aeb6bf; }
 .way .follow-me .bar { background: var(--accent); }
@@ -172,7 +188,7 @@ textarea { font: inherit; width: 100%; padding: 12px; border: 1px solid #757f8f;
 .luck { position: absolute; top: 2px; bottom: 2px; border: solid var(--ink); border-width: 0 2px; }
 .luck::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 1px); height: 2px; background: var(--ink); }
 @media (max-width: 520px) { .way-btn { flex: 1 1 100%; text-align: left; } }
-.cannot { border-left: 6px solid var(--ink); background: var(--bg); border-radius: 8px; padding: 18px 20px; }
+.cannot { border-left: 6px solid var(--ink); background: var(--bone); border-radius: 8px; padding: 18px 20px; }
 .finding-row { border-top: 1px solid var(--line); }
 .finding-row:last-child { border-bottom: 1px solid var(--line); }
 .finding-row summary { cursor: pointer; list-style: none; display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; min-height: 58px; padding: 10px 0; }
@@ -232,14 +248,42 @@ dialog.receipt::backdrop { background: rgb(20 19 17 / 0.55); }
 .asks { margin-top: 40px; }
 .asks p { margin: 0; max-width: 62ch; }
 .asks .actions { margin: 12px 0 20px; }
-/* The demo ends here, and looks like it. */
-.end { margin: 44px -28px -24px; padding: 26px 28px 28px; background: var(--ink); color: #fff; border-radius: 0 0 var(--radius) var(--radius); }
-.end p { margin: 14px 0 4px; } .end ul { list-style: none; margin: 0; padding: 0; } .end a { display: inline-block; padding: 8px 0; color: #fff; font-weight: 600; text-underline-offset: 4px; } .end .btn { border-color: #fff; background: #fff; color: var(--ink); } .end :focus-visible { outline-color: var(--sun); }
-@media (max-width: 520px) { .end { margin: 36px -16px -18px; padding: 22px 16px; } }
+/* The demo ends here. Each app wears its own color, the same as on the portfolio. */
+.end { margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--line); }
+.end p { margin: 14px 0 0; } .end p a { display: inline-block; padding: 8px 0; color: inherit; text-underline-offset: 4px; }
+.end ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.onward { display: block; border-radius: 8px; padding: 14px 18px; background: var(--own); color: #fff; text-decoration: none; } .onward strong { display: block; font-size: 19px; font-weight: 600; line-height: 1.25; } .onward span { font: italic 400 17px/1.4 var(--voice); } .onward span::after { content: "\00a0→"; content: "\00a0→" / ""; font-style: normal; } .onward:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.pf { --own: #12382b; } .ca { --own: #a82e18; }
+@media (max-width: 700px) { .end ul { grid-template-columns: minmax(0, 1fr); } .onward { padding: 10px 16px; } }
+
+/* The first screen: the answer, and a task the same size beside it. */
+.two { align-items: start; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.two > section { border: 1px solid var(--line); border-radius: 8px; padding: clamp(18px, 2.4vw, 28px); } .two > .task { background: var(--accent-soft); border-color: var(--accent-soft); }
+.two .label { margin-bottom: 4px; } .two .finding { margin-bottom: 8px; font-size: clamp(26px, 2.7vw, 34px); } .what { margin: 0 0 14px; line-height: 1.4; }
+.two .panel + .panel { margin-top: 12px; } .two .panel h3 { margin: 0; color: var(--ink); font-size: 17px; } .two .panel ul { margin-top: 2px; gap: 0; }
+.two .panel li .bar-name { font-weight: 400; } .two .panel li .number { font-size: 19px; color: var(--ink); } .two .panel li:first-child .number { font-size: 23px; } .two .panel li:first-child .bar-name { font-weight: 650; }
+.two .panel .store-0 .bar { background: var(--accent); } .two .panel .store-1 .bar { background: #8a939d; }
+.two .voice { margin: 14px 0; font-size: 20px; }
+.asking { display: grid; gap: 10px; margin-bottom: 16px; justify-items: start; } .asking > div:empty { display: none; } .asking .refusal { margin: 0; }
+.two .doers { margin-bottom: 4px; }
+.pages { list-style: none; display: grid; gap: 8px; margin: 0 0 18px; padding: 0; } .pages li { padding: 12px 14px; background: #fff; border: 1px solid var(--line); border-radius: 6px; } .pages .chip { min-width: 46px; margin-right: 6px; text-align: center; }
+@media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); gap: 20px; } .first main { padding-top: 14px; } .two > section { padding: 16px; } .two > .answer { border: 0; padding: 0; } .asking .btn, .task .btn { width: 100%; } .asking { justify-items: stretch; } }
+
+/* One press, four things done by hand, each shown as it happens. */
+.chores { list-style: none; margin: 0 0 18px; padding: 0; }
+.chores li { display: flex; gap: 12px; min-height: 64px; padding: 10px 0; border-top: 1px solid var(--line); } .chores li:last-child { border-bottom: 1px solid var(--line); }
+.mark { flex: none; width: 28px; height: 28px; border: 1.5px solid var(--edge); border-radius: 50%; font-size: 15px; line-height: 25px; text-align: center; color: var(--muted); }
+.done .mark { background: var(--pass); border-color: var(--pass); color: #fff; } .doing .mark { background: var(--sun); border-color: var(--ink); color: var(--ink); }
+.chores .doers { margin: 0; font-size: 17px; } .got { display: block; color: var(--muted); font-size: 16px; }
+
+/* What to do with the report next, behind one line. */
+.after { margin-top: 28px; border-block: 1px solid var(--ink); }
+.after > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 58px; } .after > summary::-webkit-details-marker { display: none; }
+.after > summary h3 { margin: 0; font-size: 20px; } .after > summary::after { content: "+"; font-size: 28px; line-height: 1; color: var(--accent); } .after[open] > summary::after { content: "\2212"; }
+.after > summary + * { margin-top: 12px; }
 
 /* The drilldown */
-.wide main { max-width: 1180px; }
-.controls { display: grid; gap: 12px; padding: 16px 18px; background: var(--bg); border-radius: 8px; }
+.controls { display: grid; gap: 12px; padding: 16px 18px; background: var(--bone); border-radius: 8px; }
 .pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pick-name { width: 76px; color: var(--muted); }
 .pill { padding: 5px 14px; min-height: 36px; border: 1px solid #757f8f; border-radius: 6px; background: #fff; font-size: 16px; cursor: pointer; }
@@ -272,10 +316,9 @@ dialog.receipt::backdrop { background: rgb(20 19 17 / 0.55); }
 .print-only { display: none; }
 @media print {
   @page { margin: 14mm; }
-  body, .stage { background: #fff; }
-  header.top, footer, .skip, main > nav, .stage > :not(.sheet), .controls, .ways, .no-print { display: none !important; }
+  header.top, footer, .skip, .path, .foot, .stage > :not(.sheet), .controls, .ways, .no-print { display: none !important; }
   main { max-width: none; padding: 0; }
-  .stage { border: 0; padding: 0; }
+  .stage > * { max-width: none; }
   .print-only { display: block; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 4px solid var(--ink); font-size: 13px; }
   .finding { font-size: 28px; }
   .voice { font-size: 19px; margin-bottom: 14px; }
@@ -296,9 +339,9 @@ dialog.receipt::backdrop { background: rgb(20 19 17 / 0.55); }
 }
 
 /* A partner's report: files on a desk, then one page with two readers. */
-.partner main, .partner footer { max-width: 1040px; } .copy .panel li { grid-template-columns: 124px minmax(0, 1fr) 76px; }
+.copy .panel li { grid-template-columns: 124px minmax(0, 1fr) 76px; }
 .landing { list-style: none; margin: 22px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.landed { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border: 2px solid var(--line); border-radius: 8px; background: var(--bg); }
+.landed { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border: 2px solid var(--line); border-radius: 8px; background: var(--bone); }
 .landed.ok { border-color: var(--pass); } .landed.bad { border-color: var(--fail); background: var(--fail-bg); }
 .landed .in { display: block; font-weight: 600; color: var(--pass); white-space: nowrap; } .landed.bad .in { color: var(--fail); }
 .landed .actions { margin: auto 0 0; gap: 8px; }
@@ -306,7 +349,7 @@ dialog.receipt::backdrop { background: rgb(20 19 17 / 0.55); }
 .end-of { margin: 0 0 4px; padding: 0 8px; font-size: 14px; color: var(--muted); }
 .page table { font-size: 15px; font-variant-numeric: tabular-nums; } .page th, .page td { padding: 5px 8px; white-space: nowrap; }
 @media (max-width: 760px) { .landing { grid-template-columns: minmax(0, 1fr); } }
-.flip ul { display: inline-flex; gap: 0; border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; }
+.flip ul { display: inline-flex; gap: 0; border: 1.5px solid var(--ink); border-radius: 6px; overflow: hidden; }
 .flip a { margin: 0; padding: 10px 18px; border: 0; color: var(--ink); } .flip [aria-current] { background: var(--ink); color: #fff; } .flip li { display: flex; } .flip a:focus-visible { outline-offset: -5px; }
 .copy { border: 1px solid var(--line); border-radius: 4px; padding: 24px; box-shadow: 0 3px 12px rgb(20 19 17 / 0.1); } .copy.ours { border: 3px solid var(--sun); padding: 22px; }
 .only-us { margin: 0 0 26px; padding: 12px 16px; background: var(--sun); border-radius: 6px; font-size: 19px; line-height: 1.4; } .only-us .number { min-width: 0; font-size: inherit; } .only-us .number:hover { background: #fff; }
@@ -342,3 +385,8 @@ dialog.receipt::backdrop { background: rgb(20 19 17 / 0.55); }
 .landed .tried { margin: 0; }
 .only-us .number { padding-inline: 0; }
 .decide { margin: 0 0 22px; } .checks + .decide { margin-top: 20px; }
+
+/* A finding that opens onto the picture already has its heading. */
+.finding-row .compare, .turned .compare { margin: 0 0 20px; }
+.turned .compare { display: flex; flex-direction: column; } .turned .way { margin-top: 0; } .turned .ways { order: 1; margin-top: 18px; } .turned .compare > .hint { order: 2; }
+@media (max-width: 520px) { .versions ul { gap: 0 20px; } .versions:not(.flip) a { font-size: 16px; } .versions .hint { margin: 6px 0; } .versions { margin-bottom: 10px; } .sheet > .voice { margin-bottom: 14px; } .cannot { padding: 14px 16px; } .cannot, .findings, .after { margin-top: 24px; } .end { margin-top: 24px; padding-top: 18px; } .end .actions { margin: 10px 0 0; } .end p { margin-top: 8px; } footer { padding-block: 0 12px; } }

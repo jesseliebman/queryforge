@@ -8,13 +8,18 @@ A made-up company, Moosetail Media, is about to release a game. Its website sees
 
 Demo: https://jesseliebman.github.io/queryforge/
 
+## The first screen
+It opens on the answer: one store gets the most clicks, another gets the most pre-orders. Ask which ad sold the most pre-orders and it says this data can't answer that. Ask which source brings people to a store and the one with the most clicks comes last per click. Beside it is the partner pilot's task: three files landed, and one is wrong.
+
+"See how it was built" opens the six steps.
+
 ## The six steps
-1. **Ask.** Which stores are people heading to? Ask which ad sold the most pre-orders and it says this data can't answer that.
+1. **Ask.** Which stores are people heading to?
 2. **Connect.** What joins exactly, what only lines up in total, and what can't be connected.
 3. **Copy.** Every query in one paste, checked before it's handed over.
-4. **Run.** A person pastes it into the SQL tool, runs it and downloads the result.
+4. **Run.** A person copies the queries, pastes them into the SQL tool, runs them and downloads the result. Here one press does all four and shows each one. You can also use the SQL tool yourself.
 5. **Check.** The file is recognized by the stamp inside it, then checked. A failed check stops the report.
-6. **Report.** Press any number to see its formula, source and SQL. Pick what matters, and the email follows.
+6. **Report.** Press any number to see its formula, source and SQL. The email, extra questions and the build brief are under "More from this run".
 
 The game's report also asks which source brings people to a store, and counts it three ways. The one with the most clicks comes last per click. A lead that luck could explain is called too close.
 

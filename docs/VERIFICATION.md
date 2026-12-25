@@ -1,3 +1,12 @@
+# Verification: the answer first, and the family frame (2026-12-25)
+
+- Type check: clean. Unit tests: 109 pass. Browser tests, Chrome: 33 pass, at 1440, 1280, 390, 345 and 320 pixels with axe.
+- The closed report at 345 pixels wide is 2,169 pixels tall when opened from a link, and about 2,070 when reached through the steps. It was 3,784.
+- Looked at by eye at 345x740 and 1440x900: the first screen, the refusal, the source screen, all six steps, the ads team's version, and both of the pilot's steps. That caught one thing the tests had missed: a new style hid the numbers in the pilot's weekly table on a wide screen. It's fixed and tested.
+- The axe checks now use a window as tall as the page, because a button half behind the bottom bar reads as too small.
+
+**Not checked:** Firefox and WebKit, real phones, a screen reader, and whether a first-time visitor understands it.
+
 # Verification: how it checks and explains its numbers (2026-12-25)
 
 - Type check: clean. Unit tests: 106 pass. Browser tests, Chrome: 25 pass, at 1280, 390, 345 and 320 pixels with axe.

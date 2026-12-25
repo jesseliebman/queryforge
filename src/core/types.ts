@@ -63,7 +63,7 @@ export interface Grid { title: string; columns: string[]; rows: { label: string;
 export interface Trend { title: string; points: { day: string; entry: string }[] }
 /** One question, counted more than one way. Every way keeps the same names, so the picture shows who moves. */
 export interface Way { id: string; label: string; bars: { label: string; entry: string }[]; /** Who leads, or that it's too close to call. */ verdict: string; /** What that would have you do. */ then: string }
-export interface Compare { title: string; /** The name to follow from one way to the next. */ follow: string; ways: Way[]; note: string }
+export interface Compare { title: string; /** What the ways of counting add up to, in one line. */ finding: string; /** The name to follow from one way to the next. */ follow: string; ways: Way[]; note: string }
 /** One thing the email can lead with. The person picks; the tool doesn't. */
 export interface Lead { id: string; label: string; what: string; next: string }
 export interface Report { headline: string; might: string; /** What would change a decision, and that this alone shouldn't. */ decide?: string; panels: Bars[]; /** Each panel gets its own scale, because they cover different lengths of time. */ ownScale?: boolean; panelNote: string; trend?: Trend; /** The first table with the columns that stay inside. Only our own copy prints it. */ inside?: Grid; /** One line in words that stays inside. An `entry` is a number people can press. */ ours?: (string | { entry: string })[]; compare?: Compare; grids: Grid[]; notCovered: string[]; leads: Lead[] }
@@ -91,5 +91,5 @@ export interface Kit {
   /** The first one is the report. */
   outputs: Output[];
   plan: Plan;
-  words: { name: string; question: string; problem: string; connect: string; emailSubject: string; emailUnknown: string };
+  words: { name: string; /** What the first screen is looking at, in a line. */ answer?: string; question: string; problem: string; connect: string; emailSubject: string; emailUnknown: string };
 }
