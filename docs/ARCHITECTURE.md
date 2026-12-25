@@ -15,6 +15,6 @@ made-up rows ─> desk: SQLite in the browser <───────────
 ```
 
 - `src/core/` knows nothing about the page or about a particular launch.
-- `src/launches/game.ts` and `movie.ts` each hold everything specific to one launch, as a `Kit`: sources, queries, rows, math and words. The page only sees the list in `src/launches/index.ts`, so a third launch is a new file and one line there.
+- `src/launches/game.ts` holds everything specific to the game, as a `Kit`: sources, queries, math and words. `game-data.ts` makes its rows.
 - `src/ui/main.ts` keeps one run in memory. A different run id clears it. A report address with no file runs the queries itself and says so.
 - Text reaches the page through `textContent` only.

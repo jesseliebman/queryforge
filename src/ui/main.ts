@@ -5,20 +5,21 @@ import type { Sheet } from "../core/desk";
 import { type Intake, intake } from "../core/intake";
 import { type Ledger, strays } from "../core/ledger";
 import { badColumn, halfFile, lastWeek, lateSource } from "../core/trials";
-import type { Check, Kit, Launch, Meaning, Report } from "../core/types";
+import type { Check, Meaning, Report } from "../core/types";
 import { draftEmail } from "../core/email";
-import { KITS } from "../launches";
+import { game } from "../launches/game";
 import { type Child, el, scroller } from "./dom";
 import { decodeRoute, encodeRoute, type Route, type Step, STEPS } from "./route";
 import { loadDesk, sideDesk } from "./sql";
 
 const NAMES: Record<Step, string> = { ask: "Ask", connect: "Connect", copy: "Copy", run: "Run", check: "Check", report: "Report" };
-const ON: Record<Meaning, string> = { visitor: "visitor id", click: "click id", subscriber: "subscriber id", day: "day", store: "store", campaign: "campaign", channel: "channel", country: "country", device: "device", trailer: "trailer", seller: "seller", region: "region" };
+const ON: Record<Meaning, string> = { visitor: "visitor id", click: "click id", subscriber: "subscriber id", day: "day", store: "store", campaign: "campaign", channel: "channel", country: "country", device: "device" };
 
 /** Everything after the copy step belongs to one run. A new run id clears it. */
 const state = { runId: "", typed: "", sheet: null as Sheet | null, file: null as Intake | null, shortcut: false, lead: "", /** The bad file a visitor chose, if any. */ tried: "" };
-let route: Route = decodeRoute(location.hash, KITS);
-let launch: Launch = route.kit.launch;
+const { launch } = game;
+const read = () => decodeRoute(location.hash, launch.followUps.map((f) => f.id));
+let route: Route = read();
 const run = () => build(launch, route.add);
 
 const PORTFOLIO = "https://jesseliebman.github.io/jesse-liebman-portfolio/";
@@ -30,8 +31,8 @@ const say = (t: string) => { live.textContent = t; };
 /** A word with a hyphen stays on one line. */
 const title = (text: string) => el("h2", { class: "finding" }, ...text.split(/(\w+-\w+)/).map((t, i) => (i % 2 ? el("span", { class: "whole" }, t) : t)));
 const button = (text: string, onclick: () => void, cls = "btn") => el("button", { type: "button", class: cls, onclick }, text);
-const go = (step: Step, add = route.add, kit: Kit = route.kit) => {
-  history.pushState(null, "", encodeRoute({ kit, step, add }, KITS) || location.pathname + location.search);
+const go = (step: Step, add = route.add) => {
+  history.pushState(null, "", encodeRoute({ step, add }) || location.pathname + location.search);
   void show();
 };
 const row = (...kids: Child[]) => el("div", { class: "actions" }, ...kids);
@@ -49,11 +50,10 @@ function ask(): Child[] {
   const no = el("div", { "aria-live": "polite" });
   const refuse = launch.cannot[0]!;
   return [
-    el("nav", { "aria-label": "Launches" }, el("ul", { class: "launches" }, ...KITS.map((k) => el("li", {}, k === route.kit ? el("span", { "aria-current": "true" }, k.words.name) : el("a", { href: encodeRoute({ kit: k, step: "ask", add: [] }, KITS) || "#", onclick: (e) => { e.preventDefault(); go("ask", [], k); } }, k.words.name))))),
-    el("p", { class: "eyebrow" }, route.kit.words.eyebrow),
-    title(route.kit.words.question),
-    el("p", { class: "lede" }, route.kit.words.problem),
-    el("p", { class: "body" }, route.kit === KITS[0] ? "QueryForge works out what can be matched, writes the queries, checks what comes back and drafts the report." : "It's the same six steps and the same checks as the game. The sources, queries, metrics and report are new."),
+    el("p", { class: "eyebrow" }, game.words.eyebrow),
+    title(game.words.question),
+    el("p", { class: "lede" }, game.words.problem),
+    el("p", { class: "body" }, "QueryForge works out what can be matched, writes the queries, checks what comes back and drafts the report."),
     row(button("See what connects", () => go("connect")), button(refuse.ask, () => no.replaceChildren(el("div", { class: "refusal" }, el("strong", {}, "This data can't answer that."), el("p", {}, `${refuse.say} QueryForge says so instead of guessing.`))), "btn secondary")),
     no,
     el("details", { class: "more" }, el("summary", {}, `The ${launch.tables.length} places the data comes from`),
@@ -68,7 +68,7 @@ function connect(): Child[] {
       el("ul", {}, ...pairs.filter((x) => x.l.kind === kind).map(({ p, l }) =>
         el("li", {}, el("strong", {}, `${table(launch, p.a).label} + ${table(launch, p.b).label}`), el("span", { class: "on" }, `Shared: ${l.on.map((m) => ON[m]).join(", ")}`), el("span", { class: "why" }, p.say)))));
   return [
-    title(route.kit.words.connect),
+    title(game.words.connect),
     el("p", { class: "lede" }, "QueryForge compares the columns in each source to see how closely they can be tied together."),
     el("div", { class: "links" },
       group("joins", "Joins exactly", "Both sides carry the same id."),
@@ -117,7 +117,7 @@ function runStep(): Child[] {
     if (!box.value.trim()) { out.replaceChildren(el("p", { class: "problem", role: "alert" }, "Paste the queries first.")); box.focus(); return; }
     out.replaceChildren(el("p", { class: "hint" }, "Running…"));
     try {
-      const s = (await loadDesk(launch, route.kit.data))(box.value);
+      const s = (await loadDesk(launch, game.data))(box.value);
       state.sheet = s; state.file = null;
       showSheet(s);
       say(`${s.rows.length} rows came back.`);
@@ -147,7 +147,7 @@ function check(): Child[] {
   const r = run();
   const out = el("div", {});
   const render = (f: Intake) => {
-    const math = f.ok ? route.kit.report(f.results).checks : [];
+    const math = f.ok ? game.report(f.results).checks : [];
     const all = [...f.checks, ...math].sort((a, b) => Number(b.status === "fail") - Number(a.status === "fail")), stopped = all[0]?.status === "fail";
     out.replaceChildren(...(state.tried ? [el("p", { class: "tried" }, el("strong", {}, `You tried: ${state.tried}. `), "Here's what the checks said.")] : []), checkList(all), stopped ? el("div", {}, el("p", { class: "problem" }, "No report until this is fixed. A failed check is the answer, not something to work around."), state.sheet ? row(button("Use the right file", () => take(state.sheet!.csv))) : null) : row(button("See the report", () => go("report"))));
     say(stopped ? "A check stopped the report." : `${all.length} checks done. The report is ready.`);
@@ -171,9 +171,9 @@ function check(): Child[] {
     el("p", { class: "lede" }, "QueryForge knows its own file by the stamp inside. On a real computer it watches the Downloads folder. A web page can't, so hand it over here."),
     zone, out,
     el("section", { class: "trials" }, el("h3", {}, "Try to break it"), el("p", { class: "hint" }, "Hand it a bad file and see if it notices."), row(
-      trial("Last week's file", async () => (await loadDesk(launch, route.kit.data))(lastWeek(launch, route.add).paste).csv),
-      trial("Data that stops a day early", async () => (await sideDesk(launch, lateSource(launch, route.kit.data())))(r.paste).csv),
-      trial("A download that stopped partway", async () => halfFile((await loadDesk(launch, route.kit.data))(r.paste).csv)))),
+      trial("Last week's file", async () => (await loadDesk(launch, game.data))(lastWeek(launch, route.add).paste).csv),
+      trial("Data that stops a day early", async () => (await sideDesk(launch, lateSource(launch, game.data())))(r.paste).csv),
+      trial("A download that stopped partway", async () => halfFile((await loadDesk(launch, game.data))(r.paste).csv)))),
   ];
 }
 
@@ -199,7 +199,7 @@ function email(report: Report, ledger: Ledger): HTMLElement {
   const [y0, m0, d0] = launch.window.start.split("-"), [, m1, d1] = launch.window.end.split("-");
   const allowed = ["100", y0!, m0!, d0!, m1!, d1!];
   const draft = () => {
-    const { subject, body } = draftEmail(route.kit, report, state.lead);
+    const { subject, body } = draftEmail(game, report, state.lead);
     const text = el("textarea", { id: "email", rows: "13" });
     text.value = `Subject: ${subject}\n\n${body}`;
     const verdict = el("p", { class: "verdict", role: "status" });
@@ -226,29 +226,25 @@ function email(report: Report, ledger: Ledger): HTMLElement {
 }
 
 function reportStep(): Child[] {
-  const { ledger, report, checks } = route.kit.report(state.file!.results);
+  const { ledger, report, checks } = game.report(state.file!.results);
   const careful = [...state.file!.checks, ...checks].filter((c) => c.status === "warn");
   const num = (id: string) => { const e = ledger.get(id); return el("button", { type: "button", class: "number", "aria-label": `${e.label}: ${e.text}. See where it comes from`, onclick: () => receipt(ledger, id) }, e.text); };
   const waiting = launch.followUps.filter((f) => !route.add.includes(f.id));
-  // Panels in the same unit share one scale, so their bars can be compared. Different units each get their own.
-  const values = report.panels.map((p) => p.bars.map((b) => ledger.get(b.entry)));
-  const same = new Set(values.flat().map((e) => e.text.endsWith("%"))).size === 1;
-  const max = values.map((v) => Math.max(...(same ? values.flat() : v).map((e) => e.value)));
-  const others = KITS.filter((k) => k !== route.kit);
-  const bar = (v: number, max: number) => { const b = el("span", { class: "bar" }); b.style.width = `${(v / max) * 100}%`; return b; };
+  // Both panels share one scale, so their bars can be compared.
+  const max = Math.max(...report.panels.flatMap((p) => p.bars.map((b) => ledger.get(b.entry).value)));
+  const bar = (v: number) => { const b = el("span", { class: "bar" }); b.style.width = `${(v / max) * 100}%`; return b; };
   return [
     state.shortcut ? el("p", { class: "note" }, "You opened the report directly, so the queries were run and checked for you. ", button("Start from the question", () => go("ask", []), "link-btn")) : null,
     title(report.headline),
     el("p", { class: "voice" }, report.might),
     careful.length ? checkList(careful) : null,
-    el("div", { class: "panels" }, ...report.panels.map((p, i) => el("section", { class: "panel" }, el("h3", {}, p.title), el("ul", {}, ...p.bars.map((b) => el("li", {}, el("span", { class: "bar-name" }, b.label), el("span", { class: "track", "aria-hidden": "true" }, bar(ledger.get(b.entry).value, max[i]!)), num(b.entry))))))),
+    el("div", { class: "panels" }, ...report.panels.map((p) => el("section", { class: "panel" }, el("h3", {}, p.title), el("ul", {}, ...p.bars.map((b) => el("li", {}, el("span", { class: "bar-name" }, b.label), el("span", { class: "track", "aria-hidden": "true" }, bar(ledger.get(b.entry).value)), num(b.entry))))))),
     el("p", { class: "hint" }, report.panelNote, " Press any number to see where it comes from."),
     el("section", { class: "cannot" }, el("h3", {}, "What this report can't tell you"), el("ul", { class: "plain" }, ...report.notCovered.map((n) => el("li", {}, n)))),
     // Each finding is a heading. Its table is one press away, except the one somebody just asked for.
     el("section", { class: "findings" }, el("p", { class: "label" }, "Also in the report"), ...report.grids.map((g, i) => el("details", { class: "finding-row", open: i === 0 && route.add.length > 0 }, el("summary", {}, el("h3", {}, g.title)), sheetTable(g.columns, g.rows.map((r) => [r.label, ...g.columns.slice(1).map((_, i) => (r.entries[i] ? num(r.entries[i]!) : ""))]), g.title), el("p", { class: "hint" }, g.note)))),
     ...waiting.map((f) => el("section", { class: "follow" }, el("h3", {}, f.ask), el("p", {}, "It isn't in the report yet, so it needs a new metric. Does this say what you mean?"), el("p", { class: "definition" }, f.definition), row(button("Yes, add it", () => go("copy", [...route.add, f.id]))))),
     email(report, ledger),
-    ...others.map((k) => el("section", { class: "again" }, el("h3", {}, `Now run it for ${k.words.name.toLowerCase()}`), el("p", { class: "hint" }, "Same process. Different sources, metrics and report."), row(button(k.words.question, () => go("ask", [], k), "btn secondary")))),
   ];
 }
 
@@ -256,19 +252,18 @@ function reportStep(): Child[] {
 let turn = 0;
 async function show(first = false): Promise<void> {
   const mine = ++turn;
-  route = decodeRoute(location.hash, KITS);
-  launch = route.kit.launch;
+  route = read();
   const r = run();
   if (state.runId !== r.id) Object.assign(state, { runId: r.id, typed: "", sheet: null, file: null, shortcut: false, lead: "", tried: "" });
   const at = STEPS.indexOf(route.step);
-  nav.replaceChildren(...STEPS.map((s, i) => el("li", { class: i === at ? "now" : i < at ? "done" : "" }, i < at ? el("a", { href: encodeRoute({ ...route, step: s }, KITS) || "#", onclick: (e) => { e.preventDefault(); go(s); } }, NAMES[s]) : el("span", i === at ? { "aria-current": "step" } : {}, NAMES[s]))));
+  nav.replaceChildren(...STEPS.map((s, i) => el("li", { class: i === at ? "now" : i < at ? "done" : "" }, i < at ? el("a", { href: encodeRoute({ ...route, step: s }) || "#", onclick: (e) => { e.preventDefault(); go(s); } }, NAMES[s]) : el("span", i === at ? { "aria-current": "step" } : {}, NAMES[s]))));
   let kids: Child[];
   try {
-    if (route.step === "report" && !(state.file?.ok && !route.kit.report(state.file.results).checks.some((c) => c.status === "fail"))) {
+    if (route.step === "report" && !(state.file?.ok && !game.report(state.file.results).checks.some((c) => c.status === "fail"))) {
       // A shared link or a reload has no file, and a stopped file has no report. Only the first is run again.
-      if (state.file) { route.step = "check"; history.replaceState(null, "", encodeRoute(route, KITS)); return await show(); }
+      if (state.file) { route.step = "check"; history.replaceState(null, "", encodeRoute(route)); return await show(); }
       stage.replaceChildren(el("p", { class: "hint" }, "Running the queries…"));
-      const sheet = (await loadDesk(launch, route.kit.data))(r.paste);
+      const sheet = (await loadDesk(launch, game.data))(r.paste);
       if (mine !== turn) return;
       Object.assign(state, { sheet, file: intake(sheet.csv, r), shortcut: true, tried: "" });
     }

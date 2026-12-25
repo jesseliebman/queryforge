@@ -2,7 +2,7 @@ import type { Ledger } from "./ledger";
 
 /** What a column identifies. Ids single out one thing; the rest only describe a group. */
 export type IdMeaning = "visitor" | "click" | "subscriber";
-export type GroupMeaning = "day" | "store" | "campaign" | "channel" | "country" | "device" | "trailer" | "seller" | "region";
+export type GroupMeaning = "day" | "store" | "campaign" | "channel" | "country" | "device";
 export type Meaning = IdMeaning | GroupMeaning;
 
 export interface Column { name: string; type: "TEXT" | "INTEGER"; means?: Meaning; about: string }
@@ -47,5 +47,5 @@ export interface Kit {
   launch: Launch;
   data: () => Rows;
   report: (results: Results) => { ledger: Ledger; checks: Check[]; report: Report };
-  words: { name: string; eyebrow: string; question: string; problem: string; connect: string; emailSubject: string; emailUnknown: string };
+  words: { eyebrow: string; question: string; problem: string; connect: string; emailSubject: string; emailUnknown: string };
 }

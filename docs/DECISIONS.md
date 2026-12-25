@@ -205,13 +205,20 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 - No email is drafted until someone chooses what it should lead with, and nothing is sent. The drafts are prepared ahead in a plain, invented voice. They don't use a real person's voice profile.
 
 ## ADR-042: The second launch is new content on the same engine
+- **Superseded by ADR-045.** The movie is gone.
 - A launch is one object with its sources, queries, rows, math and words. The connecting, linting, bundling, intake, ledger and email check don't know which launch they're running. The movie was chosen because it looks nothing like the game: different sources, units, joins and report.
 - Adding it needed three small shared additions: new kinds of column (trailer, seller, region), a shared file for counts, shares and rates, and a separate scale for each chart when the units differ.
 
 ## ADR-043: "About the same" is an answer
+- **Superseded by ADR-045.** Only the movie compared weeks.
 - Weeks within 10% of each other are called the same, and the draft says no change is needed. The 10% is a judgment, held in one constant.
 
 ## ADR-044: Five levels of text, and one press for the rest
 - Nearly all the text was between 15 and 18 pixels in one typeface, so nothing said what to read first. Now there are five levels that look different: the finding, the one line to remember (blue serif italic), section headings, reading text, and quiet notes (gray serif italic). This is the portfolio's own type system, which the rebuild had skipped.
 - On the report, what it can't tell you comes straight after the main picture. The other findings are headings in a list, and each table opens under its own finding. A section somebody just asked for starts open.
 - **Cost:** the supporting numbers are one press further away.
+
+## ADR-045: One launch, not two
+- The movie was there to show the process works on other data. For a visitor it was a second story to follow and a choice to make before the first one had started. The demo is now the game only.
+- The game stays separate from the shared code, because that keeps both easier to read and test. The launch switcher, the launch in the address and the column kinds only the movie used are gone. An old movie link opens the first step.
+- **Cost:** the demo no longer shows that the process carries over to different data.

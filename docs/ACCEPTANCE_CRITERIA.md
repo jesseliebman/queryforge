@@ -20,12 +20,6 @@ U: unit test. E: real-browser test.
 | L1-14 | Reload, Back, a shared link, an old link and blocked copying all leave a way on | E |
 | L1-15 | Nothing is sent outside the site | E |
 | L1-16 | A visitor can try a missing column, last week's file, data that stops a day early and a half download. Each is a real bad input, stopped by the check meant for it, and the report stays closed | U, E |
-| L2-01 | The movie runs through the same six steps with its own sources, queries, metrics and report, and shares no table or query with the game | U, E |
-| L2-02 | Its report numbers match counts made straight from the made-up rows, without SQL | U |
-| L2-03 | Every way to break it works for the movie too, and it won't take the game's file | U, E |
-| L2-04 | A region with too few survey answers shows no rate, and the report says why | U, E |
-| L2-05 | When nothing changed, the report and email say so. When the data changes, the words do | U, E |
-| L2-06 | Each launch has its own address. Switching never carries a file or report across | E |
 
 ## Not yet
 - The portfolio card, case study and live-app tests, which still describe the earlier demo and must be released with this one

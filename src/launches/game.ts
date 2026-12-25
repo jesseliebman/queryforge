@@ -242,7 +242,7 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
 export const game: Kit = {
   launch, data: gameData, report: gameReport,
   words: {
-    name: "The game", eyebrow: "Moosetail Media is about to release a game", question: "Which stores are people heading to?",
+    eyebrow: "Moosetail Media is about to release a game", question: "Which stores are people heading to?",
     problem: "The website sees who clicks through to a store. The stores report what they sold. Nobody can match the two.",
     connect: "Clicks and pre-orders never meet.", emailSubject: "Pre-order update", emailUnknown: "which of our clicks turned into pre-orders. The stores don't share that.",
   },

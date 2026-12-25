@@ -110,46 +110,6 @@ for (const width of [1280, 320]) test(`visitors can break it, and it notices, at
   await expect(h2(page)).toHaveText(/Cometcart/);
 });
 
-for (const width of [1280, 320]) test(`the movie runs through the same six steps at ${width}px`, async ({ page }) => {
-  await page.setViewportSize({ width, height: 800 });
-  const look = async () => { await audit(page); await fits(page); };
-  await page.goto("/");
-  await page.getByRole("link", { name: "The movie" }).click();
-  await expect(h2(page)).toHaveText("Which trailer gets people looking for tickets?");
-  await look();
-  await press(page, "See what connects");
-  await expect(page.locator(".link.none")).toContainText("Which trailer sold the most tickets?");
-  await look();
-  await press(page, "Write the queries");
-  await press(page, "Ask who bought a ticket");
-  await expect(page.locator(".check.fail")).toContainText("ticket_sales has no column");
-  await look();
-  await page.evaluate(() => { location.hash = "#launch=movie&step=run"; });
-  await press(page, "Paste it for me");
-  await press(page, "Run");
-  await press(page, "Skip the download");
-  await press(page, "Data that stops a day early");
-  await expect(page.locator(".check.fail")).toContainText("tickets_by_region stops at 2026-05-23");
-  await press(page, "Use the right file");
-  await expect(page.locator(".check.warn")).toContainText("Too few survey answers from Islands");
-  await look();
-  await press(page, "See the report");
-  await expect(h2(page)).toHaveText("More people watch the teaser. Full trailer viewers go for tickets more often.");
-  await expect(page.locator(".check.warn")).toBeVisible();
-  await page.getByRole("radio", { name: "Last week was about the same as the week before" }).check();
-  await expect(page.locator("#email")).toHaveValue(/No change needed/);
-  await look();
-  await press(page, "Yes, add it");
-  await expect(page.locator(".queries .badge")).toHaveCount(1);
-  await page.goto("/#launch=movie&step=report&add=finish");
-  await expect(page.getByRole("heading", { name: "More people finish the teaser" })).toBeVisible();
-  // Switching launches never carries a file or a report across.
-  await press(page, "Which stores are people heading to?");
-  await expect(h2(page)).toHaveText("Which stores are people heading to?");
-  await page.goto("/#step=check");
-  await expect(page.locator(".check")).toHaveCount(0);
-});
-
 test("the SQL tool runs what is typed, and shows the database's own error", async ({ page }) => {
   await page.goto("/#step=run");
   await press(page, "Run");
@@ -173,6 +133,8 @@ test("a shared report link works and says how it got there; Back, reload and old
   await expect(h2(page)).toHaveText(/Cometcart/);
   await page.goto("/#q=which%20channels%20bring%20players&meaning=retention_d90");
   await expect(h2(page)).toHaveText("Which stores are people heading to?");
+  await page.goto("/#launch=movie&step=report&add=finish");
+  await expect(page.locator(".steps .now")).toHaveText("Ask");
   await press(page, "See what connects");
   await page.goBack();
   await expect(h2(page)).toHaveText("Which stores are people heading to?");
@@ -192,8 +154,6 @@ test("works from the keyboard", async ({ page, browserName }) => {
   await page.keyboard.press("Tab");
   await expect(page.getByText("Skip to content")).toBeFocused();
   await page.keyboard.press("Enter");
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "The movie" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "See what connects" })).toBeFocused();
   await page.keyboard.press("Enter");
