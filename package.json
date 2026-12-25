@@ -7,7 +7,8 @@
   "license": "UNLICENSED",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev:second-version": "vite --config second-version/vite.config.ts",
+    "build": "tsc --noEmit && vite build && vite build --config second-version/vite.config.ts && node scripts/check-build.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

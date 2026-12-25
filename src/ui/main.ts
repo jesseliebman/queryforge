@@ -41,6 +41,8 @@ const handed = () => { const all: (Intake | FileIn | null | undefined)[] = [stat
 const PORTFOLIO = "https://jesseliebman.github.io/jesse-liebman-portfolio/";
 /** The other two apps, by the question each one answers. */
 const APPS = [["What does our best ad say?", "ProductFoundry", "https://jesseliebman.github.io/productfoundry-ai/"], ["What does your team do?", "Capability Atlas", "https://jesseliebman.github.io/capability-atlas/"]] as const;
+/** The earlier version still takes a typed question. It's a separate app in its own folder. */
+const earlier = () => el("p", { class: "earlier no-print" }, "Same players, opposite winner. ", el("a", { href: "second-version/" }, "Ask your own question in the earlier version."));
 const app = document.getElementById("app")!;
 const live = el("p", { role: "status", class: "sr", "aria-live": "polite" });
 const nav = el("ol", { class: "steps" });
@@ -249,7 +251,7 @@ function compareWays(c: Compare, ledger: Ledger, num: Num): HTMLElement {
   };
   pick.append(...c.ways.map((w) => el("button", { type: "button", class: "way-btn", "data-way": w.id, onclick: () => draw(w.id, true) }, w.label)));
   draw(c.ways.some((w) => w.id === state.way) ? state.way : c.ways[0]!.id);
-  return el("section", { class: "compare", "aria-labelledby": "compare-h" }, el("h3", { id: "compare-h" }, c.title), pick, picture, el("p", { class: "hint" }, c.note));
+  return el("section", { class: "compare", "aria-labelledby": "compare-h" }, el("h3", { id: "compare-h" }, c.title), pick, picture, el("p", { class: "hint" }, c.note), earlier());
 }
 
 function email(report: Report, ledger: Ledger): HTMLElement {
@@ -318,6 +320,7 @@ function ending(): HTMLElement {
     left ? row(button(`See ${left.words.name.toLowerCase()}`, () => go(stepsOf(left)[0]!, [], left))) : null,
     el("p", {}, left ? "Or try another app:" : "Try another app:"),
     el("ul", {}, ...APPS.map(([ask, name, href]) => el("li", {}, el("a", { href }, ask), ` ${name}`))),
+    earlier(),
     el("p", {}, el("a", { href: `${PORTFOLIO}case-studies/queryforge/` }, "How I made QueryForge")));
 }
 

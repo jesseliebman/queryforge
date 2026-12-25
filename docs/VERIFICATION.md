@@ -1,3 +1,13 @@
+# Verification: the earlier version beside the current one (2026-12-25)
+
+- Type check: clean. Unit tests: 258 pass, 152 of them the earlier version's. Browser tests, Chrome: 117 pass, 88 of them the earlier version's.
+- The build check was made to fail three ways: the two apps swapped, the earlier one missing, and the wrong title.
+- Walked through the earlier version at 345x740 and 1440x900: who stays (TV Show, 60% to 34%), who still pays (Social Ads, 50% to 32%), then the two side by side. A typed count was answered. A typed question about profit was refused, with three that work.
+- Asked why sign-ups changed in each month from March to December. The small moves (March, April, May, June, July and September) are all "No. Leave it." October is "Maybe". August, November and December are "Yes. Look into it."
+- Looked at by eye: those screens, and both links in the current report, at both sizes.
+
+**Not checked:** real phones, a screen reader, and whether a first-time visitor understands how the two versions relate.
+
 # Verification: how it checks and explains its numbers (2026-12-25)
 
 - Type check: clean. Unit tests: 106 pass. Browser tests, Chrome: 25 pass, at 1280, 390, 345 and 320 pixels with axe.

@@ -1,6 +1,6 @@
 # Decisions (ADRs)
 
-> ADR-035 replaced the product these decisions were first written for. ADR-001 to ADR-034 describe the earlier "which players stick around" demo, which is in the git history. ADR-008 (no framework), ADR-024 (family look) and ADR-031 (a release runs every check) still apply.
+> ADR-035 replaced the product these decisions were first written for. ADR-001 to ADR-034 describe the earlier "which players stick around" demo. It runs again at `second-version/` (ADR-064). ADR-008 (no framework), ADR-024 (family look) and ADR-031 (a release runs every check) still apply.
 
 ## ADR-001: Static, client-side app
 - **Options:** (a) Python/FastAPI backend + DB, (b) Node server, (c) static app with in-browser engine.
@@ -318,3 +318,11 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 
 ## ADR-063: A phone turns the weekly table on its side
 - Up to nine columns can't fit a phone. Below 900 pixels the weeks go across the top and the measures down the side, so nothing is cut off on either copy. The file cards are tightened so a total shows its last digit. A wrong pick now answers inside the card that was pressed.
+
+## ADR-064: The earlier version is back, beside the current one
+- The version at commit efc26fa asks which channel's players stay, shows the winner flip when "stay" means still paying, and takes typed questions. The current one does none of that. Both now ship in one deploy, with the earlier one at `second-version/`.
+- Its source, tests and browser tests live in `second-version/` and share no code with the current app. Rejected: sharing the files that are still the same, because a change to the current app could then break the earlier one. The cost is a second copy of the fonts and a few small files.
+- The build stops if either app is in the wrong place. Each page is known by its title, its address and words only that app has.
+- What changed in it: its address, title and share tags, a label with a link to the current one, and the paths in its tests. Its share picture is the one it had.
+- The current app links to it at the end of a report and beside the source picture.
+- **Limit:** links shared before the change of version pointed at the front page, and still open the current app's first screen.
