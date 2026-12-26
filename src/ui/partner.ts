@@ -12,8 +12,8 @@ import { button, checkList, download, peek, row, sheetTable, title, who } from "
 export interface Box { /** Which mistake is hidden, or -1 for none. */ n: number; /** The one to hide next. */ next: number; texts: Texts; /** The file a visitor sent back last. */ picked: string; caught: boolean }
 
 export const TASK = "Three files landed. One is wrong.";
-/** The files that land, by name. The first screen lists them too. */
-export const landedFiles = (files: FileTable[]) => [{ name: QUERY, label: "Our own numbers", file: "results.csv", format: "CSV" }, ...files.map((t) => ({ name: t.name, label: t.label, file: t.file.name, format: t.file.format.toUpperCase() }))];
+/** The files that land, by name. */
+const landedFiles = (files: FileTable[]) => [{ name: QUERY, label: "Our own numbers", file: "results.csv", format: "CSV" }, ...files.map((t) => ({ name: t.name, label: t.label, file: t.file.name, format: t.file.format.toUpperCase() }))];
 export function filesScreen(o: { launch: Launch; files: FileTable[]; run: Run; box: Box; problem: string; say: (t: string) => void; /** Lands the files again, right or with a mistake. Nothing comes back if the visitor has moved on. */ land: (n: number) => Promise<Box | null>; changed: () => void }): Child[] {
   const { launch } = o, out = el("div", {});
   const landed = landedFiles(o.files);

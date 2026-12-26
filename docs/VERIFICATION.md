@@ -1,3 +1,12 @@
+# Verification: one path, four steps (2026-12-26)
+
+- Type check: clean. Unit tests: 268 pass. Browser tests, Chrome: 129 pass, 88 of them the earlier version's, at 1440, 1280, 390, 345 and 320 pixels with axe.
+- At 345 pixels wide the first screen went from 1,915 to 1,084 pixels tall and from 246 to 147 words. The report, reached by going through the steps, is 2,059 pixels tall.
+- Looked at by eye at 345x740 and 1440x900: all four steps, the run page in each of its states with a bad file among them, the partner pilot, the source screen and "Which players stay?" That caught the "Hand the file back" button sitting behind the bottom bar on a phone. It's fixed and tested.
+- Tests that changed: the six steps are four, the pilot and "Which players stay?" are reached from the end of the report, and the first screen has fewer things to Tab through. No check was dropped.
+
+**Not checked:** Firefox and WebKit, real phones, a screen reader, and whether a first-time visitor finds it simpler.
+
 # Verification: "Which players stay?" in the app (2026-12-25)
 
 - Type check: clean. Unit tests: 268 pass. Browser tests, Chrome: 127 pass, 88 of them the earlier version's.

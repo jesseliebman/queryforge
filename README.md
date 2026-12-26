@@ -8,20 +8,13 @@ A made-up company, Moosetail Media, is about to release a game. Its website sees
 
 Demo: https://jesseliebman.github.io/queryforge/
 
-## The first screen
-It opens on the answer: one store gets the most clicks, another gets the most pre-orders. Ask which ad sold the most pre-orders and it says this data can't answer that. Ask which source brings people to a store and the one with the most clicks comes last per click. Beside it is the partner pilot's task: three files landed, and one is wrong.
-
-Below that is a third question, "Which players stay?"
-
-"See how it was built" opens the six steps.
-
-## The six steps
-1. **Ask.** Which stores are people heading to?
+## Four steps
+1. **Answer.** One store gets the most clicks, another gets the most pre-orders. Ask which ad sold the most pre-orders and it says this data can't answer that.
 2. **Connect.** What joins exactly, what only lines up in total, and what can't be connected.
-3. **Copy.** Every query in one paste, checked before it's handed over.
-4. **Run.** A person copies the queries, pastes them into the SQL tool, runs them and downloads the result. Here one press does all four and shows each one. You can also use the SQL tool yourself.
-5. **Check.** The file is recognized by the stamp inside it, then checked. A failed check stops the report.
-6. **Report.** Press any number to see its formula, source and SQL. The email, extra questions and the build brief are under "More from this run".
+3. **Run.** The whole of making it, on one page. The queries are written and checked. One press copies them, pastes them into the SQL tool, runs them and downloads the result, and shows each one. Then you hand the file back, and it's recognized by the stamp inside it and checked. A failed check stops the report. You can also read the SQL, use the SQL tool yourself, or try to break it.
+4. **Report.** Press any number to see its formula, source and SQL. The email, extra questions and the build brief are under "More from this run".
+
+The report ends with two more things to try: the partner pilot, and "Which players stay?"
 
 The game's report also asks which source brings people to a store, and counts it three ways. The one with the most clicks comes last per click. A lead that luck could explain is called too close.
 
@@ -32,7 +25,7 @@ The ads team has its own version, with spend. An ad is called cheapest only if i
 **The build brief** is for when people keep asking: who it's for, what it decides and what is still to be decided, then the sources, joins, rules, checks, definitions and SQL a team would need to automate it.
 
 ## The partner pilot
-A second, shorter demo with its own question: **what can we send the partner?** It has two steps.
+A second, shorter demo, offered at the end of the report, with its own question: **what can we send the partner?** It has two steps.
 1. **Files.** A partner's PDF, a website CSV and a query result land together, and one is wrong. You pick the one to send back. There are three mistakes to find: two you can see and one you can't.
 2. **Send.** One page, two readers. A switch shows what the partner sees and what we see, with everything that stays inside in yellow. Only the partner's copy can be sent.
 
@@ -41,7 +34,7 @@ A second, shorter demo with its own question: **what can we send the partner?** 
 - **A drilldown** filters by date, channel and row. Every number still opens its formula and source.
 - **What carries over** is shown once the files pass: the same process as the game, with different sources and readers.
 
-"Try to break it" on steps 3 and 5 of the game lets a visitor hand over something wrong: a missing column, last week's file, data that stops a day early, a half download or a day with two extra zeros. The pilot hides a day missing, last week's file or a wrong total. The ordinary checks catch each one. The extra zeros only warn, because a strange day can be true.
+"Try to break it" on the Run step lets a visitor hand over something wrong: a missing column, last week's file, data that stops a day early, a half download or a day with two extra zeros. The pilot hides a day missing, last week's file or a wrong total. The ordinary checks catch each one. The extra zeros only warn, because a strange day can be true.
 
 ## Which players stay?
 A third question, on its own screen, about another of Moosetail's made-up games. Players who came from the TV show keep playing. Players who came from social ads keep paying. Take out the passes that were paid up front and the TV show leads on both.
@@ -76,7 +69,7 @@ npm run build      # static site in dist/
 ```
 src/core/       no page code: inbox (the files that land), connect, build (check and bundle SQL), desk (SQLite), csv, pdf, files, intake, ledger, share (inside-only check), brief, trials (bad inputs on purpose)
 src/launches/   one file per launch: its sources, queries, math and words, plus its made-up data
-src/ui/         the six steps, vanilla TypeScript
+src/ui/         the four steps, vanilla TypeScript
 tests/  e2e/    unit and real-browser tests
 src/players/    "Which players stay?": the made-up players, reading a typed question, and the rules
 second-version/ the earlier version: its own screens, tests and browser tests, on the rules in src/players/

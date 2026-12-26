@@ -91,5 +91,5 @@ export interface Kit {
   /** The first one is the report. */
   outputs: Output[];
   plan: Plan;
-  words: { name: string; /** What the first screen is looking at, in a line. */ answer?: string; question: string; problem: string; connect: string; emailSubject: string; emailUnknown: string };
+  words: { name: string; /** What the first screen is looking at, in a line. */ answer?: string; question: string; /** What a visitor is asked to do about it. */ problem?: string; connect: string; emailSubject: string; emailUnknown: string };
 }

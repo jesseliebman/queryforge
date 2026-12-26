@@ -48,9 +48,9 @@ U: unit test. E: real-browser test.
 | EZ-03 | A follow-up is one press: it's run, checked and open in the report | E |
 | EZ-05 | Every version of a report has a tab from the start. The build brief is under "More from this run" | E |
 | EZ-04 | The report ends. The other launch is offered until it's been seen, then only the other apps, with the case study in the bottom bar | E |
-| WH-01 | The Ask step says what goes in, what comes out and why it's hard | E |
+| WH-01 | The first screen says who counts what, and what the app does | E |
 | WH-02 | Each step says whether AI, a rule or a person acts. AI's part is always said to be done ahead of time | E |
-| WH-03 | Once the pilot's files pass, it shows what it shares with the game launch and what changed. It doesn't repeat the six steps | E |
+| WH-03 | Once the pilot's files pass, it shows what it shares with the game launch and what changed. It doesn't repeat the game's steps | E |
 | CK-01 | A newer version that takes the credit away counts in both credit queries. An assist beside a credited row doesn't take the credit, and the old form of the query is stopped | U |
 | CK-02 | A store's day outside its own usual range warns without stopping, names the store, day, number and range in the check and under the headline, and says who leads without it. The normal data doesn't trip it | U, E |
 | CK-03 | The pilot's headline is the three-week change, worked out from the data and held to the luck rule. It says how much the newest players could matter | U, E |
@@ -62,15 +62,20 @@ U: unit test. E: real-browser test.
 | EV-01 | The current app is at the front and the earlier version is in `second-version/`. The build stops if not | Build check |
 | EV-02 | The earlier version has its own address, title and share tags, and every screen says it's an earlier version and links to "Which players stay?" in the current one | U, E |
 | EV-03 | Nothing in the current app links to the earlier version. A report's end links to "Which players stay?" instead, and Back returns | E |
-| ST-01 | "Which players stay?" is on the first screen. It shows one leader on playing, another on paying, and the first again without the prepaid passes. Every number opens its working and SQL | U, E |
+| ST-01 | "Which players stay?" is offered at the end of the report. It shows one leader on playing, another on paying, and the first again without the prepaid passes. Every number opens its working and SQL | U, E |
 | ST-02 | A typed question is answered, asked about or refused with a reason and questions that work. It never says why something happened. A group that's too small gets no number | U, E |
 | ST-03 | The question and the meaning picked are in the address, so Back, reload and a link work, and the page says so | U, E |
 | FS-01 | The first screen shows the answer with no presses. Both stores are in both pictures, each keeps its color, and every number can be pressed, at 1440, 390, 345 and 320 pixels | E |
 | FS-02 | "Which ad sold the most pre-orders?" is refused on the first screen, with the reason | E |
-| FS-03 | One press from the answer shows that the source with the most link clicks comes last per click, with that bar in view | E |
-| FS-04 | The partner pilot is on the first screen as a task | E |
+| FS-03 | The source question has its own address, and is a finding in the report. It opens showing that the source with the most link clicks comes last per click, with that bar in view | E |
+| FS-04 | The partner pilot is offered at the end of the report as a task | E |
 | FS-05 | One press copies, pastes, runs and downloads, and shows each with who does it. The file still has to be handed over. The SQL tool can still be used by hand | E |
 | FS-06 | At 345 pixels the closed report is under 2,200 pixels tall. The email, extra questions and build brief are behind "More from this run" | E |
 | FS-07 | Every place has its own address. Back, reload and a link work at each one, and old links open something sensible | U, E |
 | FS-08 | Back and Next stay in one place, and the steps stay in view on a phone | E |
-| FS-09 | A visitor's broken file never changes the answer on the first screen. "See how it was built" starts a new run | E |
+| FS-09 | A visitor's broken file never changes the answer on the first screen. "See how it was built", on a report opened from a link, starts a new run | E |
+| FO-01 | The store report is four named steps: Answer, Connect, Run, Report. Links to the old six open the step that does that work now | U, E |
+| FO-02 | The first screen has one idea. Four numbers and the refusal are all there is to press, besides the frame | E |
+| FO-03 | The queries, the run and the checks are one page. Each press replaces what the last one showed, and the next thing to press is on the screen and not behind the bar at 345 pixels | E |
+| FO-04 | At 345 pixels, each step before the report opens with 170 words or fewer, the frame included, and is under two phone screens tall | E |
+| FO-05 | A bad file with no run behind it still leaves a way on | E |

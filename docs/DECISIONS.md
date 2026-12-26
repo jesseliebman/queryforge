@@ -361,3 +361,22 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 - The earlier version stays at its address so shared links work, and its label now leads to the new screen.
 - The next button on this screen goes to the partner pilot. The six steps show how the store report was made, not this.
 - **Limit:** this screen has a card, a form and answers of its own, so the first screen is longer on a phone.
+
+## ADR-071: One path, four steps
+- Jesse said QueryForge had become more complicated than the other two apps, above all on a phone. It had three demos on its first screen and six steps behind it. The portfolio's rule is four steps or fewer, and one idea on a screen.
+- The steps are now Answer, Connect, Run and Report. The answer is step one, not a screen before the steps. "Ask" is gone, because the first screen already asks the question and holds the refusal.
+- The first screen has the answer and nothing else to choose. It went from 1,915 to 1,084 pixels tall at 345 wide, and from 246 to 147 words. This replaces the parts of ADR-065, ADR-067 and ADR-070 that put the pilot, the source question and "Which players stay?" there.
+- **Cost:** somebody who leaves before the end of the report won't know the partner pilot or "Which players stay?" is there. The links to both still work.
+- On a phone the steps show their names, like Capability Atlas, and not numbers.
+
+## ADR-072: Making it is one page
+- Jesse likes seeing how it works, and asked for those steps on one page, the way ProductFoundry reads a screenshot and then checks it. Copy, Run and Check are now one step. The page shows the queries, then the run, then what the checks found.
+- Two presses are kept. Handing the file back is still its own press (ADR-066), because that's when the checks start.
+- The SQL, the SQL tool and "Try to break it" are one line each. Nothing they did is gone.
+- Rejected: hiding the making behind a line on the report. It's what the product does.
+- **Cost:** the queries are off the screen once they've run. "See the SQL" still opens them.
+
+## ADR-073: The pilot comes after the report, not inside it
+- Rejected: moving "Three files landed. One is wrong." and the partner's copy into the store report. Nobody outside the company gets that report. The nearest thing to a partner is a store, and its copy would hold the other stores' numbers.
+- So the pilot keeps its own data and two steps, and the report ends by offering it.
+- **Cost:** there are still two made-up launches to understand, but never both at once.

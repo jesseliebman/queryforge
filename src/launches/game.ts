@@ -392,7 +392,6 @@ export const game: Kit = {
   },
   words: {
     name: "The game launch", answer: "Both sell the same game. Our website counts the clicks. The stores count the pre-orders.", question: "Which stores are people heading to?",
-    problem: "Our website sees who clicks through to a store to pre-order the game. The stores report what they sold. Nobody can match the two. QueryForge works out what still lines up, then builds a checked report.",
     connect: "Clicks and pre-orders never meet.", emailSubject: "Pre-order update", emailUnknown: "which of our clicks turned into pre-orders. The stores don't share that.",
   },
 };
