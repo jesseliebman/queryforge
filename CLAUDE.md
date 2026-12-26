@@ -38,6 +38,7 @@ To test the `dist/` you already built: `E2E_PREBUILT=1 npm run e2e`.
 
 ## Keep these
 A change that weakens one of these needs Jesse's say.
+- One version. A new idea is a path in this app, never a second app beside it.
 - "What this report can't tell you."
 - Numbers you can press.
 - The AI / rule / person labels.

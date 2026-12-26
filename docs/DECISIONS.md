@@ -1,6 +1,6 @@
 # Decisions (ADRs)
 
-> ADR-035 replaced the product these decisions were first written for. ADR-001 to ADR-034 describe the earlier "which players stick around" demo. It runs again at `second-version/` (ADR-064). ADR-008 (no framework), ADR-024 (family look) and ADR-031 (a release runs every check) still apply.
+> ADR-035 replaced the product these decisions were first written for. ADR-001 to ADR-034 describe the earlier "which players stick around" demo. Its question is now one screen in this app (ADR-070), and it no longer runs by itself (ADR-071). ADR-008 (no framework), ADR-024 (family look) and ADR-031 (a release runs every check) still apply.
 
 ## ADR-001: Static, client-side app
 - **Options:** (a) Python/FastAPI backend + DB, (b) Node server, (c) static app with in-browser engine.
@@ -361,3 +361,9 @@ LLM planner; multiple datasets and a real dataset-selection step; cost and payba
 - The earlier version stays at its address so shared links work, and its label now leads to the new screen.
 - The next button on this screen goes to the partner pilot. The six steps show how the store report was made, not this.
 - **Limit:** this screen has a card, a form and answers of its own, so the first screen is longer on a phone.
+
+## ADR-071: One version
+- The app at `second-version/` is gone. This replaces ADR-064 and the last line of ADR-070. "Which players stay?" already asks its question and takes typed ones, so the older app was the same thing twice with different screens, and the author found that confusing.
+- Its address opens that screen, and a question in an old link comes along.
+- Rejected: leaving it up with no links to it. The case study still sent people there.
+- The cost: its record of how an answer was made, its month by month picture and its cost calculator are no longer online. The rules behind them stay in `src/players/`, with their tests. Its screen tests went with it, and the code is in git at `ee369ea`.

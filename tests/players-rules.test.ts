@@ -1,23 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { AUDIT_VERSION, auditToMarkdown, buildCausalAudit, buildResultAudit, replayAudit } from "../../src/players/audit";
-import { buildBrief } from "../../src/players/brief";
-import { buildExecutive, cohortComposition } from "../../src/players/executive";
-import { blockedReason } from "../../src/players/frame";
-import { bothMeasures, compareMeanings, withoutPasses } from "../../src/players/compare";
-import { costPerKept, MOST, readCost } from "../../src/players/cost";
-import { nearestCauseQuestions } from "../../src/players/nearest";
-import { analyzeCausal, chanceRange, monthlyPicture, monthVerdict } from "../../src/players/causal";
-import { AS_OF, DEFAULT_SEED, daysUntilAsOf, generatePlayers } from "../../src/players/data";
-import { runQuery, wilson } from "../../src/players/execute";
-import { RuleBasedPlanner, type PlanResult } from "../../src/players/planner";
-import { say } from "../../src/players/format";
-import { loadRegistry, registry } from "../../src/players/registry";
-import { buildSql } from "../../src/players/sql";
-import { hasFailure, validateResult, validateSpec } from "../../src/players/validate";
-import type { QuerySpec, RawRegistry, Row } from "../../src/players/types";
-import raw from "../../src/players/metrics.json";
-import { EXAMPLES, PAYING_WITHOUT_PASSES, STILL_PAYING, STILL_PLAYING } from "../src/ui/examples";
-import { decodeRoute, encodeRoute, type Route } from "../src/ui/route";
+import { AUDIT_VERSION, auditToMarkdown, buildCausalAudit, buildResultAudit, replayAudit } from "../src/players/audit";
+import { buildBrief } from "../src/players/brief";
+import { buildExecutive, cohortComposition } from "../src/players/executive";
+import { blockedReason } from "../src/players/frame";
+import { bothMeasures, compareMeanings, withoutPasses } from "../src/players/compare";
+import { costPerKept, MOST, readCost } from "../src/players/cost";
+import { nearestCauseQuestions } from "../src/players/nearest";
+import { analyzeCausal, chanceRange, monthlyPicture, monthVerdict } from "../src/players/causal";
+import { AS_OF, DEFAULT_SEED, daysUntilAsOf, generatePlayers } from "../src/players/data";
+import { runQuery, wilson } from "../src/players/execute";
+import { RuleBasedPlanner, type PlanResult } from "../src/players/planner";
+import { say } from "../src/players/format";
+import { loadRegistry, registry } from "../src/players/registry";
+import { buildSql } from "../src/players/sql";
+import { hasFailure, validateResult, validateSpec } from "../src/players/validate";
+import type { QuerySpec, RawRegistry, Row } from "../src/players/types";
+import raw from "../src/players/metrics.json";
+import { EXAMPLES, PAYING_WITHOUT_PASSES, STILL_PAYING, STILL_PLAYING } from "./examples";
 
 const rows = generatePlayers();
 const spec = (p: Partial<QuerySpec>): QuerySpec => ({ metrics: ["players_signed_up"], dimensions: [], filters: [], ...p });
@@ -1274,29 +1273,6 @@ describe("AC-86, AC-91 refusals lead somewhere", () => {
       expect(p.status, q).toBe("refused");
       if (p.status === "refused") expectAllRun(q, p.suggestions);
     }
-  });
-});
-
-describe("AC-87 one address per screen", () => {
-  it("reads back exactly what it wrote", () => {
-    const routes: Route[] = [
-      { kind: "question", question: "Which channels bring customers who stick around?" },
-      { kind: "question", question: 'Who stays & pays = 100% #1 + "é"?', meaning: "retention_d90" },
-      { kind: "question", question: "Paid at day 90 by player type", without: ["plan"] },
-      { kind: "manual", metrics: ["retention_d30", "retention_d90"], by: ["channel", "plan"], only: { dimension: "platform", value: "iOS" }, draft: true },
-      { kind: "manual", metrics: [], by: [] },
-    ];
-    for (const r of routes) expect(decodeRoute(encodeRoute(r))).toEqual(r);
-    expect(encodeRoute({ kind: "start" })).toBe("");
-  });
-  it("keeps the prepaid-pass switch in the address, and refuses any other value for it (AC-102)", () => {
-    const r: Route = { kind: "question", question: STILL_PAYING, freeOnly: true };
-    expect(encodeRoute(r)).toContain("passes=out");
-    expect(decodeRoute(encodeRoute(r))).toEqual(r);
-    for (const bad of ["#q=x&passes=in", "#q=x&passes=", "#metrics=retention_d90&passes=out"]) expect(decodeRoute(bad)).toEqual({ kind: "start" });
-  });
-  it("treats anything damaged or unknown as the start screen", () => {
-    for (const h of ["", "#", "#main", "#q=", "#q=%E0%A4%A", "#q=a&q=b", "#q=a&nope=1", "#nope", "#q=a&draft=yes", "#q=" + "a".repeat(201), "#%%%"]) expect(decodeRoute(h), h).toEqual({ kind: "start" });
   });
 });
 

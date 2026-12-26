@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { answer, flip } from "../src/players/answer";
-import { EXAMPLES } from "../second-version/src/ui/examples";
+import { EXAMPLES } from "./examples";
 
 describe("ST-01 the winner changes with what \"stay\" means", () => {
   const f = flip(), texts = (p: { rows: { name: string; stat?: { text: string } }[] }) => p.rows.map((r) => `${r.name} ${r.stat?.text}`);
@@ -23,7 +23,7 @@ describe("ST-01 the winner changes with what \"stay\" means", () => {
 });
 
 describe("ST-02 a typed question is answered, asked about or refused", () => {
-  it("does the same as the earlier version for each of its examples, and never answers why", () => {
+  it("gives each example the kind of reply it should get, and never answers why", () => {
     const KIND = { clarify: "choose", clean: "answer", warning: "answer", blocked: "no", refused: "no", causal: "no" } as const;
     for (const e of EXAMPLES) expect(answer(e.question).kind, e.question).toBe(KIND[e.expect]);
   });

@@ -59,9 +59,9 @@ U: unit test. E: real-browser test.
 | CK-06 | The build brief says who it's for and what it decides. Anything undecided says so, and who should decide | U |
 | CK-07 | The email check reads spelled-out amounts and plain cause words, and says what it can't catch | U, E |
 | CK-08 | At 345 and 320 pixels every number in the pilot's file cards and weekly tables shows whole, and a wrong pick answers beside the card that was pressed | E |
-| EV-01 | The current app is at the front and the earlier version is in `second-version/`. The build stops if not | Build check |
-| EV-02 | The earlier version has its own address, title and share tags, and every screen says it's an earlier version and links to "Which players stay?" in the current one | U, E |
-| EV-03 | Nothing in the current app links to the earlier version. A report's end links to "Which players stay?" instead, and Back returns | E |
+| EV-01 | There is one app, at the front. The build stops if it isn't there, or if the old address holds an app | Build check |
+| EV-02 | An old link opens "Which players stay?", with the question it held | E |
+| EV-03 | A report's end links to "Which players stay?", and Back returns. Nothing links to another version | E |
 | ST-01 | "Which players stay?" is on the first screen. It shows one leader on playing, another on paying, and the first again without the prepaid passes. Every number opens its working and SQL | U, E |
 | ST-02 | A typed question is answered, asked about or refused with a reason and questions that work. It never says why something happened. A group that's too small gets no number | U, E |
 | ST-03 | The question and the meaning picked are in the address, so Back, reload and a link work, and the page says so | U, E |

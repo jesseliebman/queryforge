@@ -694,3 +694,15 @@ for (const width of [1280, 320]) test(`the report's end leads to who stays, and 
   await expect(page.locator(".cannot")).toContainText("What this report can't tell you");
   await expect(page.locator("a[href*='second-version']")).toHaveCount(0);
 });
+
+for (const [old, to, heading] of [
+  ["", "#step=stay", "TV Show players keep playing. Social Ads players keep paying."],
+  ["#q=How%20many%20players%20signed%20up%20by%20month%3F", "#step=stay&q=How%20many%20players%20signed%20up%20by%20month%3F", /./],
+  ["#metrics=retention_d90&by=channel", "#step=stay", "TV Show players keep playing. Social Ads players keep paying."],
+] as const)
+  test(`an old link opens the same question in the one version there is: ${old || "no question"}`, async ({ page }) => {
+    await page.goto(`/second-version/${old}`);
+    await expect(h2(page)).toHaveText(heading);
+    expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe(`/${to}`);
+    if (to.includes("&q=")) await expect(page.locator(".asked")).toContainText("How many players signed up by month?");
+  });

@@ -48,8 +48,6 @@ A third question, on its own screen, about another of Moosetail's made-up games.
 
 You can also type your own question. If a word like "stay" has more than one meaning, it asks which you mean. If the data can't answer, it says why and offers questions that work. Rules read the question, not AI.
 
-An earlier version of QueryForge was built around this question. It isn't linked from the demo any more, but its address still works, so old links do too: https://jesseliebman.github.io/queryforge/second-version/
-
 ## What is real and what is simulated
 | Part | Status |
 |---|---|
@@ -66,8 +64,7 @@ Node 22 or later:
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run dev:second-version   # the earlier version
-npm test           # unit tests, both versions
+npm test           # unit tests
 npm run e2e        # real-browser tests of the production build
 npm run build      # static site in dist/
 ```
@@ -79,7 +76,6 @@ src/launches/   one file per launch: its sources, queries, math and words, plus 
 src/ui/         the six steps, vanilla TypeScript
 tests/  e2e/    unit and real-browser tests
 src/players/    "Which players stay?": the made-up players, reading a typed question, and the rules
-second-version/ the earlier version: its own screens, tests and browser tests, on the rules in src/players/
 scripts/        the build check and the share picture
 docs/           acceptance criteria, architecture, decisions, verification
 ```

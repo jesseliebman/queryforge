@@ -15,15 +15,12 @@ const PORT = 4175;
 const SITE = `http://127.0.0.1:${PORT}/`;
 const serve = `npx vite preview --port ${PORT} --strictPort --host 127.0.0.1`;
 export default defineConfig({
-  // One build, two apps: the current one at the front, and the earlier one in its own folder.
-  projects: [
-    { name: "current", testDir: "e2e", use: { baseURL: SITE } },
-    { name: "earlier version", testDir: "second-version/e2e", use: { baseURL: `${SITE}second-version/` } },
-  ],
+  testDir: "e2e",
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
+    baseURL: SITE,
     ...(browserName ? { browserName } : { channel: process.env.E2E_CHANNEL ?? "chrome" }),
     trace: "retain-on-failure",
   },

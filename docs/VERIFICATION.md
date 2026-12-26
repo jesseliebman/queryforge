@@ -1,3 +1,11 @@
+# Verification: one version (2026-12-26)
+
+- Type check: clean. Unit tests: 239 pass. Browser tests, Chrome: 42 pass.
+- The counts are lower because the older app's screens and their tests are gone. The tests of the rules it shared are kept, in `tests/players-rules.test.ts`.
+- No screen in the app changed. An old address was tested with no question, with a question, and with settings the app no longer has.
+
+**Not checked:** Firefox and WebKit, real phones, a screen reader.
+
 # Verification: "Which players stay?" in the app (2026-12-25)
 
 - Type check: clean. Unit tests: 268 pass. Browser tests, Chrome: 127 pass, 88 of them the earlier version's.

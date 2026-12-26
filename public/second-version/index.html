@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>QueryForge</title>
+    <link rel="canonical" href="https://jesseliebman.github.io/queryforge/" />
+    <!-- There is one version now. Old links open "Which players stay?" in it, with the question they held. -->
+    <script>
+      var old = new URLSearchParams(location.hash.slice(1)), to = "../#step=stay";
+      if (old.get("q")) to += "&q=" + encodeURIComponent(old.get("q")) + (old.get("meaning") ? "&meaning=" + encodeURIComponent(old.get("meaning")) : "");
+      location.replace(to);
+    </script>
+  </head>
+  <body><p>This page moved. <a href="../#step=stay">Open "Which players stay?" in QueryForge</a></p></body>
+</html>
