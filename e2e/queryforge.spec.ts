@@ -87,6 +87,9 @@ for (const width of [1280, 390, 320]) test(`the whole launch at ${width}px, with
   await expect(h2(page)).toHaveText("The file passed.");
   await expect(page.locator(".passed li")).toHaveCount(8);
   await expect(page.locator(".check.pass")).toHaveCount(8);
+  // What the checks can't catch is said without opening anything.
+  await expect(page.locator(".limit")).toBeVisible();
+  await expect(page.locator(".limit")).toHaveText("A store that counts wrong every day can still pass, and change the winner.");
   await found(page);
   await doers("A rule");
   await look();
@@ -294,11 +297,16 @@ for (const width of [1280, 390, 320]) test(`the partner pilot: catch the wrong f
   await press(page, "Send this to Skyhoof");
   await page.getByRole("radio", { name: "How long people play" }).check();
   await page.locator("#email").fill(`We spent ${said}.`);
-  await expect(page.locator(".verdict")).toHaveText(`Not for Skyhoof: ${said} (ad spend)`);
+  await expect(page.locator(".verdict")).toHaveText(`Not for Skyhoof: ${said} (ad spend), we spent (ad spend)`);
   // And it can't be copied until it's taken out.
   await press(page, "Copy the email");
   await expect(page.locator(".email")).toContainText("Not copied. Take out what isn't for Skyhoof first.");
   await audit(page); await fits(page);
+  // Nor can talk of it without a number.
+  await page.locator("#email").fill("Our ad budget went up.");
+  await expect(page.locator(".verdict")).toHaveText("Not for Skyhoof: ad budget (ad spend)");
+  await press(page, "Copy the email");
+  await expect(page.locator(".email")).toContainText("Not copied. Take out what isn't for Skyhoof first.");
   await page.locator("#email").fill("Hi all.");
   await expect(page.locator(".email")).not.toContainText("Not copied.");
   // Switching launches never carries a file or a report across.
@@ -778,7 +786,7 @@ test("four steps, short enough for a phone, each named, and every press shows wh
   await expect(names).toHaveText(["Answer", "Connect", "Run", "Report"]);
   for (const n of await names.all()) await expect(n).toBeInViewport({ ratio: 1 });
   // Each step fits one phone screen with nothing to scroll. The report has its own limit.
-  const short = async () => { const [w, h] = await page.evaluate(() => [document.body.innerText.split(/\s+/).filter(Boolean).length, document.documentElement.scrollHeight]); expect(w).toBeLessThanOrEqual(110); expect(h).toBeLessThanOrEqual(740); };
+  const short = async (words = 110) => { const [w, h] = await page.evaluate(() => [document.body.innerText.split(/\s+/).filter(Boolean).length, document.documentElement.scrollHeight]); expect(w).toBeLessThanOrEqual(words); expect(h).toBeLessThanOrEqual(740); };
   await short();
   await press(page, "See what connects");
   await expect(h2(page)).toHaveText(/never meet/);
@@ -795,7 +803,9 @@ test("four steps, short enough for a phone, each named, and every press shows wh
   await passed(page);
   await clear(h2(page));
   await clear(page.locator(".passed"));
-  await short();
+  await clear(page.locator(".limit"));
+  // This step also says what the checks can't catch.
+  await short(125);
 });
 
 test("a bad file with no run behind it still leaves a way on", async ({ page }) => {

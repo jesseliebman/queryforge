@@ -36,6 +36,12 @@ const launch: Launch = {
     },
     {
       name: "level_spend", label: "Ad spend", grain: "One total per campaign and day", from: "The ad platforms, loaded daily", internal: `Our ad budget isn't ${PARTNER}'s to see.`,
+      talk: [
+        /(?:\b(?:ads?|advertising|marketing|media|campaign) )?(?<!\byour (?:\w+ )?)\bbudgets?\b/gi,
+        /\b(?:ads?|advertising|marketing|media|campaign) (?:spend(?:ing)?|costs?|money|dollars)\b/gi,
+        /\b(?:spen[dt]|spends|spending|pay|pays|paying|paid|put|putting|invest(?:s|ed|ing)?|money|dollars) (?:[\w$,.%']+ ){0,4}?(?:on|for|into|in|behind) (?:\w+ ){0,2}?(?:ads?|advertising|marketing)\b/gi,
+        /\bwe(?:['’](?:re|ve|ll)| are| have| will)? (?:\w+ )?(?:spent|spend|spending)\b(?! (?:(?!last|this|next|every|each|per)\w+ ){0,4}?(?:time|minutes?|hours?|days?|weeks?)\b)/gi,
+      ],
       columns: [{ name: "spend_day", type: "TEXT", means: "day", about: "Day, as the platform counts it" }, { name: "campaign", type: "TEXT", means: "campaign", about: "Campaign name" }, { name: "spend", type: "INTEGER", about: "Dollars" }],
       rules: [{ pattern: /spend_day\s+BETWEEN/i, why: "filter on spend_day." }],
     },

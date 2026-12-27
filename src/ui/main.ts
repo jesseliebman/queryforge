@@ -9,10 +9,10 @@ import { type FileIn, type FileTable, filesFor, makeFile, recognize, takeFile } 
 import { type Intake, intake } from "../core/intake";
 import { type Ledger, strays, whole } from "../core/ledger";
 import { land, MISTAKES } from "../core/inbox";
-import { isPrivate, privateIn, sourcesOf } from "../core/share";
+import { isPrivate, privateIn, privateTalk, sourcesOf } from "../core/share";
 import { badColumn, halfFile, lastWeek, lateSource, oddDay } from "../core/trials";
 import type { Check, Choice, Compare, Kit, Launch, Meaning, Output, Report, Results } from "../core/types";
-import { BLIND, causes, draftEmail } from "../core/email";
+import { BLIND, blindTo, causes, draftEmail } from "../core/email";
 import { KITS } from "../launches";
 import { type Child, el, mini } from "./dom";
 import { drillView, gridTable, type Num } from "./drill";
@@ -199,6 +199,7 @@ function runStep(): Child[] {
       stopped ? wayOut("btn") : h.ready ? (state.tried ? wayOut("btn secondary") : "")
         : any ? el("p", { class: "hint" }, `Still waiting for ${waiting.join(" and ")}.`) : sheet ? el("p", { class: "hint" }, "The real tool watches for the download. A web page can't, so you hand it over.") : "",
       passes ? el("ul", { class: "queries passed" }, ...passed.map((c) => el("li", {}, el("span", { class: "tick", "aria-hidden": "true" }, "✓"), c.label))) : "",
+      passes && route.kit.words.limit ? el("p", { class: "limit" }, route.kit.words.limit) : "",
       passed.length ? el("details", { class: "more" }, el("summary", {}, passes ? "What each check found" : `${passed.length} ${passed.length === 1 ? "check" : "checks"} passed`), checkList(passed), many ? null : needs) : "");
     if (many || !passed.length) out.before(needs);
     hand.hidden = !start && !!state.file && state.asWritten;
@@ -352,23 +353,26 @@ function email(report: Report, ledger: Ledger, /** Its line already names it. */
     const text = el("textarea", { id: "email", rows: "13" });
     text.value = `Subject: ${subject}\n\n${body}`;
     const verdict = el("p", { class: "verdict", role: "status" });
-    const inside = () => (launch.partner ? privateIn(launch, text.value, ledger) : []);
+    const inside = () => (launch.partner ? [
+      ...privateIn(launch, text.value, ledger).map((e) => ({ said: e.text, source: sourcesOf(launch, e).find((t) => t.internal)! })),
+      ...privateTalk(launch, text.value),
+    ] : []);
     const test = () => {
       const bad = strays(text.value, ledger, allowed);
       const kept = inside();
-      const claims = causes(text.value), said = [kept.length ? `Not for ${launch.partner}: ${kept.map((e) => `${e.text} (${sourcesOf(launch, e).find((t) => t.internal)!.label.toLowerCase()})`).join(", ")}` : "", bad.length ? `Not in the report: ${bad.join(", ")}` : "", claims.length ? `The report can't show why something happened. Check: ${claims.join(", ")}` : ""].filter(Boolean);
+      const claims = causes(text.value), said = [kept.length ? `Not for ${launch.partner}: ${kept.map((k) => `${k.said} (${k.source.label.toLowerCase()})`).join(", ")}` : "", bad.length ? `Not in the report: ${bad.join(", ")}` : "", claims.length ? `The report can't show why something happened. Check: ${claims.join(", ")}` : ""].filter(Boolean);
       verdict.className = `verdict ${said.length ? "bad" : "good"}`;
       verdict.textContent = said.join(". ") || "Every number here is in the report.";
     };
     const copied = el("span", { class: "hint", role: "status" });
     text.addEventListener("input", () => { copied.textContent = ""; test(); });
     test();
-    // The same rule as the page: a number that stays inside stops it. Anything else is only a warning.
+    // The same rule as the page: anything that stays inside stops it. Anything else is only a warning.
     const copy = () => {
       if (inside().length) { copied.textContent = `Not copied. Take out what isn't for ${launch.partner} first.`; return; }
       void navigator.clipboard.writeText(text.value).then(() => { copied.textContent = "Copied."; }, () => { text.select(); copied.textContent = "Select and copy it yourself. Your browser didn't allow it."; });
     };
-    out.replaceChildren(el("label", { for: "email" }, "Change anything you like."), text, verdict, el("p", { class: "hint" }, BLIND),
+    out.replaceChildren(el("label", { for: "email" }, "Change anything you like."), text, verdict, el("p", { class: "hint" }, [BLIND, ...(launch.partner ? launch.tables.filter((t) => t.talk).map((t) => blindTo(t.label.toLowerCase())) : [])].join(" ")),
       row(button("Copy the email", copy, "btn secondary"), copied),
       el("p", { class: "hint" }, "Nothing is sent from here."));
   };
