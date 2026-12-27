@@ -1,0 +1,37 @@
+name: Cross-browser
+# Firefox and WebKit, the engine Safari is built on. Separate from CI on purpose: a failure shows, but it isn't a required check.
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    name: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Browser version
+        run: node -e "const p=require('@playwright/test');p[process.argv[1]].launch().then(async b=>{console.log(process.argv[1],b.version(),'Playwright',require('@playwright/test/package.json').version);await b.close()})" ${{ matrix.browser }}
+      - run: npm run e2e -- --trace off
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

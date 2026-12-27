@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.env
+.env.*
+*.log
+.DS_Store
+
+playwright-report/
+test-results/
+
+# Everything here is public. The only documents are the ones named below.
+*.md
+!/README.md
+*.docx
+*.pdf
+.claude/
+notes/
+private*

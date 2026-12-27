@@ -1,0 +1,36 @@
+/* QueryForge's own look: a blueprint. A blue header with a faint drawing grid, typewriter headlines, sharp corners and thin lines.
+   It's in its own file so the screens can change without touching it. How it reads on a phone, below, is the same in all three apps. */
+@font-face { font-family: "Plex Mono"; src: url(./fonts/ibm-plex-mono.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+:root { --accent-soft: #e6eefb; --line: #c9d6ea; --bone: #f1f5fc; --radius: 2px; }
+.brand, .finding, .receipt h2, .panel li:first-child .number { font-family: "Plex Mono", ui-monospace, Consolas, monospace; font-weight: 600; letter-spacing: -0.03em; }
+.finding { font-size: clamp(27px, 3.6vw, 40px); }
+.top, .path { background-color: var(--accent); background-image: linear-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.07) 1px, transparent 1px); background-size: 16px 16px; }
+.top .made-up, .progress .stop:not([aria-current]) { color: #dbe6fb; } .progress .stop:not([aria-current]) { border-color: #6f93d8; }
+#app :is(.btn, .back, .next, .note, .problem, .check, .link, .cannot, .lead, .need, .drop, .desk, .way-btn, .badge, .doers b, .chip, .card, .controls, .landed, .kinds li, .onward, pre, textarea, input), dialog.receipt { border-radius: 2px; }
+#app .bar { border-radius: 0; }
+
+/* Reading works the same in every app on a phone: 17 to read, 19 for small headlines, 16 for labels, 15 in the header. */
+@media (max-width: 480px) {
+  body { --voice: Overpass, Arial, sans-serif; font-size: 17px; }
+  .top, .path, .foot, main, footer { padding-inline: 18px; }
+  #app :is(.voice, .label, .hint, .count) { font-style: normal; }
+  #app main :is(p, li, dd, td, summary, .btn, .lede, .voice, .bar-name, .check .detail, .link li strong, .lead) { font-size: 17px; line-height: 1.45; }
+  #app main :is(h3, h4, .way-says, .check strong, .versions a) { font-size: 19px; line-height: 1.3; }
+  #app main :is(.label, .hint, .doers, .doers *, .chip, .badge, .too-few, small, .link .on, .way-btn, .landed td), #app footer { font-size: 16px; } #app main table :is(th, th .chip.chip.chip) { font-size: 14px; } #app footer .by { font-size: 15px; } #app main .trend h3 { font-size: 18px; } #app main .versions.versions.versions a { font-size: 16px; }
+  .landed { padding-inline: 8px; }
+  /* Every button stays on one line, and the page with the most checks still fits one phone screen. */
+  .foot .next { white-space: nowrap; font-size: 17px; padding-inline: 8px; } .foot .back { padding-inline: 12px; }
+  .queries.passed { margin-top: 8px; gap: 2px; } .passed + .trials, .passed ~ .more { margin-top: 10px; }
+  #app main .cannot h3 { letter-spacing: -0.02em; } .cannot { padding: 12px 14px; } .note { margin-bottom: 12px; }
+  #app main .finding { font-size: min(22.5px, 6.7vw); line-height: 1.25; letter-spacing: -0.05em; }
+}
+@media (max-width: 340px) { .foot .next { font-size: 16px; padding-inline: 4px; } }
+
+/* The same small pictures as the homepage of Jesse's site: on the left, with the words beside them. Phones only. */
+.sketch { display: none; width: 32px; height: 32px; fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .sketch .dot { fill: var(--accent); stroke: none; }
+.sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; } .sources li > * { display: block; } .sources strong { font-weight: 600; } .sources span { color: var(--muted); } .first { font-weight: inherit; }
+@media (max-width: 480px) {
+  .kinds .sketch { display: block; position: absolute; left: 14px; top: 50%; translate: 0 -50%; } .kinds .none .sketch { stroke: var(--ink); } .kinds .none .dot { fill: var(--ink); }
+  #app main .kinds li { position: relative; border-left: 1px solid var(--line); padding: 12px 14px 12px 60px; } .first { font-weight: 600; }
+}
+#app main h3.places { margin: 26px 0 10px; }

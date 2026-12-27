@@ -1,0 +1,789 @@
+{
+  "dataset": {
+    "name": "Captain Biscuit players",
+    "company": "Moosetail Media, a fictional company with a cartoon, a movie and a game about a space dog named Captain Biscuit",
+    "table": "players",
+    "rowLabel": "players",
+    "asOf": "2025-12-31",
+    "period": "Players who joined in calendar 2025"
+  },
+  "comparability": {
+    "covariates": [
+      "signup_quarter",
+      "plan"
+    ],
+    "maxShareGap": 0.15
+  },
+  "dimensions": {
+    "channel": {
+      "label": "Channel",
+      "column": "channel",
+      "values": [
+        "TV Show",
+        "App Store Search",
+        "Movie Trailer",
+        "Social Ads",
+        "Friend Invite",
+        "Podcast"
+      ],
+      "synonyms": [
+        "channel",
+        "channels",
+        "acquisition channel",
+        "acquisition channels",
+        "source",
+        "sources",
+        "how they found us",
+        "where they came from",
+        "came from"
+      ],
+      "valueSynonyms": {
+        "TV Show": [
+          "tv",
+          "cartoon",
+          "the show",
+          "tv shows"
+        ],
+        "App Store Search": [
+          "app store"
+        ],
+        "Movie Trailer": [
+          "movie",
+          "trailer",
+          "trailers",
+          "film"
+        ],
+        "Social Ads": [
+          "paid social",
+          "social ad",
+          "social media ads",
+          "ads"
+        ],
+        "Friend Invite": [
+          "friend invites",
+          "friends",
+          "referral",
+          "referrals",
+          "invites"
+        ],
+        "Podcast": [
+          "podcasts"
+        ]
+      }
+    },
+    "plan": {
+      "label": "Player type",
+      "column": "plan",
+      "values": [
+        "Free",
+        "Season Pass"
+      ],
+      "synonyms": [
+        "plan",
+        "plans",
+        "plan type",
+        "player type",
+        "player types",
+        "pass type"
+      ],
+      "valueSynonyms": {
+        "Season Pass": [
+          "season passes",
+          "season pass holders",
+          "pass holders"
+        ],
+        "Free": [
+          "free to play"
+        ]
+      }
+    },
+    "platform": {
+      "label": "Platform",
+      "column": "platform",
+      "values": [
+        "iOS",
+        "Android",
+        "PC"
+      ],
+      "synonyms": [
+        "platform",
+        "platforms",
+        "device",
+        "devices"
+      ],
+      "valueSynonyms": {
+        "iOS": [
+          "iphone",
+          "iphones",
+          "ipad"
+        ],
+        "Android": [
+          "android phones"
+        ],
+        "PC": [
+          "computer",
+          "computers",
+          "pcs"
+        ]
+      }
+    },
+    "signup_month": {
+      "label": "Month joined",
+      "column": "signup_month",
+      "values": [
+        "2025-01",
+        "2025-02",
+        "2025-03",
+        "2025-04",
+        "2025-05",
+        "2025-06",
+        "2025-07",
+        "2025-08",
+        "2025-09",
+        "2025-10",
+        "2025-11",
+        "2025-12"
+      ],
+      "synonyms": [
+        "month",
+        "monthly",
+        "months",
+        "each month",
+        "over time",
+        "trend",
+        "by sign up month",
+        "sign up month",
+        "month joined"
+      ]
+    },
+    "signup_quarter": {
+      "label": "Quarter joined",
+      "column": "signup_quarter",
+      "values": [
+        "2025-Q1",
+        "2025-Q2",
+        "2025-Q3",
+        "2025-Q4"
+      ],
+      "synonyms": [
+        "quarter",
+        "quarterly",
+        "quarters",
+        "sign up quarter",
+        "quarter joined"
+      ]
+    }
+  },
+  "concepts": [
+    {
+      "id": "stick_around",
+      "label": "Sticking around",
+      "triggers": [
+        "stick around",
+        "sticks around",
+        "stuck around",
+        "sticking around",
+        "stay",
+        "stays",
+        "stayed",
+        "staying",
+        "retained",
+        "retention",
+        "retain",
+        "retains",
+        "retaining",
+        "sticky",
+        "stickiest",
+        "keep playing",
+        "keeps playing",
+        "kept playing",
+        "still playing",
+        "come back",
+        "comes back",
+        "came back",
+        "coming back",
+        "loyal",
+        "loyalty",
+        "active",
+        "keep",
+        "keeps",
+        "keeping",
+        "past 30 days",
+        "past 90 days",
+        "stayed past 90 days",
+        "stayed past 30 days"
+      ],
+      "prompt": "What counts as staying?",
+      "options": [
+        {
+          "metricId": "retention_d30",
+          "plain": "Still playing after 30 days. The quick answer."
+        },
+        {
+          "metricId": "retention_d90",
+          "plain": "Still playing after 90 days. A better sign of a habit."
+        },
+        {
+          "metricId": "paid_retention_d90",
+          "plain": "Still paying after 90 days. Counts money, not play."
+        }
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "id": "players_signed_up",
+      "label": "Players signed up",
+      "description": "Count of players who created an account in the period.",
+      "owner": "Growth Analytics (fictional)",
+      "status": "certified",
+      "additive": true,
+      "definition": {
+        "kind": "count"
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "players",
+        "sign ups",
+        "signups",
+        "new players",
+        "customers",
+        "signed up",
+        "joins",
+        "sign up",
+        "signup",
+        "joined",
+        "join",
+        "gamers"
+      ],
+      "caveats": [
+        "Counts sign-ups, not people who stayed."
+      ],
+      "format": "integer",
+      "informs": "How much each channel and month contributed to sign-up volume.",
+      "limits": [
+        "Volume says nothing about whether those players stayed or paid."
+      ],
+      "evidenceNeeded": [
+        "Retention for the same players once they are old enough to measure.",
+        "Cost per acquired player by channel."
+      ],
+      "shortLabel": "sign-ups",
+      "nextDecision": "Check whether the groups that bring the most sign-ups also keep them: ask for day-90 retention by the same cut.",
+      "story": {
+        "but": "signing up isn't staying",
+        "so": "find out who stayed",
+        "open": {
+          "question": "Do the groups that bring the most sign-ups also keep them?",
+          "note": "Volume and retention can point in opposite directions."
+        }
+      },
+      "nextSteps": [
+        {
+          "title": "Check retention",
+          "detail": "Run day-90 retention by the same grouping."
+        },
+        {
+          "title": "Find out what each player cost",
+          "detail": "Bring in cost per acquired player by channel."
+        },
+        {
+          "title": "Re-run as players join",
+          "detail": "Sign-up counts keep changing until the period closes."
+        }
+      ]
+    },
+    {
+      "id": "eligible_d30",
+      "label": "Players old enough for day 30",
+      "description": "Players who joined at least 30 days before the data's as-of date.",
+      "owner": "Growth Analytics (fictional)",
+      "status": "certified",
+      "additive": true,
+      "definition": {
+        "kind": "count",
+        "where": [
+          {
+            "column": "mature_d30",
+            "equals": 1
+          }
+        ]
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "players old enough for day 30",
+        "eligible players day 30"
+      ],
+      "caveats": [
+        "Denominator for day-30 retention."
+      ],
+      "format": "integer"
+    },
+    {
+      "id": "eligible_d90",
+      "label": "Players old enough for day 90",
+      "description": "Players who joined at least 90 days before the data's as-of date.",
+      "owner": "Growth Analytics (fictional)",
+      "status": "certified",
+      "additive": true,
+      "definition": {
+        "kind": "count",
+        "where": [
+          {
+            "column": "mature_d90",
+            "equals": 1
+          }
+        ]
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "players old enough for day 90",
+        "eligible players day 90"
+      ],
+      "caveats": [
+        "Denominator for day-90 retention. Recent sign-ups are excluded until they are old enough."
+      ],
+      "format": "integer"
+    },
+    {
+      "id": "active_d30_players",
+      "label": "Active at day 30 (players)",
+      "description": "Players old enough to measure who were still playing on day 30.",
+      "owner": "Growth Analytics (fictional)",
+      "status": "certified",
+      "additive": true,
+      "definition": {
+        "kind": "count",
+        "where": [
+          {
+            "column": "mature_d30",
+            "equals": 1
+          },
+          {
+            "column": "active_d30",
+            "equals": 1
+          }
+        ]
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "active players at day 30"
+      ],
+      "caveats": [
+        "Numerator for day-30 retention."
+      ],
+      "format": "integer"
+    },
+    {
+      "id": "active_d90_players",
+      "label": "Active at day 90 (players)",
+      "description": "Players old enough to measure who were still playing on day 90.",
+      "owner": "Growth Analytics (fictional)",
+      "status": "certified",
+      "additive": true,
+      "definition": {
+        "kind": "count",
+        "where": [
+          {
+            "column": "mature_d90",
+            "equals": 1
+          },
+          {
+            "column": "active_d90",
+            "equals": 1
+          }
+        ]
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "active players at day 90"
+      ],
+      "caveats": [
+        "Numerator for day-90 retention."
+      ],
+      "format": "integer"
+    },
+    {
+      "id": "paid_d90_players",
+      "label": "Paid at day 90 (players)",
+      "description": "Players old enough to measure who were still paying on day 90.",
+      "owner": "Finance Analytics (fictional)",
+      "status": "certified",
+      "additive": true,
+      "definition": {
+        "kind": "count",
+        "where": [
+          {
+            "column": "mature_d90",
+            "equals": 1
+          },
+          {
+            "column": "paid_d90",
+            "equals": 1
+          }
+        ]
+      },
+      "dimensions": [
+        "channel",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "blockedDimensions": {
+        "plan": "Season Pass players pay up front, so \"paid at day 90\" is nearly automatic for them. Comparing player types on who paid would mislead; compare them on who is still playing instead."
+      },
+      "synonyms": [
+        "paid players at day 90"
+      ],
+      "caveats": [
+        "Numerator for paid retention."
+      ],
+      "format": "integer"
+    },
+    {
+      "id": "retention_d30",
+      "label": "Day-30 retention (active)",
+      "description": "Share of players old enough to measure who were still playing on day 30.",
+      "owner": "Growth Analytics (fictional)",
+      "status": "certified",
+      "additive": false,
+      "definition": {
+        "kind": "ratio",
+        "numerator": "active_d30_players",
+        "denominator": "eligible_d30"
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "day 30 retention",
+        "30 day retention",
+        "d30 retention",
+        "active at day 30",
+        "active after 30 days",
+        "playing after 30 days",
+        "still playing after 30 days",
+        "still playing 30 days later",
+        "playing at day 30"
+      ],
+      "caveats": [
+        "Only players at least 30 days old are counted.",
+        "An early read: some players who are inactive at day 30 return later."
+      ],
+      "format": "percent",
+      "sampleBase": "eligible_d30",
+      "maturity": {
+        "column": "mature_d30",
+        "days": 30
+      },
+      "informs": "Whether early engagement differs across the groups compared, and where onboarding or first-month experience deserves a closer look.",
+      "limits": [
+        "Day 30 is early: it does not show who is still around at day 90.",
+        "Differences between groups are associations, not effects of the channel or the pass."
+      ],
+      "evidenceNeeded": [
+        "Day-90 retention once the same players are old enough.",
+        "Cost per acquired player and payback by group."
+      ],
+      "decisionCaution": "Early retention alone does not justify moving acquisition budget. That also needs cost per acquired player and payback, which this dataset does not contain.",
+      "shortLabel": "day-30 retention",
+      "nextDecision": "Look at day-90 retention for the same groups before drawing conclusions about who stays.",
+      "story": {
+        "headline": "{top} keeps {more} players.",
+        "perTen": "How many of 10 still play at day 30:",
+        "but": "this data doesn't show the cost",
+        "so": "find the cost before moving money",
+        "open": {
+          "question": "Is {top} worth more money, or did it just reach people who already loved the dog?",
+          "note": "This data has no acquisition costs and cannot say why players differ. A group can keep more players and still cost too much to be worth it."
+        }
+      },
+      "nextSteps": [
+        {
+          "title": "Find out what each player cost",
+          "detail": "Bring in cost per acquired player and payback by channel."
+        },
+        {
+          "title": "Look again when they are old enough",
+          "detail": "{tooNew} recent sign-ups ({tooNewPct}) are too new to measure. Reassess as they reach day 30."
+        },
+        {
+          "title": "Then decide",
+          "detail": "Check those players are worth what they cost before proposing a controlled budget test."
+        }
+      ]
+    },
+    {
+      "id": "retention_d90",
+      "label": "Day-90 retention (active)",
+      "description": "Share of players old enough to measure who were still playing on day 90.",
+      "owner": "Growth Analytics (fictional)",
+      "status": "certified",
+      "additive": false,
+      "definition": {
+        "kind": "ratio",
+        "numerator": "active_d90_players",
+        "denominator": "eligible_d90"
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "day 90 retention",
+        "90 day retention",
+        "d90 retention",
+        "active at day 90",
+        "active after 90 days",
+        "playing after 90 days",
+        "still playing after 90 days",
+        "still playing 90 days later",
+        "playing at day 90"
+      ],
+      "caveats": [
+        "Only players at least 90 days old are counted, so the newest sign-ups are not in it yet.",
+        "Counts usage, not payment."
+      ],
+      "format": "percent",
+      "sampleBase": "eligible_d90",
+      "maturity": {
+        "column": "mature_d90",
+        "days": 90
+      },
+      "informs": "Whether the habit forms at different rates across the groups compared, and which acquisition sources are worth a closer look.",
+      "limits": [
+        "Day-90 activity shows whether a habit formed, not whether the player is worth what they cost to acquire."
+      ],
+      "evidenceNeeded": [
+        "Cost per acquired player and payback by channel.",
+        "A holdout or matched comparison before attributing the gap to the channel.",
+        "Day-90 retention for the newest cohorts once they mature."
+      ],
+      "decisionCaution": "Retention alone does not justify reallocating acquisition budget. That also needs cost per acquired player and payback, which this dataset does not contain.",
+      "shortLabel": "day-90 retention",
+      "nextDecision": "Investigate whether the leading group's advantage holds after accounting for acquisition economics.",
+      "story": {
+        "headline": "{top} keeps {more} players.",
+        "perTen": "How many of 10 still play at day 90:",
+        "but": "this data doesn't show the cost",
+        "so": "find the cost before moving money",
+        "open": {
+          "question": "Is {top} worth more money, or did it just reach people who already loved the dog?",
+          "note": "This data has no acquisition costs and cannot say why players differ. A group can keep more players and still cost too much to be worth it."
+        }
+      },
+      "nextSteps": [
+        {
+          "title": "Find out what each player cost",
+          "detail": "Bring in cost per acquired player and payback by channel."
+        },
+        {
+          "title": "Look again when they are old enough",
+          "detail": "{tooNew} recent sign-ups ({tooNewPct}) are too new to measure. Reassess as they reach day 90."
+        },
+        {
+          "title": "Then decide",
+          "detail": "Check those players are worth what they cost before proposing a controlled budget test."
+        }
+      ]
+    },
+    {
+      "id": "paid_retention_d90",
+      "label": "Day-90 paid retention",
+      "description": "Share of players old enough to measure who were still paying on day 90.",
+      "owner": "Finance Analytics (fictional)",
+      "status": "certified",
+      "additive": false,
+      "definition": {
+        "kind": "ratio",
+        "numerator": "paid_d90_players",
+        "denominator": "eligible_d90"
+      },
+      "dimensions": [
+        "channel",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "blockedDimensions": {
+        "plan": "Season Pass players pay up front, so \"paid at day 90\" is nearly automatic for them. Comparing player types on who paid would mislead; compare them on who is still playing instead."
+      },
+      "allowedFilters": {
+        "plan": ["Free"]
+      },
+      "whenFiltered": {
+        "limits": [
+          "Everyone who bought a Season Pass is left out, so this is not all of the paying players.",
+          "In this made-up data a free player pays only while still playing, at one rate for every channel. That builds this result in, so it says nothing about real players."
+        ],
+        "story": {
+          "but": "this data doesn't show the cost",
+          "so": "find the cost before moving money",
+          "open": {
+            "question": "Would real players do this?",
+            "note": "In this made-up data a free player pays only while still playing, at one rate for every channel. So the result was built in."
+          }
+        }
+      },
+      "synonyms": [
+        "paid at day 90",
+        "paid retention",
+        "still paying at day 90",
+        "paying at day 90",
+        "90 day paid retention",
+        "paid after 90 days", "still paying after 90 days", "still paying 90 days later", "paying after 90 days"
+      ],
+      "caveats": [
+        "Counts payment, not usage.",
+        "Season Pass players have prepaid, which lifts the number for channels that sell more Season Passes."
+      ],
+      "format": "percent",
+      "sampleBase": "eligible_d90",
+      "maturity": {
+        "column": "mature_d90",
+        "days": 90
+      },
+      "informs": "How much revenue from each group is still in place at day 90.",
+      "limits": [
+        "Payment is not engagement: prepaid players can be paying and inactive.",
+        "Channels that sell more Season Passes look better here than their usage justifies."
+      ],
+      "evidenceNeeded": [
+        "Day-90 activity alongside payment for the same players.",
+        "Whether Season Pass players buy the next pass.",
+        "Cost per acquired player and payback by channel."
+      ],
+      "decisionCaution": "Paid retention alone does not justify reallocating acquisition budget. Compare it with activity, and add cost per acquired player and payback.",
+      "shortLabel": "day-90 paid retention",
+      "nextDecision": "Compare payment with day-90 activity for the same groups before treating paid status as engagement.",
+      "story": {
+        "headline": "{top} keeps {more} paying.",
+        "perTen": "How many of 10 still pay at day 90:",
+        "but": "Season Pass players pay up front",
+        "so": "check who still plays",
+        "open": {
+          "question": "Is {top} keeping players, or just selling more Season Passes?",
+          "note": "Season Pass players pay up front, so they can be paying and inactive. Payment status alone cannot tell the two apart."
+        }
+      },
+      "nextSteps": [
+        {
+          "title": "Compare with activity",
+          "detail": "Look at day-90 activity for the same groups before treating paid status as engagement."
+        },
+        {
+          "title": "Find out what each player cost",
+          "detail": "Bring in cost per acquired player and payback by channel."
+        },
+        {
+          "title": "Look again when they are old enough",
+          "detail": "{tooNew} recent sign-ups ({tooNewPct}) are too new to measure. Reassess as they reach day 90."
+        }
+      ]
+    },
+    {
+      "id": "active_d90_any_players",
+      "label": "Active at day 90, any age (players)",
+      "description": "Players with day-90 activity, counting every sign-up whether or not it has reached day 90.",
+      "owner": "Growth Analytics (fictional)",
+      "status": "draft",
+      "additive": true,
+      "definition": {
+        "kind": "count",
+        "where": [
+          {
+            "column": "active_d90",
+            "equals": 1
+          }
+        ]
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [],
+      "caveats": [
+        "Draft: counts recent players as inactive simply because they are too new."
+      ],
+      "format": "integer"
+    },
+    {
+      "id": "activity_rate_d90_all",
+      "label": "Day-90 activity rate, all sign-ups (draft)",
+      "description": "Day-90 active players divided by all sign-ups, including players too new to have a day 90.",
+      "owner": "Growth Analytics (fictional)",
+      "status": "draft",
+      "additive": false,
+      "definition": {
+        "kind": "ratio",
+        "numerator": "active_d90_any_players",
+        "denominator": "players_signed_up"
+      },
+      "dimensions": [
+        "channel",
+        "plan",
+        "platform",
+        "signup_month",
+        "signup_quarter"
+      ],
+      "synonyms": [
+        "day 90 activity rate including recent sign ups",
+        "activity rate including recent sign ups",
+        "retention including recent sign ups"
+      ],
+      "caveats": [
+        "Draft: understates every group that signed up recently, so it must not be used to compare groups."
+      ],
+      "format": "percent",
+      "sampleBase": "players_signed_up",
+      "informs": "Nothing yet. It exists to show why the governed definition excludes players who are too new.",
+      "limits": [
+        "Counts players who have not had 90 days as inactive."
+      ],
+      "evidenceNeeded": [
+        "Use the certified day-90 retention metric instead."
+      ],
+      "shortLabel": "day-90 activity rate (draft)"
+    }
+  ]
+}
