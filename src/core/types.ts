@@ -24,6 +24,8 @@ export interface Table {
   file?: FileShape;
   /** Why it stays inside the company. No number made from it may go in a partner's copy. */
   internal?: string;
+  /** Ways of talking about it without a number. They can't go in a partner's copy either. */
+  talk?: RegExp[];
   /** Only part of the run once this follow-up is added. */
   with?: string;
 }
@@ -91,5 +93,5 @@ export interface Kit {
   /** The first one is the report. */
   outputs: Output[];
   plan: Plan;
-  words: { name: string; /** What the first screen is looking at, in a line. */ answer?: string; question: string; /** What a visitor is asked to do about it. */ problem?: string; connect: string; emailSubject: string; emailUnknown: string };
+  words: { name: string; /** What the first screen is looking at, in a line. */ answer?: string; question: string; /** What a visitor is asked to do about it. */ problem?: string; /** What a file can pass every check with. Said beside the pass. */ limit?: string; connect: string; emailSubject: string; emailUnknown: string };
 }

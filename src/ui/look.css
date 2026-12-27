@@ -20,7 +20,7 @@
   .landed { padding-inline: 8px; }
   /* Every button stays on one line, and the page with the most checks still fits one phone screen. */
   .foot .next { white-space: nowrap; font-size: 17px; padding-inline: 8px; } .foot .back { padding-inline: 12px; }
-  .queries.passed { margin-top: 8px; gap: 2px; } .passed + .trials, .passed ~ .more { margin-top: 10px; }
+  .queries.passed { margin-top: 8px; gap: 2px; } .limit { margin: 4px 0 0; } .limit ~ .more { margin-top: 0; } .passed + .trials, .passed ~ .more { margin-top: 10px; }
   #app main .cannot h3 { letter-spacing: -0.02em; } .cannot { padding: 12px 14px; } .note { margin-bottom: 12px; }
   #app main .finding { font-size: min(22.5px, 6.7vw); line-height: 1.25; letter-spacing: -0.05em; }
 }

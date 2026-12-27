@@ -250,6 +250,13 @@ describe("a store's whole total", () => {
     expect(tripped / n).toBeLessThan(0.05);
   }, 60_000);
   it("a smaller mistake gets through, and the check says so", () => expect(of(scaled("Burrowbuy", 2), "level")).toMatchObject({ status: "pass", detail: expect.stringContaining("would still get through") }));
+  it("a steady mistake can change the winner with every check passed, so the limit is said beside the pass and in the report", () => {
+    const x = scaled("Cometcart", 1.6);
+    expect(x.checks.filter((c) => c.status !== "pass")).toEqual([]);
+    expect(x.report.headline).toBe("Cometcart gets the most clicks and the most pre-orders.");
+    expect(kit.words.limit).toBe("A store that counts wrong every day can still pass, and change the winner.");
+    expect(x.report.notCovered).toContain("If a store's numbers are too high or too low every day. That can change the winner.");
+  });
   it("a low total is named, and the winner it doesn't touch is still named", () => {
     const x = scaled("Burrowbuy", 0.2);
     expect(of(x, "level").status).toBe("warn");

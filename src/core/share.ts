@@ -15,6 +15,10 @@ export function privateIn(launch: Launch, text: string, ledger: Ledger): Entry[]
   return ledger.all().filter((e) => isPrivate(launch, e) && said.has(bare(e.text)) && !open.has(bare(e.text)));
 }
 
+/** Inside subjects a piece of text talks about without a number, as they were written. */
+export const privateTalk = (launch: Launch, text: string): { said: string; source: Table }[] =>
+  launch.tables.flatMap((t) => [...new Set((t.talk ?? []).flatMap((p) => text.match(p) ?? []).map((s) => s.toLowerCase()))].map((said) => ({ said, source: t })));
+
 export const printed = (r: Report) => [...new Set([...r.panels.flatMap((p) => p.bars.map((b) => b.entry)), ...(r.trend?.points.map((p) => p.entry) ?? []), ...r.grids.flatMap((g) => g.rows.flatMap((x) => x.entries.filter(Boolean)))])];
 
 /** The private numbers a report would give away, in its charts and tables or in its words. Empty means it's safe to send. */

@@ -11,7 +11,7 @@ import { perDollarAhead, shareAhead } from "../src/core/chance";
 import { intake } from "../src/core/intake";
 import { strays } from "../src/core/ledger";
 import { readPdf, writePdf } from "../src/core/pdf";
-import { isPrivate, leaks, privateIn, printed } from "../src/core/share";
+import { isPrivate, leaks, privateIn, privateTalk, printed } from "../src/core/share";
 import { badColumn, badFile, halfFile, lastWeek, lateSource } from "../src/core/trials";
 import type { Results } from "../src/core/types";
 import { game } from "../src/launches/game";
@@ -213,6 +213,16 @@ describe("the three-week fall", () => {
   it("ad spend spelled out in the partner's email is caught", () => {
     const { ledger } = pilot.report(all);
     expect(privateIn(launch, "We spent two thousand three hundred and sixty-nine dollars.", ledger).map((e) => e.id)).toEqual(["week3.spend"]);
+  });
+  it("talk of ad spend without a number is caught in the partner's email", () => {
+    const said = (text: string) => privateTalk(launch, text).map((x) => x.said);
+    expect(said("Our ad budget went up.")).toEqual(["ad budget"]);
+    for (const text of ["We raised the budget.", "Our marketing budgets doubled.", "Ad spend is up.", "Advertising costs rose.", "We spent more last week.", "We're spending less now.", "We’ve spent more.", "We put more money into ads.", "The team paid a lot more for our ads.", "OUR BUDGET GREW."]) expect(said(text), text).not.toEqual([]);
+  });
+  it("and what the partner may read is left alone", () => {
+    for (const text of ["Players spent about 9 minutes per session.", "We spent some time on the level.", "We spent two days on this.", "Social ads brought the most people.", "Your cost was $900.", "Does this fit your budget?", "Do you want to run this for longer?"]) expect(privateTalk(launch, text), text).toEqual([]);
+    const { report } = pilot.report(all);
+    for (const l of report.leads) expect(privateTalk(launch, draftEmail(pilot, report, l.id).body), l.id).toEqual([]);
   });
 });
 

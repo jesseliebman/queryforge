@@ -335,7 +335,7 @@ export function gameReport(results: Results): { ledger: Ledger; checks: Check[];
         note: "Some of the email system's clicks may be security scanners. Compare the two, never add them.",
       },
     ],
-    notCovered: ["Which ad or email led to a pre-order.", "Who went straight to a store.", "If a store counted wrong."],
+    notCovered: ["Which ad or email led to a pre-order.", "Who went straight to a store.", "If a store's numbers are too high or too low every day. That can change the winner."],
     leads: [
       {
         id: "stores", label: why ? "One store's numbers need checking" : split ? "The stores don't match" : "One store leads on both",
@@ -414,6 +414,6 @@ export const game: Kit = {
   },
   words: {
     name: "The game launch", answer: "Both sell the same game. One wins on clicks, the other on pre-orders.", question: "Which stores are people heading to?",
-    connect: "Clicks and pre-orders never meet.", emailSubject: "Pre-order update", emailUnknown: "which of our clicks turned into pre-orders. The stores don't share that.",
+    connect: "Clicks and pre-orders never meet.", emailSubject: "Pre-order update", limit: "A store that counts wrong every day can still pass, and change the winner.", emailUnknown: "which of our clicks turned into pre-orders. The stores don't share that.",
   },
 };
