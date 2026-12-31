@@ -429,3 +429,6 @@ dialog.receipt::backdrop { background: rgb(20 19 17 / 0.55); }
 /* a version with a page of its own */
 .drill-out .trials .note { margin: 18px 0 0; } .stage > .sheet > .trials { margin-top: 8px; } .trials > .controls { margin-bottom: 8px; }
 @media (max-width: 520px) { .sheet > div > .says + .voice { font-size: 19px; margin: 8px 0 12px; } .sheet > .drill-out > .drill-grid { margin-top: 18px; } .drill-out > .drill-grid :is(td, tbody th) { padding-block: 8px; } }
+/* The page in words, for anything that reads it without running the app. The app replaces it. */
+#app .words { display: block; max-width: 40em; margin: 0 auto; padding: 32px 18px; } #app .words li { margin-top: 8px; }
+@media (scripting: enabled) { #app .words { display: none; } }
